@@ -11,3 +11,11 @@ Use fixed world snapshots and player actions, same prompt/schema version across 
 
 ## v2.0 character and simulation fixtures
 Test identity persistence across dialogue and save/load, promotion preserving established facts, boss clue ordering, death and missing status, asymmetric relationships, knowledge-filtered actors, causal personality changes, resource conservation, unreachable NPC actions, conflicting intentions, deterministic scheduling, floor preparation rollback, duplicate generation requests and outage behavior. Test replay of accepted floor packages and NPC actions without API. Paid evaluation includes repeated NPC encounters, unexpected player kindness, refusal, betrayal, boss alternative resolution and three distinct campaigns. Score character consistency and agency separately from prose quality. M2 gate requires at least one successful and one failed independent NPC action, one minor-to-major promotion and no canonical contradiction in curated fixtures.
+
+## Implemented in M0
+Run `cargo test --workspace --all-features` (offline; no credentials). Coverage:
+- Domain unit and integration tests: RNG stream stability (pinned sequence), rejected commands leave the state hash unchanged, atomic rollback of invalid narrative batches, stale and duplicate batches, unsupported archetypes and tiers, name uniqueness, control-character rejection, thread budget, directional relationships, death persistence, snapshot round trip, and a proptest that replays random command sequences.
+- Narrative: strict schema (unknown fields and intents), terminal sanitization, purpose permissions, speaker impersonation, knowledge-filtered actor context, leak heuristic, unsupported purposes.
+- Integration over SQLite: reload equivalence, snapshot path versus full replay, stale response, duplicate response, malformed or impossible output, refusal and authentication failures, outage with mechanics continuing, terminal injection, concurrent-writer conflict, tampered journal detection, newer-schema refusal.
+- Replay fixture `crates/infrastructure/tests/fixtures/replay_v1.json`. After an intentional rules or content change (bump `RULESET_VERSION` or `CONTENT_VERSION`), regenerate it with `DUNGEON404_UPDATE_FIXTURES=1 cargo test -p dungeon404-infrastructure --test replay_fixture` and review the diff.
+- Dependency boundaries: `crates/cli/tests/boundaries.rs`.

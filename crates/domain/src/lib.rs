@@ -1,0 +1,44 @@
+//! Dungeon404 deterministic domain.
+//!
+//! This crate is the sole authority over mechanical state, rules, RNG and
+//! committed canonical events. It is synchronous and has no database, UI or
+//! network dependencies.
+//!
+//! State changes happen only through [`World::execute`], which validates a
+//! typed [`Command`] and either commits all resulting [`DomainEvent`]s and a
+//! new [`WorldRevision`] or leaves the world untouched.
+
+pub mod character;
+pub mod command;
+pub mod content;
+pub mod error;
+pub mod event;
+pub mod geometry;
+pub mod hash;
+pub mod ids;
+pub mod knowledge;
+pub mod map;
+pub mod rng;
+pub mod simulation;
+pub mod world;
+
+pub use character::{
+    ActionPolicy, Character, CharacterSpec, Identity, LifecycleStatus, Mechanics, Psychology, Tier,
+};
+pub use command::{
+    CharRef, Command, FactRef, NarrativeBatch, NarrativeCommand, PartyRef, PlayerCommand, TempRef,
+};
+pub use error::DomainError;
+pub use event::{DomainEvent, EVENT_SCHEMA_VERSION};
+pub use geometry::{Direction, Pos};
+pub use hash::StateHash;
+pub use ids::{
+    ArchetypeId, CharacterId, FactId, FactionId, LocationId, RequestId, ThreadId, Turn,
+    WorldRevision,
+};
+pub use knowledge::{Belief, Fact, Party, Provenance, Relationship, Thread, Visibility};
+pub use world::{Committed, Faction, Player, World};
+
+/// Version of the rules implemented by this crate. Recorded in every campaign;
+/// a replay with a different ruleset version must be treated as a migration.
+pub const RULESET_VERSION: u32 = 1;

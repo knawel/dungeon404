@@ -1,0 +1,245 @@
+use dungeon404_domain::*;
+use dungeon404_narrative::*;
+use serde_json::{Value, json};
+
+fn request(world: &World, id: &str, purpose: NarrativePurpose) -> NarrativeRequest {
+    NarrativeRequest {
+        request_id: RequestId::parse(id).expect("id"),
+        role: purpose.role(),
+        context: build_context(world, &purpose),
+        purpose,
+        base_revision: world.revision(),
+        prompt_version: PROMPT_VERSION.into(),
+        schema_version: SCHEMA_VERSION,
+    }
+}
+
+fn proposal(req: &NarrativeRequest, presentation: &str, intents: Value) -> NarrativeProposal {
+    let raw = json!({
+        "schema_version": 1,
+        "request_id": req.request_id.as_str(),
+        "base_revision": req.base_revision.get(),
+        "presentation": presentation,
+        "intents": intents,
+    });
+    parse_proposal(&raw.to_string()).expect("well-formed")
+}
+
+fn clerk_intents() -> Value {
+    json!([
+        {"type":"introduce_character","ref":"@clerk","archetype":"clerk","tier":"minor",
+         "name":"Wendel Ashgrove","species":"human","appearance":"Ink-stained cuffs.",
+         "voice":"clipped","traits":["meticulous","tired"],
+         "public_motive":"Process arrivals.","private_motive":"Find the signatory.",
+         "faction":"broadcast_office","location":"intake_lobby"},
+        {"type":"add_secret","ref":"@s","subject":"@clerk",
+         "statement":"Wendel stamped the acquisition order without reading it.",
+         "known_by":["@clerk"]},
+        {"type":"open_thread","ref":null,"stakes":"Who signed humanity away?"},
+        {"type":"dialogue","speaker":"@clerk","line":"Next!"}
+    ])
+}
+
+/// Commit the opening and return (world, clerk id, secret fact id).
+fn opened_world() -> (World, CharacterId, FactId) {
+    let mut world = World::new_campaign(5);
+    let req = request(&world, "open", NarrativePurpose::Opening);
+    let p = proposal(&req, "A queue of one.", clerk_intents());
+    let v = validate(p, &req, &world).expect("valid opening");
+    world.execute(&v.into_command()).expect("commit");
+    let clerk = world
+        .characters()
+        .find(|c| c.identity.name == "Wendel Ashgrove")
+        .expect("clerk")
+        .id;
+    let fact = world.facts().next().expect("secret").id;
+    (world, clerk, fact)
+}
+
+fn rejected(r: Result<ValidatedProposal, ValidationError>) -> Vec<String> {
+    match r {
+        Err(ValidationError::Rejected(issues)) => issues,
+        other => panic!("expected rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn valid_opening_dry_runs_without_mutation() {
+    let world = World::new_campaign(5);
+    let before = world.state_hash().ok();
+    let req = request(&world, "open", NarrativePurpose::Opening);
+    let p = proposal(&req, "\u{1b}[31mA queue\u{1b}[0m of one.", clerk_intents());
+    let v = validate(p, &req, &world).expect("valid");
+    assert_eq!(world.state_hash().ok(), before);
+    assert_eq!(v.batch().presentation, "A queue of one.", "sanitized");
+    assert_eq!(v.batch().commands.len(), 4);
+}
+
+#[test]
+fn stale_and_mismatched_proposals_are_refused() {
+    let mut world = World::new_campaign(5);
+    let req = request(&world, "open", NarrativePurpose::Opening);
+    let p = proposal(&req, "x", clerk_intents());
+    world
+        .execute(&Command::Player(PlayerCommand::Wait))
+        .expect("wait");
+    assert!(matches!(
+        validate(p, &req, &world),
+        Err(ValidationError::Stale { .. })
+    ));
+
+    let req = request(&world, "open", NarrativePurpose::Opening);
+    let mut p = proposal(&req, "x", json!([]));
+    p.request_id = "someone-else".into();
+    p.base_revision = 99;
+    assert_eq!(rejected(validate(p, &req, &world)).len(), 2);
+}
+
+#[test]
+fn reserved_purposes_are_not_supported_yet() {
+    let world = World::new_campaign(5);
+    let req = request(&world, "floor", NarrativePurpose::FloorPreparation);
+    let p = proposal(&req, "x", json!([]));
+    assert_eq!(
+        validate(p, &req, &world),
+        Err(ValidationError::UnsupportedPurpose("floor_prep"))
+    );
+}
+
+#[test]
+fn engine_rules_reject_impossible_content() {
+    let world = World::new_campaign(5);
+    let req = request(&world, "open", NarrativePurpose::Opening);
+    let mut intents = clerk_intents();
+    intents[0]["archetype"] = json!("dragon");
+    assert!(!rejected(validate(proposal(&req, "x", intents), &req, &world)).is_empty());
+
+    let mut intents = clerk_intents();
+    intents[0]["tier"] = json!("major");
+    let issues = rejected(validate(proposal(&req, "x", intents), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("minor")), "{issues:?}");
+
+    let mut intents = clerk_intents();
+    intents[0]["location"] = json!("the moon");
+    assert!(!rejected(validate(proposal(&req, "x", intents), &req, &world)).is_empty());
+}
+
+#[test]
+fn dialogue_is_restricted_to_the_speaker() {
+    let (world, clerk, _) = opened_world();
+    let purpose = NarrativePurpose::Dialogue { speaker: clerk };
+    let req = request(&world, "talk", purpose);
+    let c = clerk.to_string();
+
+    // Valid: speaker talks and warms up to the player.
+    let ok = json!([
+        {"type":"dialogue","speaker":c,"line":"Take a number."},
+        {"type":"adjust_relationship","from":c,"to":"player","delta":1}
+    ]);
+    let v = validate(proposal(&req, "", ok), &req, &world).expect("valid dialogue");
+    assert!(v.batch().presentation.is_empty());
+
+    // Introducing characters is a director power.
+    let intro = clerk_intents();
+    let issues = rejected(validate(proposal(&req, "x", intro), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("not permitted")));
+
+    // Cannot speak for the player or another character.
+    let puppet = json!([
+        {"type":"dialogue","speaker":"c1","line":"Beep."},
+        {"type":"adjust_relationship","from":"player","to":c,"delta":3}
+    ]);
+    let issues = rejected(validate(proposal(&req, "x", puppet), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("dialogue speaker")));
+    assert!(issues.iter().any(|i| i.contains("relationship source")));
+
+    // A dialogue must contain a line.
+    let silent = json!([{"type":"adjust_relationship","from":c,"to":"player","delta":1}]);
+    let issues = rejected(validate(proposal(&req, "x", silent), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("no line")));
+}
+
+#[test]
+fn knowledge_boundaries_hold() {
+    let (mut world, clerk, secret) = opened_world();
+    // A second character who does not know the clerk's secret.
+    let req = request(&world, "guard", NarrativePurpose::Opening);
+    let guard = json!([
+        {"type":"introduce_character","ref":"@g","archetype":"guard","tier":"minor",
+         "name":"Ilse Marrow","species":"human","appearance":"Polished boots.",
+         "voice":"flat","traits":["dutiful","bored"],
+         "public_motive":"Keep the line moving.","private_motive":"Earn a transfer.",
+         "faction":"broadcast_office","location":"intake_lobby"}
+    ]);
+    let v = validate(proposal(&req, "A guard arrives.", guard), &req, &world).expect("ok");
+    world.execute(&v.into_command()).expect("commit");
+    let guard = world
+        .characters()
+        .find(|c| c.identity.name == "Ilse Marrow")
+        .expect("guard")
+        .id;
+
+    // Actor context is filtered by the speaker's knowledge.
+    let guard_ctx = build_context(&world, &NarrativePurpose::Dialogue { speaker: guard });
+    assert!(guard_ctx.facts.is_empty());
+    let clerk_ctx = build_context(&world, &NarrativePurpose::Dialogue { speaker: clerk });
+    assert_eq!(clerk_ctx.facts.len(), 1);
+    assert!(clerk_ctx.facts[0].hidden);
+    let director_ctx = build_context(&world, &NarrativePurpose::Opening);
+    assert_eq!(director_ctx.facts.len(), 1);
+
+    // The guard cannot reveal the clerk's secret.
+    let req = request(&world, "g1", NarrativePurpose::Dialogue { speaker: guard });
+    let leak = json!([
+        {"type":"dialogue","speaker":guard.to_string(),"line":"I know things."},
+        {"type":"reveal_fact","fact":secret.to_string()}
+    ]);
+    let issues = rejected(validate(proposal(&req, "x", leak), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("does not know")));
+
+    // Quoting the secret without revealing it is a leak.
+    let quote = json!([
+        {"type":"dialogue","speaker":guard.to_string(),
+         "line":"Rumour says Wendel stamped the acquisition order without reading it!"}
+    ]);
+    let issues = rejected(validate(proposal(&req, "x", quote), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("leaks")));
+
+    // The clerk may reveal it, and then may say it.
+    let req = request(&world, "c1", NarrativePurpose::Dialogue { speaker: clerk });
+    let confess = json!([
+        {"type":"dialogue","speaker":clerk.to_string(),
+         "line":"Fine. I stamped the acquisition order without reading it."},
+        {"type":"reveal_fact","fact":secret.to_string()}
+    ]);
+    let v = validate(proposal(&req, "Wendel sighs.", confess), &req, &world).expect("ok");
+    world.execute(&v.into_command()).expect("commit");
+    assert!(world.player_knows(secret));
+}
+
+#[test]
+fn new_secrets_cannot_be_shown_in_the_same_beat() {
+    let world = World::new_campaign(5);
+    let req = request(&world, "open", NarrativePurpose::Opening);
+    let issues = rejected(validate(
+        proposal(
+            &req,
+            "Secretly, Wendel stamped the acquisition order without reading it.",
+            clerk_intents(),
+        ),
+        &req,
+        &world,
+    ));
+    assert!(issues.iter().any(|i| i.contains("leaks")));
+}
+
+#[test]
+fn context_view_is_bounded_and_serializable() {
+    let (world, _, _) = opened_world();
+    let ctx = build_context(&world, &NarrativePurpose::Opening);
+    assert!(ctx.characters.len() <= context::MAX_CONTEXT_CHARACTERS);
+    assert!(ctx.archetypes.contains(&"clerk".to_owned()));
+    assert!(!ctx.archetypes.contains(&"maintenance_drone".to_owned()));
+    let json = serde_json::to_string(&ctx).expect("serialize");
+    assert!(json.len() < 16 * 1024, "context stays well within budget");
+}

@@ -1,6 +1,6 @@
 # PLAN.md — Dungeon404
 
-Status: v2.0 design specification, implementation not started. Revised 2026-12-17.
+Status: v2.0 design specification; M0 implemented 2026-12-17 (see docs/M0_REPORT.md). Revised 2026-12-17.
 
 ## Vision
 A native terminal RPG with tactical turn-based combat, exploration, equipment, skills, factions, absurd humour and a dynamically generated campaign. Humanity is trapped in a corporate entertainment dungeon; its administration is unreliable, but the game rules are not. Players can fight, negotiate, investigate and exploit legal or environmental rules. Decisions have persistent consequences. Each campaign may develop a different plot, not merely select a different authored branch.

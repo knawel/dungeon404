@@ -1,0 +1,21 @@
+[package]
+name = "dungeon404-infrastructure"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dungeon404-application = { version = "0.1.0", path = "../application" }
+dungeon404-domain = { version = "0.1.0", path = "../domain" }
+dungeon404-narrative = { version = "0.1.0", path = "../narrative" }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
