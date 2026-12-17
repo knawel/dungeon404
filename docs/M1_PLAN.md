@@ -1,0 +1,45 @@
+# M1 work breakdown
+
+Gate (PLAN.md): move, fight, talk, save; generated floor cast and quest accepted via typed validation; stable NPC identity; outage does not corrupt the save. Decisions: docs/adr/0002-m1-decisions.md.
+
+Each slice ends with all four checks green (fmt, clippy, tests, release build). No paid API calls happen before slice 5.
+
+## Slice 1 — Seeded map generator (engine only)
+- Domain `mapgen`: rooms, corridors, doors, simple hazards and an exit, generated from the `map_gen` stream within size bounds.
+- A finite `Affordance` enum (archive, checkpoint, office, storage, vault, service_corridor). The engine assigns affordances to rooms and returns typed `LocationId`s.
+- Validation: BFS reachability of every room and the exit; no overlapping rooms; stable iteration.
+- Tests: proptest over seeds (connectivity, bounds, determinism), with a pinned map for one seed.
+- Keep the Intake layout as a test map; bump `CONTENT_VERSION`; regenerate the replay fixture as v2.
+
+## Slice 2 — Mechanics needed by the gate
+- Items (a small authored catalogue), inventory, pickup/drop commands, an XP award on defeat.
+- Exit condition primitive (e.g. holding a pass item or quest complete); stepping on the exit triggers floor completion.
+- Retrieve quest primitive: giver, target item template, location, reward tier (engine-chosen), with state transitions.
+- Tests: quest solvability, reward budget, inventory conservation.
+
+## Slice 3 — Floor preparation contract (mock first)
+- Promote `FloorPackageProposal` to a supported purpose. The validator checks archetype slots (5, with exactly 1 major), unique names, affordance requests, secrets before clues, quest feasibility on the generated map, and the thread budget.
+- Commit the map, cast, secrets, clues and quest as one atomic batch before entry. A failed package leaves the previous state intact.
+- `MockProvider` gains floor packages; scripted invalid packages cover rollback.
+- Tests: idempotent preparation, duplicate request, stale package, invalid package rollback, replay without a provider.
+
+## Slice 4 — Async provider plumbing and UX
+- Tokio runtime in the CLI, channel delivery, a semaphore, abort on quit; the async provider port in infrastructure.
+- UI "thinking" status, the required-beat modal (retry / keep playing / save and quit), and the optional-beat notice.
+- Automatic transient retry and one repair attempt with rejection reasons.
+- Config: `toml` loading of `config.toml` with typed validation; `tracing` with redaction.
+- Seed shown in the status panel and `replay` output.
+
+## Slice 5 — OpenAI Responses adapter
+- reqwest with rustls, `POST /v1/responses`, `store: false`, strict `text.format` schema, per-role model and reasoning from config.
+- Handle refusal, incomplete status, truncation and unexpected output items before parsing; Retry-After; no retry on authentication or schema errors.
+- Prompts in `prompts/v1/` with a hash manifest test; schemas built in code with snapshot tests.
+- Budget ledger: reserve, reconcile, caps of $2 per session and $10 per campaign, explicit approval to raise.
+- Paid smoke test (`#[ignore]`, `DUNGEON404_PAID_TESTS=1`): model availability, reasoning settings, schema acceptance, one floor package, one dialogue.
+
+## Slice 6 — Gate playthrough
+- Manual run: new campaign, generated floor, talk to the same NPC across a save/load (stable identity), fight, complete or abandon the quest, kill the network mid-beat (save intact).
+- Record results, cost and latency in docs/M1_REPORT.md; report anything left unrun.
+
+## Out of scope for M1
+Promotion, NPC intention batches and narrative memory retrieval (M2); classes, skills and status effects (M3); multi-floor play (M5); keychain and distribution (M6).

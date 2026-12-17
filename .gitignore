@@ -5,3 +5,5 @@
 *.sqlite3-shm
 config.toml
 .env
+.env.*
+!.env.example
