@@ -18,7 +18,7 @@ Settings: copy `config.example.toml` to `config.toml`, or pass `--config PATH`. 
 
 Narrative provider: the default is a local mock (no network, no credentials, no cost; narration labelled `[mock]`). For live story generation set `provider = "openai"` under `[openai]` in `config.toml` and put the key in the environment variable named by `api_key_env` (default `OPENAI_API_KEY`); a git-ignored `.env` can be loaded with `set -a; . ./.env; set +a`. The key is never stored or logged. Spending is guarded locally: each call reserves its estimated maximum cost before it is sent, and the game asks before going past `[budget]` caps ($2 per session, $10 per campaign by default; prices per model under `[pricing]`). The status panel shows the spend. Measured on 2026-12-17: a floor package costs about $0.02 and takes 25–50 s, a dialogue or opening about $0.005 and 3–5 s. `demo` always uses the mock.
 
-Paid smoke test (opt-in, about $0.02–0.05): `set -a; . ./.env; set +a; DUNGEON404_PAID_TESTS=1 cargo test -p dungeon404-infrastructure --test openai_live -- --ignored --nocapture`.
+Paid smoke test (opt-in, about $0.02–0.05): `set -a; . ./.env; set +a; DUNGEON404_PAID_TESTS=1 cargo test -p dungeon404-infrastructure --test openai_live -- --ignored --nocapture`. Scripted M1 gate playthrough (opt-in, about $0.05–0.10 including an unknown-cost reservation): the same command with `--test playthrough_live`.
 
 Workspace: `crates/domain` (rules and state), `crates/narrative` (proposal schema, validation and context), `crates/application` (transaction protocol and ports), `crates/infrastructure` (SQLite, OpenAI adapter, budget ledger, worker, config), `crates/cli` (binary and TUI). Decisions: [docs/adr](docs/adr).
 
