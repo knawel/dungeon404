@@ -8,10 +8,10 @@
 use crate::character::{ActionPolicy, Tier};
 use crate::geometry::Pos;
 use crate::ids::LocationId;
-use crate::map::{Location, Map};
+use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign.
-pub const CONTENT_VERSION: &str = "intake-m0.1";
+pub const CONTENT_VERSION: &str = "intake-m1.0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Archetype {
@@ -114,30 +114,34 @@ const INTAKE_ROWS: &[&str] = &[
     "#.......#..............#",
     "###+#####..............#",
     "#.......######+#########",
-    "#.......#..............#",
+    "#....^..#..............#",
     "#.......+...........>..#",
     "#.......#..............#",
     "########################",
 ];
 
-pub const PLAYER_START: Pos = Pos::new(2, 2);
+/// Player start on the authored test layout.
+pub const TEST_PLAYER_START: Pos = Pos::new(2, 2);
 
-/// Location where the generic enemy of the test floor spawns.
-pub const ENEMY_SPAWN_LOCATION: &str = "archive";
+/// Affordance of the room where the floor's generic enemy spawns.
+pub const ENEMY_SPAWN: Affordance = Affordance::Archive;
 
-pub fn intake_floor() -> Map {
-    let loc = |id: u32, key: &str, name: &str, min: (u16, u16), max: (u16, u16)| Location {
+/// Small hand-made layout kept for rule tests that need fixed positions.
+/// Campaigns use [`crate::mapgen`].
+pub fn test_floor() -> Map {
+    let loc = |id: u32, a: Affordance, min: (u16, u16), max: (u16, u16)| Location {
         id: LocationId::new(id),
-        key: key.to_owned(),
-        name: name.to_owned(),
+        key: a.key().to_owned(),
+        name: a.label().to_owned(),
+        affordance: a,
         min: Pos::new(min.0, min.1),
         max: Pos::new(max.0, max.1),
     };
     let locations = vec![
-        loc(1, "intake_lobby", "Intake Lobby", (1, 1), (7, 3)),
-        loc(2, "archive", "Records Archive", (9, 1), (22, 4)),
-        loc(3, "offices", "Abandoned Offices", (1, 5), (7, 8)),
-        loc(4, "checkpoint", "Exit Checkpoint", (9, 6), (22, 8)),
+        loc(1, Affordance::Lobby, (1, 1), (7, 3)),
+        loc(2, Affordance::Archive, (9, 1), (22, 4)),
+        loc(3, Affordance::Office, (1, 5), (7, 8)),
+        loc(4, Affordance::Checkpoint, (9, 6), (22, 8)),
     ];
     // The layout is a compile-time constant validated by tests; a failure here
     // is a programming error in authored content.
@@ -153,12 +157,12 @@ mod tests {
     use crate::map::Tile;
 
     #[test]
-    fn intake_floor_is_valid() {
-        let map = intake_floor();
-        assert_eq!(map.tile(PLAYER_START), Tile::Floor);
+    fn test_floor_is_valid() {
+        let map = test_floor();
+        assert_eq!(map.tile(TEST_PLAYER_START), Tile::Floor);
         assert_eq!(
-            map.location_at(PLAYER_START).map(|l| l.key.as_str()),
-            Some("intake_lobby")
+            map.location_at(TEST_PLAYER_START).map(|l| l.affordance),
+            Some(Affordance::Lobby)
         );
         for loc in map.locations() {
             assert!(
@@ -167,7 +171,7 @@ mod tests {
                 loc.key
             );
         }
-        assert!(map.location_by_key(ENEMY_SPAWN_LOCATION).is_some());
+        assert!(map.location_by_affordance(ENEMY_SPAWN).is_some());
     }
 
     #[test]

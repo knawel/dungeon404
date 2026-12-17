@@ -29,11 +29,34 @@ fn status(s: &GameSession<SqliteJournal>, id: &RequestId) -> RequestStatus {
         .status
 }
 
-fn walk(s: &mut GameSession<SqliteJournal>, dirs: &[Direction]) {
-    for dir in dirs {
-        s.execute_player(PlayerCommand::Move { dir: *dir })
-            .expect("legal move");
+/// Take `n` legal moves (first legal direction each time).
+fn wander(s: &mut GameSession<SqliteJournal>, n: usize) {
+    for _ in 0..n {
+        let moved = Direction::ALL
+            .into_iter()
+            .any(|dir| s.execute_player(PlayerCommand::Move { dir }).is_ok());
+        assert!(moved, "player is boxed in");
     }
+}
+
+/// Walk until adjacent to `target`.
+fn approach(s: &mut GameSession<SqliteJournal>, target: dungeon404_domain::Pos) {
+    for _ in 0..300 {
+        match s.world().step_toward_adjacent(target) {
+            Some(dir) => {
+                s.execute_player(PlayerCommand::Move { dir })
+                    .expect("path step");
+            }
+            None => {
+                assert!(
+                    s.world().player().position.is_adjacent(target),
+                    "unreachable"
+                );
+                return;
+            }
+        }
+    }
+    panic!("did not arrive");
 }
 
 fn clerk_id(s: &GameSession<SqliteJournal>) -> dungeon404_domain::CharacterId {
@@ -56,8 +79,8 @@ fn mock_opening_and_dialogue_commit_and_reload() {
             .expect("beat");
         assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
         let clerk = clerk_id(&s);
-        // Clerk stands at (1,1); step north to (2,1) to be adjacent.
-        walk(&mut s, &[Direction::North]);
+        let pos = s.world().character(clerk).expect("clerk").position;
+        approach(&mut s, pos);
         for _ in 0..4 {
             let outcome = s
                 .execute_player(PlayerCommand::Talk { target: clerk })
@@ -201,7 +224,7 @@ fn outage_keeps_mechanics_and_save_intact() {
         "one bounded retry for transient errors"
     );
     // Ordinary mechanics still work without the provider.
-    walk(&mut s, &[Direction::East, Direction::East]);
+    wander(&mut s, 2);
     let hash = s.world().state_hash().expect("hash");
     drop(s);
     let s = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
@@ -262,15 +285,12 @@ fn tampered_journal_is_detected() {
     let path = temp_db("tamper");
     let mut s =
         GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 6).expect("campaign");
-    walk(
-        &mut s,
-        &[Direction::East, Direction::East, Direction::South],
-    );
+    wander(&mut s, 3);
     drop(s);
     let db = SqliteJournal::open(&path).expect("db");
     db.connection_for_tests()
         .execute(
-            "UPDATE events SET payload = replace(payload, '\"x\":4', '\"x\":9')
+            "UPDATE events SET payload = replace(payload, '\"to\":{\"x\":', '\"to\":{\"x\":1')
              WHERE type = 'player_moved'",
             [],
         )

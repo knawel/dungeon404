@@ -78,8 +78,8 @@ fn introduce_clerk(world: &mut World) -> CharacterId {
 
 #[test]
 fn genesis_is_deterministic() {
-    let a = World::new_campaign(11);
-    let b = World::new_campaign(11);
+    let a = World::new_test_campaign(11);
+    let b = World::new_test_campaign(11);
     assert_eq!(a.state_hash().ok(), b.state_hash().ok());
     assert_eq!(a.revision(), WorldRevision::GENESIS);
     assert_eq!(a.characters().count(), 1, "one generic enemy from template");
@@ -87,7 +87,7 @@ fn genesis_is_deterministic() {
 
 #[test]
 fn rejected_command_leaves_state_untouched() {
-    let mut w = World::new_campaign(1);
+    let mut w = World::new_test_campaign(1);
     let before = w.state_hash().ok();
     // Player starts at (2,2); (2,1) is floor, (2,0) is wall.
     w.execute(&mv(Direction::North)).expect("floor");
@@ -101,7 +101,7 @@ fn rejected_command_leaves_state_untouched() {
 
 #[test]
 fn doors_open_before_passage() {
-    let mut w = World::new_campaign(1);
+    let mut w = World::new_test_campaign(1);
     for _ in 0..5 {
         w.execute(&mv(Direction::East)).expect("lobby floor");
     }
@@ -117,8 +117,47 @@ fn doors_open_before_passage() {
 }
 
 #[test]
+fn hazards_hurt_without_a_roll() {
+    let mut w = World::new_test_campaign(1);
+    use Direction::*;
+    // (2,2) -> (3,3) -> door (3,4) -> down to (3,6) -> east onto the hazard at (5,6).
+    for dir in [South, East, South, South, South, South, East] {
+        w.execute(&mv(dir)).expect("legal");
+    }
+    assert_eq!(w.player().position, Pos::new(4, 6));
+    let hp = w.player().hp;
+    let c = w.execute(&mv(East)).expect("hazard is walkable");
+    assert!(c.events.contains(&DomainEvent::HazardTriggered {
+        at: Pos::new(5, 6),
+        damage: limits::HAZARD_DAMAGE,
+    }));
+    assert_eq!(w.player().hp, hp - limits::HAZARD_DAMAGE);
+}
+
+#[test]
+fn pathfinding_reaches_characters_on_generated_floors() {
+    for seed in 0..30 {
+        let mut w = World::new_campaign(seed).expect("floor");
+        for _ in 0..200 {
+            let target = w.characters().next().expect("drone").position;
+            let Some(dir) = w.step_toward_adjacent(target) else {
+                break;
+            };
+            if w.execute(&mv(dir)).is_err() || w.player().is_defeated() {
+                break;
+            }
+        }
+        let drone = w.characters().next().expect("drone").position;
+        assert!(
+            w.player().position.is_adjacent(drone) || w.player().is_defeated(),
+            "seed {seed}"
+        );
+    }
+}
+
+#[test]
 fn narrative_batch_allocates_ids_and_resolves_temps() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     let id = introduce_clerk(&mut w);
     let clerk = w.character(id).expect("committed");
     assert_eq!(clerk.tier, Tier::Minor);
@@ -135,7 +174,7 @@ fn narrative_batch_allocates_ids_and_resolves_temps() {
 
 #[test]
 fn stale_and_duplicate_batches_are_rejected() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     let stale = batch(&w, "late", vec![]);
     w.execute(&Command::Player(PlayerCommand::Wait))
         .expect("wait");
@@ -154,7 +193,7 @@ fn stale_and_duplicate_batches_are_rejected() {
 
 #[test]
 fn invalid_command_rolls_back_whole_batch() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     let before = w.state_hash().ok();
     let cmd = batch(
         &w,
@@ -180,7 +219,7 @@ fn invalid_command_rolls_back_whole_batch() {
 
 #[test]
 fn narrative_cannot_introduce_generic_or_unknown_archetypes() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     for (arch, tier) in [
         ("maintenance_drone", Tier::Minor),
         ("dragon", Tier::Minor),
@@ -205,7 +244,7 @@ fn narrative_cannot_introduce_generic_or_unknown_archetypes() {
 
 #[test]
 fn names_are_unique_and_text_is_clean() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     introduce_clerk(&mut w);
     let dup = batch(
         &w,
@@ -232,7 +271,7 @@ fn names_are_unique_and_text_is_clean() {
 
 #[test]
 fn thread_budget_is_enforced() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     let open = |n: &str| NarrativeCommand::OpenThread {
         temp: None,
         stakes: format!("Stakes {n}"),
@@ -249,7 +288,7 @@ fn thread_budget_is_enforced() {
 
 #[test]
 fn relationships_are_directional_and_bounded() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     let id = introduce_clerk(&mut w);
     let adjust = |w: &World, req: &str, delta: i8| {
         batch(
@@ -275,7 +314,7 @@ fn relationships_are_directional_and_bounded() {
 
 #[test]
 fn talking_counts_interactions() {
-    let mut w = World::new_campaign(3);
+    let mut w = World::new_test_campaign(3);
     let id = introduce_clerk(&mut w);
     let pos = w.character(id).expect("clerk").position;
     // Clerk is placed at the first free lobby cell (1,1); player is at (2,2).
@@ -329,7 +368,7 @@ fn fight_drone(w: &mut World) -> bool {
 fn death_is_canonical() {
     let mut killed = false;
     for seed in 1..=10 {
-        let mut w = World::new_campaign(seed);
+        let mut w = World::new_test_campaign(seed);
         if !fight_drone(&mut w) {
             continue;
         }
@@ -355,7 +394,7 @@ fn death_is_canonical() {
 
 #[test]
 fn snapshot_round_trip_resumes_identically() {
-    let mut a = World::new_campaign(9);
+    let mut a = World::new_test_campaign(9);
     introduce_clerk(&mut a);
     for _ in 0..3 {
         a.execute(&Command::Player(PlayerCommand::Wait))
@@ -381,7 +420,7 @@ proptest! {
 
     #[test]
     fn replay_is_equivalent(seed in any::<u64>(), cmds in prop::collection::vec(arb_command(), 0..80)) {
-        let mut a = World::new_campaign(seed);
+        let mut a = World::new_campaign(seed).expect("generated floor");
         let mut journal = Vec::new();
         for c in &cmds {
             let before = a.state_hash().ok();
@@ -403,7 +442,7 @@ proptest! {
             }
         }
         // Replay only the accepted commands: identical events and state.
-        let mut b = World::new_campaign(seed);
+        let mut b = World::new_campaign(seed).expect("generated floor");
         for (c, events) in &journal {
             let replayed = b.execute(c).map(|c| c.events).ok();
             prop_assert_eq!(replayed.as_ref(), Some(events));

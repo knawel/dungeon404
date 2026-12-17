@@ -277,6 +277,7 @@ fn map_lines(world: &World) -> Vec<Line<'static>> {
                     let color = match tile {
                         dungeon404_domain::map::Tile::Wall => Color::DarkGray,
                         dungeon404_domain::map::Tile::Exit => Color::Green,
+                        dungeon404_domain::map::Tile::Hazard => Color::Magenta,
                         _ => Color::Gray,
                     };
                     Span::styled(tile.glyph().to_string(), Style::new().fg(color))

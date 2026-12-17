@@ -49,7 +49,7 @@ fn opening(req: &NarrativeRequest) -> String {
                 "traits": ["meticulous", "tired", "quietly curious"],
                 "public_motive": "Process every arrival before the shift bell.",
                 "private_motive": "Find out who countersigned the acquisition order.",
-                "faction": "broadcast_office", "location": "intake_lobby"
+                "faction": "broadcast_office", "location": "lobby"
             },
             {
                 "type": "add_secret", "ref": "@stamp", "subject": "@clerk",

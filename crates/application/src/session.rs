@@ -54,7 +54,7 @@ pub struct GameSession<S: JournalStore> {
 impl<S: JournalStore> GameSession<S> {
     /// Start a new campaign from `seed` and persist its genesis snapshot.
     pub fn new_campaign(mut store: S, seed: u64) -> Result<Self, AppError> {
-        let world = World::new_campaign(seed);
+        let world = World::new_campaign(seed)?;
         let snapshot = snapshot_of(&world)?;
         let campaign = store.create_campaign(
             seed,

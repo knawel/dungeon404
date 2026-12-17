@@ -23,6 +23,9 @@ fn capitalize(s: &str) -> String {
 pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
     Some(match event {
         DomainEvent::DoorOpened { .. } => "You open the door.".to_owned(),
+        DomainEvent::HazardTriggered { damage, .. } => {
+            format!("Exposed wiring bites you for {damage}.")
+        }
         DomainEvent::AttackResolved {
             attacker,
             target,

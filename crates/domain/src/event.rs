@@ -22,6 +22,10 @@ pub enum DomainEvent {
     DoorOpened {
         at: Pos,
     },
+    HazardTriggered {
+        at: Pos,
+        damage: u16,
+    },
     CharacterMoved {
         id: CharacterId,
         from: Pos,
@@ -83,6 +87,7 @@ impl DomainEvent {
             Self::PlayerMoved { .. } => "player_moved",
             Self::PlayerWaited => "player_waited",
             Self::DoorOpened { .. } => "door_opened",
+            Self::HazardTriggered { .. } => "hazard_triggered",
             Self::CharacterMoved { .. } => "character_moved",
             Self::AttackResolved { .. } => "attack_resolved",
             Self::CharacterDied { .. } => "character_died",

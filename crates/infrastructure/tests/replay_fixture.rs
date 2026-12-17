@@ -31,7 +31,23 @@ struct Fixture {
 }
 
 fn fixture_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/replay_v1.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/replay_v2.json")
+}
+
+/// Walk until adjacent to the position returned by `target`.
+fn approach(
+    s: &mut GameSession<SqliteJournal>,
+    target: impl Fn(&dungeon404_domain::World) -> Option<dungeon404_domain::Pos>,
+) {
+    for _ in 0..300 {
+        let Some(t) = target(s.world()) else { return };
+        match s.world().step_toward_adjacent(t) {
+            Some(dir) => {
+                s.execute_player(PlayerCommand::Move { dir }).expect("step");
+            }
+            None => return,
+        }
+    }
 }
 
 fn record_scenario() -> Fixture {
@@ -49,10 +65,7 @@ fn record_scenario() -> Fixture {
         .find(|c| c.archetype.as_str() == "clerk")
         .expect("clerk")
         .id;
-    s.execute_player(PlayerCommand::Move {
-        dir: Direction::North,
-    })
-    .expect("move");
+    approach(&mut s, |w| w.character(clerk).map(|c| c.position));
     for _ in 0..4 {
         let out = s
             .execute_player(PlayerCommand::Talk { target: clerk })
@@ -61,22 +74,28 @@ fn record_scenario() -> Fixture {
             accepted(s.run_beat(&MockProvider, t).expect("dialogue"));
         }
     }
-    // Head for the archive and let combat happen (RNG-driven).
-    for dir in [
-        Direction::South,
-        Direction::East,
-        Direction::East,
-        Direction::East,
-    ] {
-        s.execute_player(PlayerCommand::Move { dir }).expect("move");
-    }
-    for _ in 0..20 {
-        let _ = s.execute_player(PlayerCommand::Move {
-            dir: Direction::East,
-        });
-    }
-    for _ in 0..10 {
-        let _ = s.execute_player(PlayerCommand::Wait);
+    // Hunt the drone: path towards it, bump to attack (RNG-driven combat).
+    let drone = s
+        .world()
+        .characters()
+        .find(|c| c.is_hostile())
+        .expect("drone")
+        .id;
+    for _ in 0..80 {
+        let w = s.world();
+        let Some(d) = w.character(drone).filter(|d| d.is_alive()) else {
+            break;
+        };
+        if w.player().is_defeated() {
+            break;
+        }
+        let me = w.player().position;
+        let dir = Direction::ALL
+            .into_iter()
+            .find(|dir| me.step(*dir) == Some(d.position))
+            .or_else(|| w.step_toward_adjacent(d.position));
+        let cmd = dir.map_or(PlayerCommand::Wait, |dir| PlayerCommand::Move { dir });
+        s.execute_player(cmd).expect("legal");
     }
     let campaign = s.campaign().clone();
     let entries = s
@@ -84,8 +103,8 @@ fn record_scenario() -> Fixture {
         .entries_after(campaign.id, WorldRevision::GENESIS)
         .expect("entries");
     Fixture {
-        description: "M0 replay fixture: mock opening, four conversations, movement and combat \
-                      with seed 404. Replayed without any provider."
+        description: "M1 replay fixture (generated floor): mock opening, four conversations, \
+                      pathfinding and combat with seed 404. Replayed without any provider."
             .into(),
         campaign,
         final_hash: s.world().state_hash().expect("hash"),
@@ -114,7 +133,7 @@ fn scenario_reproduces_fixture() {
 fn fixture_replays_without_provider() {
     let text = std::fs::read_to_string(fixture_path()).expect("fixture exists");
     let fixture: Fixture = serde_json::from_str(&text).expect("fixture parses");
-    assert!(fixture.entries.len() > 20);
+    assert!(fixture.entries.len() > 10);
     let (world, report) = replay(&fixture.campaign, &fixture.entries).expect("replay");
     assert_eq!(report.final_hash, fixture.final_hash);
     assert_eq!(report.entries, fixture.entries.len());

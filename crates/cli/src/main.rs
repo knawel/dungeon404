@@ -164,6 +164,17 @@ fn print_outcome(session: &GameSession<SqliteJournal>, outcome: &NarrativeOutcom
     }
 }
 
+fn run_and_print(
+    s: &mut GameSession<SqliteJournal>,
+    command: PlayerCommand,
+) -> Result<dungeon404_application::PlayerOutcome, BoxError> {
+    let out = s.execute_player(command)?;
+    for line in describe_all(s.world(), &out.committed.events) {
+        println!("  {line}");
+    }
+    Ok(out)
+}
+
 fn demo(seed: u64) -> Result<(), BoxError> {
     let mut s = GameSession::new_campaign(SqliteJournal::in_memory()?, seed)?;
     let provider = MockProvider;
@@ -176,38 +187,46 @@ fn demo(seed: u64) -> Result<(), BoxError> {
         .find(|c| c.archetype.as_str() == "clerk")
         .map(|c| c.id);
     if let Some(clerk) = clerk {
-        let pos = s.world().character(clerk).map(|c| c.position);
-        // Step next to the clerk if needed (the mock places it at the lobby corner).
-        if pos.is_some_and(|p| !p.is_adjacent(s.world().player().position)) {
-            s.execute_player(PlayerCommand::Move {
-                dir: Direction::North,
-            })?;
+        // Walk over to the clerk.
+        while let Some(dir) = s
+            .world()
+            .character(clerk)
+            .and_then(|c| s.world().step_toward_adjacent(c.position))
+        {
+            run_and_print(&mut s, PlayerCommand::Move { dir })?;
         }
         for _ in 0..4 {
-            let out = s.execute_player(PlayerCommand::Talk { target: clerk })?;
-            for line in describe_all(s.world(), &out.committed.events) {
-                println!("  {line}");
-            }
+            let out = run_and_print(&mut s, PlayerCommand::Talk { target: clerk })?;
             for t in out.triggers {
                 let beat = s.run_beat(&provider, t)?;
                 print_outcome(&s, &beat);
             }
         }
     }
-    for dir in [
-        Direction::South,
-        Direction::East,
-        Direction::East,
-        Direction::East,
-    ]
-    .into_iter()
-    .chain(std::iter::repeat_n(Direction::East, 16))
-    {
-        if let Ok(out) = s.execute_player(PlayerCommand::Move { dir }) {
-            for line in describe_all(s.world(), &out.committed.events) {
-                println!("  {line}");
-            }
+    // Hunt the floor's hostile drone.
+    let drone = s
+        .world()
+        .characters()
+        .find(|c| c.is_hostile())
+        .map(|c| c.id);
+    for _ in 0..80 {
+        let w = s.world();
+        let Some(d) = drone
+            .and_then(|id| w.character(id))
+            .filter(|d| d.is_alive())
+        else {
+            break;
+        };
+        if w.player().is_defeated() {
+            break;
         }
+        let me = w.player().position;
+        let dir = Direction::ALL
+            .into_iter()
+            .find(|dir| me.step(*dir) == Some(d.position))
+            .or_else(|| w.step_toward_adjacent(d.position));
+        let cmd = dir.map_or(PlayerCommand::Wait, |dir| PlayerCommand::Move { dir });
+        run_and_print(&mut s, cmd)?;
     }
     let report = s.verify_journal()?;
     println!(

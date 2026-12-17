@@ -31,7 +31,7 @@ fn clerk_intents() -> Value {
          "name":"Wendel Ashgrove","species":"human","appearance":"Ink-stained cuffs.",
          "voice":"clipped","traits":["meticulous","tired"],
          "public_motive":"Process arrivals.","private_motive":"Find the signatory.",
-         "faction":"broadcast_office","location":"intake_lobby"},
+         "faction":"broadcast_office","location":"lobby"},
         {"type":"add_secret","ref":"@s","subject":"@clerk",
          "statement":"Wendel stamped the acquisition order without reading it.",
          "known_by":["@clerk"]},
@@ -42,7 +42,7 @@ fn clerk_intents() -> Value {
 
 /// Commit the opening and return (world, clerk id, secret fact id).
 fn opened_world() -> (World, CharacterId, FactId) {
-    let mut world = World::new_campaign(5);
+    let mut world = World::new_campaign(5).expect("floor");
     let req = request(&world, "open", NarrativePurpose::Opening);
     let p = proposal(&req, "A queue of one.", clerk_intents());
     let v = validate(p, &req, &world).expect("valid opening");
@@ -65,7 +65,7 @@ fn rejected(r: Result<ValidatedProposal, ValidationError>) -> Vec<String> {
 
 #[test]
 fn valid_opening_dry_runs_without_mutation() {
-    let world = World::new_campaign(5);
+    let world = World::new_campaign(5).expect("floor");
     let before = world.state_hash().ok();
     let req = request(&world, "open", NarrativePurpose::Opening);
     let p = proposal(&req, "\u{1b}[31mA queue\u{1b}[0m of one.", clerk_intents());
@@ -77,7 +77,7 @@ fn valid_opening_dry_runs_without_mutation() {
 
 #[test]
 fn stale_and_mismatched_proposals_are_refused() {
-    let mut world = World::new_campaign(5);
+    let mut world = World::new_campaign(5).expect("floor");
     let req = request(&world, "open", NarrativePurpose::Opening);
     let p = proposal(&req, "x", clerk_intents());
     world
@@ -97,7 +97,7 @@ fn stale_and_mismatched_proposals_are_refused() {
 
 #[test]
 fn reserved_purposes_are_not_supported_yet() {
-    let world = World::new_campaign(5);
+    let world = World::new_campaign(5).expect("floor");
     let req = request(&world, "floor", NarrativePurpose::FloorPreparation);
     let p = proposal(&req, "x", json!([]));
     assert_eq!(
@@ -108,7 +108,7 @@ fn reserved_purposes_are_not_supported_yet() {
 
 #[test]
 fn engine_rules_reject_impossible_content() {
-    let world = World::new_campaign(5);
+    let world = World::new_campaign(5).expect("floor");
     let req = request(&world, "open", NarrativePurpose::Opening);
     let mut intents = clerk_intents();
     intents[0]["archetype"] = json!("dragon");
@@ -169,7 +169,7 @@ fn knowledge_boundaries_hold() {
          "name":"Ilse Marrow","species":"human","appearance":"Polished boots.",
          "voice":"flat","traits":["dutiful","bored"],
          "public_motive":"Keep the line moving.","private_motive":"Earn a transfer.",
-         "faction":"broadcast_office","location":"intake_lobby"}
+         "faction":"broadcast_office","location":"lobby"}
     ]);
     let v = validate(proposal(&req, "A guard arrives.", guard), &req, &world).expect("ok");
     world.execute(&v.into_command()).expect("commit");
@@ -219,7 +219,7 @@ fn knowledge_boundaries_hold() {
 
 #[test]
 fn new_secrets_cannot_be_shown_in_the_same_beat() {
-    let world = World::new_campaign(5);
+    let world = World::new_campaign(5).expect("floor");
     let req = request(&world, "open", NarrativePurpose::Opening);
     let issues = rejected(validate(
         proposal(

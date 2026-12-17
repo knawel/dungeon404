@@ -4,6 +4,9 @@ Gate (PLAN.md): move, fight, talk, save; generated floor cast and quest accepted
 
 Each slice ends with all four checks green (fmt, clippy, tests, release build). No paid API calls happen before slice 5.
 
+## Progress
+- Slice 1: done (all four checks green). Notes: hazards are kept off doorways and corridor mouths, and every room must be reachable without crossing a hazard; enemies now use deterministic BFS (no doors, no hazards); `World::step_toward_adjacent` gives player pathfinding; replay fixture regenerated as `replay_v2.json`; `CONTENT_VERSION = intake-m1.0`.
+
 ## Slice 1 — Seeded map generator (engine only)
 - Domain `mapgen`: rooms, corridors, doors, simple hazards and an exit, generated from the `map_gen` stream within size bounds.
 - A finite `Affordance` enum (archive, checkpoint, office, storage, vault, service_corridor). The engine assigns affordances to rooms and returns typed `LocationId`s.

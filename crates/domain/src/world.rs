@@ -39,6 +39,8 @@ pub mod limits {
     pub const MAX_RELATIONSHIP_DELTA: i8 = 3;
     /// Hostile enemies notice the player within this Manhattan distance.
     pub const ENEMY_SIGHT: u32 = 8;
+    /// Fixed damage for stepping on a hazard (no roll).
+    pub const HAZARD_DAMAGE: u16 = 1;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,10 +98,28 @@ pub struct World {
 }
 
 impl World {
-    /// Deterministic campaign genesis from a seed and the authored content.
-    pub fn new_campaign(seed: u64) -> Self {
-        let map = content::intake_floor();
+    /// Deterministic campaign genesis: the first floor is generated from the
+    /// seed's map stream.
+    pub fn new_campaign(seed: u64) -> Result<Self, DomainError> {
         let mut rng_map = RngStream::new(seed, StreamKind::MapGen);
+        let floor = crate::mapgen::generate(&mut rng_map, &crate::mapgen::FloorSpec::intake())?;
+        Ok(Self::genesis(seed, floor.map, floor.start, rng_map))
+    }
+
+    /// Genesis on the small authored layout. For rule tests that need fixed
+    /// positions; never used for campaigns.
+    #[doc(hidden)]
+    pub fn new_test_campaign(seed: u64) -> Self {
+        let rng_map = RngStream::new(seed, StreamKind::MapGen);
+        Self::genesis(
+            seed,
+            content::test_floor(),
+            content::TEST_PLAYER_START,
+            rng_map,
+        )
+    }
+
+    fn genesis(seed: u64, map: Map, start: Pos, mut rng_map: RngStream) -> Self {
         let factions = content::FACTIONS
             .iter()
             .zip(1u32..)
@@ -120,7 +140,7 @@ impl World {
 
         let mut characters = BTreeMap::new();
         let spawn_cells = map
-            .location_by_key(content::ENEMY_SPAWN_LOCATION)
+            .location_by_affordance(content::ENEMY_SPAWN)
             .map(|l| map.floor_cells(l.id))
             .unwrap_or_default();
         let drone = content::archetype("maintenance_drone");
@@ -160,7 +180,7 @@ impl World {
             turn: Turn::default(),
             map,
             player: Player {
-                position: content::PLAYER_START,
+                position: start,
                 hp: content::PLAYER_MAX_HP,
                 max_hp: content::PLAYER_MAX_HP,
                 attack_bonus: content::PLAYER_ATTACK_BONUS,
@@ -283,6 +303,26 @@ impl World {
             .find(|c| c.is_alive() && c.position == p)
     }
 
+    /// Direction of the first step of a shortest safe path from the player to
+    /// a cell adjacent to `target` (doors count as passable, hazards and
+    /// occupied cells do not). `None` if already adjacent or unreachable.
+    pub fn step_toward_adjacent(&self, target: Pos) -> Option<Direction> {
+        let from = self.player.position;
+        if from.is_adjacent(target) {
+            return None;
+        }
+        self.map.first_step(
+            from,
+            |p| p.is_adjacent(target) && self.is_free_for_walking(p),
+            |p| self.is_free_for_walking(p),
+        )
+    }
+
+    fn is_free_for_walking(&self, p: Pos) -> bool {
+        let t = self.map.tile(p);
+        t.is_traversable() && t != Tile::Hazard && self.living_character_at(p).is_none()
+    }
+
     /// Hash of the canonical serialization of the whole state.
     pub fn state_hash(&self) -> Result<StateHash, DomainError> {
         let bytes = serde_json::to_vec(self).map_err(|e| DomainError::Corrupt(e.to_string()))?;
@@ -305,6 +345,9 @@ impl World {
             | DomainEvent::DialogueSpoken { .. }
             | DomainEvent::PlayerDefeated => {}
             DomainEvent::DoorOpened { at } => self.map.set_tile(*at, Tile::DoorOpen)?,
+            DomainEvent::HazardTriggered { damage, .. } => {
+                self.player.hp = self.player.hp.saturating_sub(*damage);
+            }
             DomainEvent::CharacterMoved { id, to, .. } => self.character_mut(*id)?.position = *to,
             DomainEvent::AttackResolved { target, damage, .. } => match target {
                 Party::Player => self.player.hp = self.player.hp.saturating_sub(*damage),
@@ -445,6 +488,17 @@ impl Tx<'_> {
         }
         match self.world.map.tile(to) {
             Tile::DoorClosed => self.emit(DomainEvent::DoorOpened { at: to }),
+            Tile::Hazard => {
+                self.emit(DomainEvent::PlayerMoved { from, to })?;
+                self.emit(DomainEvent::HazardTriggered {
+                    at: to,
+                    damage: limits::HAZARD_DAMAGE,
+                })?;
+                if self.world.player.is_defeated() {
+                    self.emit(DomainEvent::PlayerDefeated)?;
+                }
+                Ok(())
+            }
             t if t.is_walkable() => self.emit(DomainEvent::PlayerMoved { from, to }),
             _ => Err(DomainError::Blocked),
         }
@@ -554,35 +608,20 @@ impl Tx<'_> {
         Ok(())
     }
 
+    /// Shortest-path step for an enemy. Enemies do not open doors or cross
+    /// hazards; ties break by direction order, so behaviour is deterministic.
     fn step_towards(&self, from: Pos, target: Pos) -> Option<Pos> {
-        let horizontal = if target.x > from.x {
-            Some(Direction::East)
-        } else if target.x < from.x {
-            Some(Direction::West)
-        } else {
-            None
-        };
-        let vertical = if target.y > from.y {
-            Some(Direction::South)
-        } else if target.y < from.y {
-            Some(Direction::North)
-        } else {
-            None
-        };
-        let dx = from.x.abs_diff(target.x);
-        let dy = from.y.abs_diff(target.y);
-        let order = if dx >= dy {
-            [horizontal, vertical]
-        } else {
-            [vertical, horizontal]
-        };
-        order.into_iter().flatten().find_map(|dir| {
-            let to = from.step(dir)?;
-            let free = self.world.map.tile(to).is_walkable()
-                && to != self.world.player.position
-                && self.world.living_character_at(to).is_none();
-            free.then_some(to)
-        })
+        let map = &self.world.map;
+        let dir = map.first_step(
+            from,
+            |p| p == target,
+            |p| {
+                let t = map.tile(p);
+                t.is_walkable() && t != Tile::Hazard && self.world.living_character_at(p).is_none()
+            },
+        )?;
+        let to = from.step(dir)?;
+        (to != target).then_some(to)
     }
 
     // ----- narrative batches ----------------------------------------------

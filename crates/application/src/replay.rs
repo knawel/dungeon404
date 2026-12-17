@@ -57,7 +57,8 @@ fn hash(world: &World) -> Result<StateHash, ReplayError> {
 
 /// Recreate the genesis world of `campaign`, checking versions and hash.
 pub fn genesis(campaign: &CampaignRecord) -> Result<World, ReplayError> {
-    let world = World::new_campaign(campaign.seed);
+    let world = World::new_campaign(campaign.seed)
+        .map_err(|e| ReplayError::Snapshot(format!("genesis: {e}")))?;
     if world.ruleset_version() != campaign.ruleset_version
         || world.content_version() != campaign.content_version
     {

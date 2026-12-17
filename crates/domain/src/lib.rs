@@ -18,6 +18,7 @@ pub mod hash;
 pub mod ids;
 pub mod knowledge;
 pub mod map;
+pub mod mapgen;
 pub mod rng;
 pub mod simulation;
 pub mod world;
