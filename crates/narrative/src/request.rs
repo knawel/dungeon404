@@ -15,4 +15,13 @@ pub struct NarrativeRequest {
     pub prompt_version: String,
     pub schema_version: u32,
     pub context: ContextView,
+    /// Repair attempt: why the previous proposal for this beat was rejected.
+    /// Empty on a first attempt.
+    #[serde(default)]
+    pub repair: Vec<String>,
 }
+
+/// At most this many rejection reasons are fed back for a repair.
+pub const MAX_REPAIR_ISSUES: usize = 8;
+/// Each fed-back reason is cut to this many characters.
+pub const MAX_REPAIR_ISSUE_CHARS: usize = 200;

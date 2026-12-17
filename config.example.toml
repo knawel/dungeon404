@@ -1,6 +1,8 @@
-# Proposed configuration contract; not yet implemented.
+# Dungeon404 configuration. Copy to config.toml (or pass --config PATH).
+# Every section and key is optional; unknown keys are errors.
+# No secrets here: api_key_env names the environment variable holding the key.
 [openai]
-provider = "openai"
+provider = "mock"          # "openai" arrives in M1 slice 5
 api_key_env = "OPENAI_API_KEY"
 director_model = "gpt-6.2-sol"
 actor_model = "gpt-6.2-sol"

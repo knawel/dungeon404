@@ -219,12 +219,14 @@ impl NarrativeProvider for MockProvider {
 #[derive(Debug, Default)]
 pub struct ScriptedProvider {
     queue: RefCell<VecDeque<Result<String, ProviderError>>>,
+    seen: RefCell<Vec<NarrativeRequest>>,
 }
 
 impl ScriptedProvider {
     pub fn new(items: impl IntoIterator<Item = Result<String, ProviderError>>) -> Self {
         Self {
             queue: RefCell::new(items.into_iter().collect()),
+            seen: RefCell::new(Vec::new()),
         }
     }
 
@@ -235,6 +237,11 @@ impl ScriptedProvider {
     pub fn remaining(&self) -> usize {
         self.queue.borrow().len()
     }
+
+    /// Every request received so far, oldest first.
+    pub fn requests(&self) -> Vec<NarrativeRequest> {
+        self.seen.borrow().clone()
+    }
 }
 
 impl NarrativeProvider for ScriptedProvider {
@@ -243,6 +250,7 @@ impl NarrativeProvider for ScriptedProvider {
     }
 
     fn generate(&self, request: NarrativeRequest) -> Result<ProviderResponse, ProviderError> {
+        self.seen.borrow_mut().push(request.clone());
         let next = self
             .queue
             .borrow_mut()

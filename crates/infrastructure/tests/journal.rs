@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use dungeon404_application::NarrativeProvider;
 use dungeon404_application::{
-    AppError, GameSession, JournalStore, NarrativeOutcome, RequestStatus, StoreError,
+    AppError, BeatPolicy, GameSession, JournalStore, NarrativeOutcome, RequestStatus, StoreError,
 };
 use dungeon404_domain::{Direction, DomainError, DomainEvent, PlayerCommand, RequestId};
 use dungeon404_infrastructure::{MockProvider, ScriptedProvider, SqliteJournal};
@@ -211,7 +211,7 @@ fn invalid_outputs_never_change_canon() {
     ]);
     for _ in 0..5 {
         let out = s
-            .run_beat(&scripted, NarrativePurpose::Opening)
+            .run_beat_with(&scripted, NarrativePurpose::Opening, BeatPolicy::SINGLE)
             .expect("beat");
         assert!(
             matches!(
@@ -413,7 +413,11 @@ fn invalid_package_leaves_state_intact_and_can_be_retried() {
         "intents":[{"type":"prepare_floor","theme":"Empty halls"}]}"#
         .to_owned())]);
     let out = s
-        .run_beat(&scripted, NarrativePurpose::FloorPreparation)
+        .run_beat_with(
+            &scripted,
+            NarrativePurpose::FloorPreparation,
+            BeatPolicy::SINGLE,
+        )
         .expect("beat");
     assert!(
         matches!(&out, NarrativeOutcome::Rejected(i) if i.iter().any(|m| m.contains("slots"))),
@@ -435,4 +439,39 @@ fn invalid_package_leaves_state_intact_and_can_be_retried() {
     let s = prepared(s);
     let report = s.verify_journal().expect("replays without a provider");
     assert_eq!(report.entries, 1);
+}
+
+#[test]
+fn rejected_proposal_gets_one_repair_with_reasons() {
+    let mut s = mem_session(14);
+    let bad = r#"{"schema_version":1,"request_id":"{request_id}","base_revision":{base_revision},
+        "presentation":"x","intents":[{"type":"dialogue","speaker":"c99","line":"boo"}]}"#;
+    let good = r#"{"schema_version":1,"request_id":"{request_id}","base_revision":{base_revision},
+        "presentation":"The lights steady.","intents":[]}"#;
+    let scripted = ScriptedProvider::new([Ok(bad.to_owned()), Ok(good.to_owned())]);
+    let out = s
+        .run_beat(&scripted, NarrativePurpose::Opening)
+        .expect("beat");
+    assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
+    let requests = scripted.requests();
+    assert_eq!(requests.len(), 2);
+    assert!(requests[0].repair.is_empty());
+    assert!(
+        requests[1].repair.iter().any(|r| r.contains("c99")),
+        "{:?}",
+        requests[1].repair
+    );
+    assert_eq!(status(&s, &requests[0].request_id), RequestStatus::Rejected);
+    assert_eq!(status(&s, &requests[1].request_id), RequestStatus::Accepted);
+
+    // A second rejection is final: one repair only.
+    let scripted =
+        ScriptedProvider::new([Ok(bad.to_owned()), Ok(bad.to_owned()), Ok(good.to_owned())]);
+    let before = s.world().state_hash().expect("hash");
+    let out = s
+        .run_beat(&scripted, NarrativePurpose::Opening)
+        .expect("beat");
+    assert!(matches!(out, NarrativeOutcome::Rejected(_)), "{out:?}");
+    assert_eq!(scripted.remaining(), 1);
+    assert_eq!(s.world().state_hash().expect("hash"), before);
 }

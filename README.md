@@ -14,6 +14,10 @@ dungeon404 demo [--seed N]                        # headless autopilot plays one
 
 In the TUI: hjkl/arrows move (bump to attack or open doors), `t` talk, `g` pick up, `u`/`d`/`v` + slot number to use/drop/give, `>` leave through the exit (needs the checkpoint pass), `.` wait, `q` quit.
 
+Settings: copy `config.example.toml` to `config.toml`, or pass `--config PATH`. Unknown keys are errors. While the story is being written, Esc skips the beat. If floor preparation fails, a dialog offers retry or save and quit. Logs go to the journal's path with a `.log` extension (set the filter with `DUNGEON404_LOG=debug`). They contain request IDs and statuses only: no story text, prompts or keys.
+
+API key: not needed yet. From M1 slice 5 the OpenAI provider reads it from the environment variable named by `api_key_env` (default `OPENAI_API_KEY`); a git-ignored `.env` can be loaded with `set -a; . ./.env; set +a`.
+
 M0 uses a local mock narrative provider only: no network and no credentials. Its narration is labelled `[mock]`. Live generation (OpenAI) arrives in M1. Configuration (`config.example.toml`) is not read yet. When it is, supply `OPENAI_API_KEY` via the environment and never commit credentials.
 
 Workspace: `crates/domain` (rules and state), `crates/narrative` (proposal schema, validation and context), `crates/application` (transaction protocol and ports), `crates/infrastructure` (SQLite and providers), `crates/cli` (binary and TUI). Decisions: [docs/adr](docs/adr).

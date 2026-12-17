@@ -1,18 +1,25 @@
 //! Minimal Ratatui front end. Renders only committed state and events.
 
 use dungeon404_application::presentation::describe_all;
-use dungeon404_application::{GameSession, NarrativeOutcome, NarrativeProvider};
+use std::collections::VecDeque;
+use std::time::Duration;
+
+use dungeon404_application::{Beat, BeatPolicy, GameSession, NarrativeOutcome};
 use dungeon404_domain::content;
 use dungeon404_domain::{Character, Direction, PlayerCommand, Pos, Tier, World};
-use dungeon404_infrastructure::SqliteJournal;
+use dungeon404_infrastructure::{NarrativeWorker, SqliteJournal};
+use dungeon404_narrative::NarrativePurpose;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Paragraph, Wrap};
+use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 
 const MAX_LOG: usize = 200;
+/// Input poll interval; deliveries are picked up between polls.
+const POLL: Duration = Duration::from_millis(50);
+const SPINNER: [char; 4] = ['|', '/', '-', '\\'];
 
 pub fn outcome_note(outcome: &NarrativeOutcome) -> String {
     match outcome {
@@ -34,31 +41,49 @@ pub fn outcome_note(outcome: &NarrativeOutcome) -> String {
 
 /// An item action waiting for an inventory slot number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pending {
+enum ItemAction {
     Use,
     Drop,
     Give,
 }
 
-struct App<'p> {
+/// Shown when a required beat (floor preparation) fails (ADR 0002 §2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FloorGate {
+    reason: String,
+}
+
+struct App {
     session: GameSession<SqliteJournal>,
-    provider: &'p dyn NarrativeProvider,
+    worker: NarrativeWorker,
+    policy: BeatPolicy,
     log: Vec<String>,
     status: String,
-    pending: Option<Pending>,
+    item_prompt: Option<ItemAction>,
+    /// The beat being generated; player input waits for it.
+    beat: Option<Beat>,
+    queued: VecDeque<NarrativePurpose>,
+    gate: Option<FloorGate>,
+    tick: usize,
     quit: bool,
 }
 
 pub fn run(
     session: GameSession<SqliteJournal>,
-    provider: &dyn NarrativeProvider,
+    worker: NarrativeWorker,
+    policy: BeatPolicy,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut app = App {
         session,
-        provider,
+        worker,
+        policy,
         log: Vec::new(),
         status: String::new(),
-        pending: None,
+        item_prompt: None,
+        beat: None,
+        queued: VecDeque::new(),
+        gate: None,
+        tick: 0,
         quit: false,
     };
     // History from the journal, so a reloaded game shows the same story.
@@ -66,52 +91,111 @@ pub fn run(
     let lines = describe_all(app.session.world(), &history);
     app.push(lines);
     app.enter_floor();
-    ratatui::run(|terminal| app.event_loop(terminal))?;
+    let result = ratatui::run(|terminal| app.event_loop(terminal));
+    app.shutdown();
+    result?;
     Ok(())
 }
 
-impl App<'_> {
+impl App {
     fn push(&mut self, lines: impl IntoIterator<Item = String>) {
         self.log.extend(lines);
         let excess = self.log.len().saturating_sub(MAX_LOG);
         self.log.drain(..excess);
     }
 
-    /// Prepare the floor if needed, then play the opening scene. A failed
-    /// preparation leaves the floor closed; `r` retries (slice 4 adds the
-    /// full retry / keep playing / save-and-quit modal).
+    /// Prepare the floor if needed, otherwise play the opening if it is due.
     fn enter_floor(&mut self) {
-        use dungeon404_narrative::NarrativePurpose;
         if self.session.needs_floor_preparation() {
-            self.beat(NarrativePurpose::FloorPreparation);
-            if self.session.needs_floor_preparation() {
-                self.status = format!(
-                    "The floor could not be prepared ({}). r retries, q saves and quits.",
-                    self.status.trim_start_matches("Narrative: ")
-                );
-                return;
-            }
-        }
-        if self.session.needs_opening() {
-            self.beat(NarrativePurpose::Opening);
+            self.start_beat(NarrativePurpose::FloorPreparation);
+        } else if self.session.needs_opening() {
+            self.start_beat(NarrativePurpose::Opening);
         }
     }
 
-    fn beat(&mut self, purpose: dungeon404_narrative::NarrativePurpose) {
-        match self.session.run_beat(self.provider, purpose) {
-            Ok(NarrativeOutcome::Accepted(c)) => {
-                let lines = describe_all(self.session.world(), &c.events);
-                self.push(lines);
+    fn start_beat(&mut self, purpose: NarrativePurpose) {
+        if self.beat.is_some() {
+            self.queued.push_back(purpose);
+            return;
+        }
+        match self.session.start_beat(purpose, self.policy) {
+            Ok(beat) => {
+                self.worker.submit(beat.request().clone());
+                self.beat = Some(beat);
             }
-            Ok(other) => self.status = format!("Narrative: {}", outcome_note(&other)),
             Err(e) => self.status = format!("Error: {e}"),
         }
     }
 
+    /// Complete whatever the worker has delivered. Runs on the UI thread,
+    /// so every commit happens here, never on a worker thread.
+    fn poll_worker(&mut self) {
+        while let Some(delivery) = self.worker.try_recv() {
+            let Some(mut beat) = self.beat.take() else {
+                continue;
+            };
+            if beat.request().request_id != delivery.request_id {
+                // A late answer to something already abandoned.
+                self.beat = Some(beat);
+                continue;
+            }
+            match self.session.advance_beat(&mut beat, delivery.response) {
+                Ok(None) => {
+                    self.worker.submit(beat.request().clone());
+                    self.beat = Some(beat);
+                }
+                Ok(Some(outcome)) => self.finish_beat(beat.purpose().clone(), outcome),
+                Err(e) => self.status = format!("Error: {e}"),
+            }
+        }
+    }
+
+    fn finish_beat(&mut self, purpose: NarrativePurpose, outcome: NarrativeOutcome) {
+        match outcome {
+            NarrativeOutcome::Accepted(c) => {
+                let lines = describe_all(self.session.world(), &c.events);
+                self.push(lines);
+                if purpose == NarrativePurpose::FloorPreparation && self.session.needs_opening() {
+                    self.queued.push_front(NarrativePurpose::Opening);
+                }
+            }
+            other if purpose == NarrativePurpose::FloorPreparation => {
+                self.queued.clear();
+                self.gate = Some(FloorGate {
+                    reason: outcome_note(&other),
+                });
+            }
+            // Optional beats: a UI-only notice; nothing is committed.
+            other => self.push([format!("[story unavailable: {}]", outcome_note(&other))]),
+        }
+        if let Some(next) = self.queued.pop_front() {
+            self.start_beat(next);
+        }
+    }
+
+    /// Stop waiting for the current beat. Canon is unchanged.
+    fn skip_beat(&mut self, reason: &str) -> Option<NarrativePurpose> {
+        let beat = self.beat.take()?;
+        self.worker.abort(&beat.request().request_id);
+        if let Err(e) = self.session.abandon_beat(&beat, reason) {
+            self.status = format!("Error: {e}");
+        }
+        Some(beat.purpose().clone())
+    }
+
+    fn shutdown(&mut self) {
+        self.queued.clear();
+        self.skip_beat("player quit");
+        self.worker.abort_all();
+    }
+
     fn event_loop(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         while !self.quit {
+            self.poll_worker();
             terminal.draw(|f| self.draw(f))?;
-            if let Event::Key(key) = event::read()?
+            self.tick = self.tick.wrapping_add(1);
+            if event::poll(POLL)?
+                && let Event::Key(key) = event::read()?
                 && key.kind == KeyEventKind::Press
             {
                 self.on_key(key.code);
@@ -122,8 +206,38 @@ impl App<'_> {
 
     fn on_key(&mut self, code: KeyCode) {
         self.status.clear();
-        if let Some(pending) = self.pending.take() {
-            if let Some(command) = self.item_command(pending, code) {
+        if self.gate.is_some() {
+            match code {
+                KeyCode::Char('r') => {
+                    self.gate = None;
+                    self.enter_floor();
+                }
+                KeyCode::Char('s' | 'q') | KeyCode::Esc => self.quit = true,
+                _ => {}
+            }
+            return;
+        }
+        if self.beat.is_some() {
+            match code {
+                KeyCode::Char('q') => self.quit = true,
+                KeyCode::Esc => {
+                    self.queued.clear();
+                    match self.skip_beat("skipped by player") {
+                        Some(NarrativePurpose::FloorPreparation) => {
+                            self.gate = Some(FloorGate {
+                                reason: "preparation was cancelled".into(),
+                            });
+                        }
+                        Some(_) => self.push(["[story skipped]".to_owned()]),
+                        None => {}
+                    }
+                }
+                _ => self.status = "The story is still being written. Esc skips it.".into(),
+            }
+            return;
+        }
+        if let Some(action) = self.item_prompt.take() {
+            if let Some(command) = self.item_command(action, code) {
                 self.execute(command);
             }
             return;
@@ -153,20 +267,16 @@ impl App<'_> {
                     return;
                 }
             },
-            KeyCode::Char('r') if self.session.needs_floor_preparation() => {
-                self.enter_floor();
-                return;
-            }
             KeyCode::Char('g') | KeyCode::Char(',') => PlayerCommand::PickUp,
             KeyCode::Char('>') => PlayerCommand::Descend,
             KeyCode::Char(c @ ('u' | 'd' | 'v')) => {
-                let pending = match c {
-                    'u' => Pending::Use,
-                    'd' => Pending::Drop,
-                    _ => Pending::Give,
+                let action = match c {
+                    'u' => ItemAction::Use,
+                    'd' => ItemAction::Drop,
+                    _ => ItemAction::Give,
                 };
-                self.status = format!("{pending:?} which item? (1-8, Esc cancels)");
-                self.pending = Some(pending);
+                self.status = format!("{action:?} which item? (1-8, Esc cancels)");
+                self.item_prompt = Some(action);
                 return;
             }
             _ => return,
@@ -174,7 +284,7 @@ impl App<'_> {
         self.execute(command);
     }
 
-    fn item_command(&mut self, pending: Pending, code: KeyCode) -> Option<PlayerCommand> {
+    fn item_command(&mut self, action: ItemAction, code: KeyCode) -> Option<PlayerCommand> {
         let KeyCode::Char(c) = code else {
             return None;
         };
@@ -189,10 +299,10 @@ impl App<'_> {
             self.status = "No such item.".into();
             return None;
         };
-        Some(match pending {
-            Pending::Use => PlayerCommand::Use { item },
-            Pending::Drop => PlayerCommand::Drop { item },
-            Pending::Give => match self.talk_target() {
+        Some(match action {
+            ItemAction::Use => PlayerCommand::Use { item },
+            ItemAction::Drop => PlayerCommand::Drop { item },
+            ItemAction::Give => match self.talk_target() {
                 Some(to) => PlayerCommand::Give { item, to },
                 None => {
                     self.status = "Nobody here to give it to.".into();
@@ -208,7 +318,7 @@ impl App<'_> {
                 let lines = describe_all(self.session.world(), &outcome.committed.events);
                 self.push(lines);
                 for trigger in outcome.triggers {
-                    self.beat(trigger);
+                    self.start_beat(trigger);
                 }
             }
             Err(e) => self.status = e.to_string(),
@@ -262,6 +372,9 @@ impl App<'_> {
         );
         let help = if !self.status.is_empty() {
             self.status.clone()
+        } else if self.beat.is_some() {
+            let spin = SPINNER[self.tick / 4 % SPINNER.len()];
+            format!("{spin} The story is being written... (Esc skips)")
         } else if self.session.world().is_floor_completed() {
             "Floor complete. Press q to quit (the journal is saved).".to_owned()
         } else if self.session.world().player().is_defeated() {
@@ -274,6 +387,9 @@ impl App<'_> {
             Paragraph::new(help).style(Style::new().fg(Color::Yellow)),
             footer,
         );
+        if let Some(gate) = &self.gate {
+            draw_gate(frame, gate);
+        }
     }
 
     fn side_lines(&self, world: &World) -> Vec<Line<'static>> {
@@ -346,7 +462,7 @@ impl App<'_> {
         }
         lines.push(Line::from(""));
         lines.push(Line::styled(
-            format!("Narrative: {}", self.provider.name()),
+            format!("Narrative: {}", self.worker.provider_name()),
             Style::new().fg(Color::DarkGray),
         ));
         lines.push(Line::styled(
@@ -355,6 +471,36 @@ impl App<'_> {
         ));
         lines
     }
+}
+
+fn draw_gate(frame: &mut Frame, gate: &FloorGate) {
+    let area = frame.area();
+    let width = area.width.min(64);
+    let height = 9.min(area.height);
+    let rect = ratatui::layout::Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    };
+    let lines = vec![
+        Line::from("The floor could not be prepared."),
+        Line::styled(gate.reason.clone(), Style::new().fg(Color::DarkGray)),
+        Line::from(""),
+        Line::from("[r] Retry"),
+        Line::styled(
+            "[k] Keep playing the current floor (no earlier floor yet)",
+            Style::new().fg(Color::DarkGray),
+        ),
+        Line::from("[s] Save and quit (every action is already saved)"),
+    ];
+    frame.render_widget(Clear, rect);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: true })
+            .block(Block::bordered().title("Floor preparation")),
+        rect,
+    );
 }
 
 fn glyph(c: &Character) -> char {

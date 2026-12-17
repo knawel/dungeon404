@@ -19,4 +19,4 @@ pub use journal::{
 };
 pub use ports::{JournalStore, NarrativeProvider, StoreError};
 pub use replay::{ReplayError, ReplayReport};
-pub use session::{GameSession, NarrativeOutcome, PlayerOutcome};
+pub use session::{Beat, BeatPolicy, GameSession, NarrativeOutcome, PlayerOutcome};

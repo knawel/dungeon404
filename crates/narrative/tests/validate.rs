@@ -11,6 +11,7 @@ fn request(world: &World, id: &str, purpose: NarrativePurpose) -> NarrativeReque
         base_revision: world.revision(),
         prompt_version: PROMPT_VERSION.into(),
         schema_version: SCHEMA_VERSION,
+        repair: Vec::new(),
     }
 }
 

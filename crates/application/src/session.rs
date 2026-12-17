@@ -21,6 +21,54 @@ pub const SNAPSHOT_INTERVAL: u64 = 20;
 /// Longest stored rejection summary.
 const MAX_DETAIL: usize = 300;
 
+/// How hard one beat tries before giving up. Transient provider errors are
+/// retried by whoever calls the provider; this covers the narrative side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BeatPolicy {
+    /// New requests carrying the rejection reasons after an invalid proposal.
+    pub repairs: u8,
+    /// New requests at the current revision after a stale response.
+    pub regenerations: u8,
+}
+
+impl BeatPolicy {
+    /// One attempt, no repair, no regeneration.
+    pub const SINGLE: Self = Self {
+        repairs: 0,
+        regenerations: 0,
+    };
+}
+
+impl Default for BeatPolicy {
+    fn default() -> Self {
+        Self {
+            repairs: 1,
+            regenerations: 1,
+        }
+    }
+}
+
+/// One narrative beat in flight: the current request and what is left of
+/// its policy. Drive it with [`GameSession::advance_beat`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Beat {
+    purpose: NarrativePurpose,
+    request: NarrativeRequest,
+    repairs_left: u8,
+    regenerations_left: u8,
+}
+
+impl Beat {
+    pub fn purpose(&self) -> &NarrativePurpose {
+        &self.purpose
+    }
+
+    /// The request to send to the provider now.
+    pub fn request(&self) -> &NarrativeRequest {
+        &self.request
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerOutcome {
     pub committed: Committed,
@@ -146,6 +194,14 @@ impl<S: JournalStore> GameSession<S> {
         &mut self,
         purpose: NarrativePurpose,
     ) -> Result<NarrativeRequest, AppError> {
+        self.begin_request(purpose, Vec::new())
+    }
+
+    fn begin_request(
+        &mut self,
+        purpose: NarrativePurpose,
+        repair: Vec<String>,
+    ) -> Result<NarrativeRequest, AppError> {
         let seq = self
             .store
             .request_count(self.campaign.id)?
@@ -160,6 +216,7 @@ impl<S: JournalStore> GameSession<S> {
             base_revision: self.world.revision(),
             prompt_version: PROMPT_VERSION.to_owned(),
             schema_version: SCHEMA_VERSION,
+            repair,
         };
         self.store.record_request(
             self.campaign.id,
@@ -175,6 +232,13 @@ impl<S: JournalStore> GameSession<S> {
                 detail: None,
             },
         )?;
+        tracing::info!(
+            request = %request.request_id,
+            purpose = request.purpose.label(),
+            base = %request.base_revision,
+            repair = !request.repair.is_empty(),
+            "narrative request pending"
+        );
         Ok(request)
     }
 
@@ -244,7 +308,14 @@ impl<S: JournalStore> GameSession<S> {
             usage: response.usage,
         };
         match self.commit(validated.into_command(), Some(accepted)) {
-            Ok(committed) => Ok(NarrativeOutcome::Accepted(committed)),
+            Ok(committed) => {
+                tracing::info!(
+                    request = %request.request_id,
+                    revision = %committed.revision,
+                    "narrative proposal accepted"
+                );
+                Ok(NarrativeOutcome::Accepted(committed))
+            }
             // Revision moved between validation and commit (another writer).
             Err(AppError::Rejected(dungeon404_domain::DomainError::StaleRevision { .. }))
             | Err(AppError::Store(crate::ports::StoreError::Conflict { .. })) => {
@@ -258,26 +329,87 @@ impl<S: JournalStore> GameSession<S> {
         }
     }
 
-    /// Convenience for synchronous providers: one beat with at most one
-    /// retry for a transient failure and one regeneration if stale.
+    /// Start a beat: record its first request as pending.
+    pub fn start_beat(
+        &mut self,
+        purpose: NarrativePurpose,
+        policy: BeatPolicy,
+    ) -> Result<Beat, AppError> {
+        let request = self.begin_narrative(purpose.clone())?;
+        Ok(Beat {
+            purpose,
+            request,
+            repairs_left: policy.repairs,
+            regenerations_left: policy.regenerations,
+        })
+    }
+
+    /// Feed the provider's response for `beat.request()`. Returns the final
+    /// outcome, or `None` when the beat prepared a new request (a repair
+    /// after a rejection, or a regeneration after a stale response) that
+    /// the caller must send next.
+    pub fn advance_beat(
+        &mut self,
+        beat: &mut Beat,
+        response: Result<ProviderResponse, ProviderError>,
+    ) -> Result<Option<NarrativeOutcome>, AppError> {
+        let outcome = self.complete_narrative(&beat.request, response)?;
+        match &outcome {
+            NarrativeOutcome::Rejected(issues) if beat.repairs_left > 0 => {
+                beat.repairs_left -= 1;
+                let repair = repair_notes(issues);
+                beat.request = self.begin_request(beat.purpose.clone(), repair)?;
+                Ok(None)
+            }
+            NarrativeOutcome::Stale if beat.regenerations_left > 0 => {
+                beat.regenerations_left -= 1;
+                beat.request = self.begin_request(beat.purpose.clone(), Vec::new())?;
+                Ok(None)
+            }
+            _ => Ok(Some(outcome)),
+        }
+    }
+
+    /// Give up on a beat whose response will never be used (the player
+    /// skipped it or quit). Recorded as failed; canon is unchanged.
+    pub fn abandon_beat(&mut self, beat: &Beat, reason: &str) -> Result<(), AppError> {
+        if self.world.is_request_committed(&beat.request.request_id) {
+            return Ok(());
+        }
+        self.finish_request(
+            &beat.request,
+            RequestStatus::Failed,
+            None,
+            Some(format!("abandoned: {reason}")),
+        )
+    }
+
+    /// Run one beat synchronously with the default policy and one retry
+    /// for a transient provider failure per request.
     pub fn run_beat(
         &mut self,
         provider: &dyn NarrativeProvider,
         purpose: NarrativePurpose,
     ) -> Result<NarrativeOutcome, AppError> {
-        let mut regenerated = false;
+        self.run_beat_with(provider, purpose, BeatPolicy::default())
+    }
+
+    pub fn run_beat_with(
+        &mut self,
+        provider: &dyn NarrativeProvider,
+        purpose: NarrativePurpose,
+        policy: BeatPolicy,
+    ) -> Result<NarrativeOutcome, AppError> {
+        let mut beat = self.start_beat(purpose, policy)?;
         loop {
-            let request = self.begin_narrative(purpose.clone())?;
+            let request = beat.request().clone();
             let mut response = provider.generate(request.clone());
             if matches!(&response, Err(e) if e.is_transient()) {
-                response = provider.generate(request.clone());
+                response = provider.generate(request);
             }
-            let outcome = self.complete_narrative(&request, response)?;
-            if outcome == NarrativeOutcome::Stale && !regenerated {
-                regenerated = true;
-                continue;
+            if let Some(outcome) = self.advance_beat(&mut beat, response)? {
+                return Ok(outcome);
             }
-            return Ok(outcome);
         }
     }
 
@@ -344,6 +476,13 @@ impl<S: JournalStore> GameSession<S> {
         response: Option<&ProviderResponse>,
         detail: Option<String>,
     ) -> Result<(), AppError> {
+        // Ids and statuses only: story text and provider output stay out of logs.
+        tracing::info!(
+            request = %request.request_id,
+            purpose = request.purpose.label(),
+            status = ?status,
+            "narrative request finished"
+        );
         let detail = detail.map(|d| {
             dungeon404_narrative::sanitize::sanitize(
                 &d.chars().take(MAX_DETAIL).collect::<String>(),
@@ -366,6 +505,21 @@ impl<S: JournalStore> GameSession<S> {
         )?;
         Ok(())
     }
+}
+
+/// Bounded, terminal-safe rejection reasons for a repair request.
+fn repair_notes(issues: &[String]) -> Vec<String> {
+    issues
+        .iter()
+        .take(dungeon404_narrative::request::MAX_REPAIR_ISSUES)
+        .map(|i| {
+            let cut: String = i
+                .chars()
+                .take(dungeon404_narrative::request::MAX_REPAIR_ISSUE_CHARS)
+                .collect();
+            dungeon404_narrative::sanitize::sanitize(&cut, false)
+        })
+        .collect()
 }
 
 fn snapshot_of(world: &World) -> Result<Snapshot, AppError> {

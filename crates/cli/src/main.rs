@@ -1,22 +1,27 @@
-//! Dungeon404 executable: wires the SQLite journal and the mock narrative
-//! provider into the game session and runs the terminal UI.
+//! Dungeon404 executable: wires configuration, logging, the SQLite journal
+//! and the narrative provider worker into the game session and runs the
+//! terminal UI.
 
 mod tui;
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io::IsTerminal;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
-use dungeon404_application::{GameSession, JournalStore};
-use dungeon404_infrastructure::{MockProvider, SqliteJournal};
+use dungeon404_application::{BeatPolicy, GameSession, JournalStore};
+use dungeon404_infrastructure::{
+    AsyncNarrativeProvider, BlockingProvider, Config, MockProvider, NarrativeWorker, ProviderKind,
+    SqliteJournal,
+};
 
 const USAGE: &str = "\
-Dungeon404 (milestone M0: mechanics, journal and mock narrative provider)
+Dungeon404 (milestone M1 in progress: generated floor, mock narrative provider)
 
 USAGE:
-    dungeon404 [play] [--db PATH] [--seed N] [--new]
+    dungeon404 [play] [--db PATH] [--seed N] [--new] [--config PATH]
     dungeon404 replay [--db PATH]
     dungeon404 demo [--seed N]
     dungeon404 help
@@ -30,9 +35,20 @@ COMMANDS:
 
 OPTIONS:
     --db PATH   Journal file (default: dungeon404.sqlite3)
-    --seed N    Campaign seed for a new campaign (default: random)
+    --seed N        Campaign seed for a new campaign (default: random). The seed
+                    reproduces the map and mechanics, not AI-written story;
+                    the journal is what reproduces a story.
+    --config PATH   Settings file (default: config.toml if present; see
+                    config.example.toml)
 
-The narrative provider in M0 is a local mock: no network, no credentials.";
+ENVIRONMENT:
+    DUNGEON404_LOG  Log filter, e.g. info or debug. `play` logs to the
+                    journal's path with a .log extension; other commands log
+                    to stderr only when this is set. Logs never contain story
+                    text, prompts or keys.
+
+The narrative provider is a local mock until the OpenAI adapter (M1 slice 5):
+no network, no credentials.";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -48,6 +64,7 @@ struct Args {
     db: PathBuf,
     seed: Option<u64>,
     new: bool,
+    config: Option<PathBuf>,
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -56,6 +73,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         db: PathBuf::from("dungeon404.sqlite3"),
         seed: None,
         new: false,
+        config: None,
     };
     let mut first = true;
     while let Some(arg) = args.next() {
@@ -70,6 +88,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 parsed.seed = Some(v.parse().map_err(|_| format!("invalid seed {v:?}"))?);
             }
             "--new" => parsed.new = true,
+            "--config" => parsed.config = Some(args.next().ok_or("--config needs a path")?.into()),
             other => return Err(format!("unknown argument {other:?}")),
         }
         first = false;
@@ -99,7 +118,10 @@ fn main() -> ExitCode {
             Ok(())
         }
         Mode::Play => play(&args),
-        Mode::Replay => replay(&args),
+        Mode::Replay => {
+            init_logging(None);
+            replay(&args)
+        }
         Mode::Demo => demo(args.seed.unwrap_or(404)),
     };
     match result {
@@ -113,10 +135,60 @@ fn main() -> ExitCode {
 
 type BoxError = Box<dyn std::error::Error>;
 
+fn load_config(args: &Args) -> Result<Config, BoxError> {
+    let explicit = args.config.is_some();
+    let path = args
+        .config
+        .clone()
+        .unwrap_or_else(|| PathBuf::from("config.toml"));
+    Ok(Config::load(&path, explicit)?)
+}
+
+/// Install the log subscriber. Never fails the program: logging is optional.
+fn init_logging(file: Option<&Path>) {
+    use tracing_subscriber::EnvFilter;
+    let filter = std::env::var("DUNGEON404_LOG").ok();
+    let builder = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_target(false)
+        .with_env_filter(EnvFilter::new(filter.as_deref().unwrap_or("info")));
+    match file {
+        Some(path) => {
+            let opened = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path);
+            if let Ok(f) = opened {
+                let _ = builder.with_writer(std::sync::Mutex::new(f)).try_init();
+            }
+        }
+        None if filter.is_some() => {
+            let _ = builder.with_writer(std::io::stderr).try_init();
+        }
+        None => {}
+    }
+}
+
+fn provider(config: &Config) -> Result<Arc<dyn AsyncNarrativeProvider>, BoxError> {
+    match config.openai.provider {
+        ProviderKind::Mock => Ok(Arc::new(BlockingProvider::new(MockProvider))),
+        ProviderKind::Openai => Err("the OpenAI provider arrives in M1 slice 5; \
+             set provider = \"mock\" under [openai] in the config"
+            .into()),
+    }
+}
+
 fn play(args: &Args) -> Result<(), BoxError> {
     if !std::io::stdout().is_terminal() {
         return Err("the terminal UI needs a TTY; try `dungeon404 demo`".into());
     }
+    let config = load_config(args)?;
+    init_logging(Some(&args.db.with_extension("log")));
+    let worker = NarrativeWorker::new(provider(&config)?, config.worker())?;
+    let policy = BeatPolicy {
+        repairs: config.openai.max_repair_attempts,
+        ..BeatPolicy::default()
+    };
     let store = SqliteJournal::open(&args.db)?;
     let session = if args.new {
         None
@@ -130,7 +202,8 @@ fn play(args: &Args) -> Result<(), BoxError> {
             args.seed.unwrap_or_else(fresh_seed),
         )?,
     };
-    tui::run(session, &MockProvider)
+    tracing::info!(campaign = %session.campaign().id, seed = session.campaign().seed, "session started");
+    tui::run(session, worker, policy)
 }
 
 fn replay(args: &Args) -> Result<(), BoxError> {
@@ -179,8 +252,10 @@ mod tests {
         let a = parse("replay --db x.db").expect("replay");
         assert_eq!(a.mode, Mode::Replay);
         assert_eq!(a.db, PathBuf::from("x.db"));
-        let a = parse("play --seed 7 --new").expect("play");
+        let a = parse("play --seed 7 --new --config c.toml").expect("play");
         assert_eq!((a.seed, a.new), (Some(7), true));
+        assert_eq!(a.config, Some(PathBuf::from("c.toml")));
+        assert!(parse("--config").is_err());
         assert!(parse("--seed nope").is_err());
         assert!(parse("dance").is_err());
     }
