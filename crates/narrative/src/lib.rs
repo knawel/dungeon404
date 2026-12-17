@@ -13,6 +13,7 @@ pub mod provider;
 pub mod purpose;
 pub mod request;
 pub mod sanitize;
+pub mod schema;
 pub mod validate;
 
 pub use context::{ContextView, build_context};
@@ -25,6 +26,7 @@ pub use validate::{ValidatedProposal, ValidationError, validate};
 /// Version of the narrative proposal JSON schema accepted by [`parse_proposal`].
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Version of the prompt set. M0 has no live prompts (mock provider only);
-/// the first real prompts arrive with the OpenAI adapter in M1.
-pub const PROMPT_VERSION: &str = "m0-none";
+/// Version of the prompt set: the directory under `prompts/` that the
+/// provider adapter embeds. Recorded with every request and accepted
+/// proposal.
+pub const PROMPT_VERSION: &str = "v1";

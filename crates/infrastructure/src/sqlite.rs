@@ -11,7 +11,7 @@ use dungeon404_narrative::Usage;
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Current database schema version (`PRAGMA user_version`).
-pub const DB_SCHEMA_VERSION: i64 = 1;
+pub const DB_SCHEMA_VERSION: i64 = 2;
 
 const MIGRATION_1: &str = r"
 CREATE TABLE campaigns (
@@ -119,6 +119,9 @@ impl SqliteJournal {
             .map_err(backend)?;
         conn.pragma_update(None, "synchronous", "FULL")
             .map_err(backend)?;
+        // The budget ledger writes through its own connection.
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(backend)?;
         let mut store = Self { conn };
         store.migrate(path)?;
         Ok(store)
@@ -150,6 +153,11 @@ impl SqliteJournal {
         let tx = self.conn.transaction().map_err(backend)?;
         if version < 1 {
             tx.execute_batch(MIGRATION_1).map_err(backend)?;
+        }
+        if version < 2 {
+            // Budget ledger (M1 slice 5).
+            tx.execute_batch(crate::budget::BUDGET_DDL)
+                .map_err(backend)?;
         }
         tx.pragma_update(None, "user_version", DB_SCHEMA_VERSION)
             .map_err(backend)?;

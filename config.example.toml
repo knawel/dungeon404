@@ -2,7 +2,7 @@
 # Every section and key is optional; unknown keys are errors.
 # No secrets here: api_key_env names the environment variable holding the key.
 [openai]
-provider = "mock"          # "openai" arrives in M1 slice 5
+provider = "mock"          # or "openai" (needs the key variable below set)
 api_key_env = "OPENAI_API_KEY"
 director_model = "gpt-6.2-sol"
 actor_model = "gpt-6.2-sol"
@@ -20,6 +20,22 @@ store = false
 [budget]
 session_usd = 2.0
 campaign_usd = 10.0
+
+# USD per million tokens; entries here override or extend the built-in table.
+# Used for the local budget guard only (estimates; provider billing may differ).
+[pricing."gpt-6.2-sol"]
+input_usd_per_million = 2.0
+output_usd_per_million = 10.0
+[pricing."gpt-6-luna"]
+input_usd_per_million = 0.10
+output_usd_per_million = 0.50
+[pricing."gpt-6.1-terra"]
+input_usd_per_million = 1.0
+output_usd_per_million = 5.0
+[pricing."gpt-6.3-astra"]
+input_usd_per_million = 8.0
+output_usd_per_million = 40.0
+
 [logging]
 raw_prompts = false
 

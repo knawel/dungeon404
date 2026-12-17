@@ -3,12 +3,14 @@
 //! The file never holds secrets: `api_key_env` names the environment
 //! variable that does.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
 use serde::Deserialize;
 use thiserror::Error;
 
+use crate::budget::{Caps, ModelPrice, Pricing};
 use crate::worker::WorkerConfig;
 
 #[derive(Debug, Error)]
@@ -43,14 +45,58 @@ pub enum Reasoning {
     High,
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
     pub openai: OpenAiConfig,
     pub budget: BudgetConfig,
+    /// USD per million tokens, by model id. Entries given in the file
+    /// override or extend the built-in table (docs/OPENAI.md, provisional).
+    pub pricing: BTreeMap<String, PriceConfig>,
     pub logging: LoggingConfig,
     pub generation: GenerationConfig,
     pub simulation: SimulationConfig,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            openai: OpenAiConfig::default(),
+            budget: BudgetConfig::default(),
+            pricing: default_pricing(),
+            logging: LoggingConfig::default(),
+            generation: GenerationConfig::default(),
+            simulation: SimulationConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PriceConfig {
+    pub input_usd_per_million: f64,
+    pub output_usd_per_million: f64,
+}
+
+/// Standard short-context list prices checked 2026-12-17 (docs/OPENAI.md).
+fn default_pricing() -> BTreeMap<String, PriceConfig> {
+    [
+        ("gpt-6.2-sol", 2.0, 10.0),
+        ("gpt-6-luna", 0.10, 0.50),
+        ("gpt-6.1-terra", 1.0, 5.0),
+        ("gpt-6.3-astra", 8.0, 40.0),
+    ]
+    .into_iter()
+    .map(|(m, i, o)| {
+        (
+            m.to_owned(),
+            PriceConfig {
+                input_usd_per_million: i,
+                output_usd_per_million: o,
+            },
+        )
+    })
+    .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -239,6 +285,13 @@ impl Config {
         if b.session_usd > b.campaign_usd {
             return bad("budget.session_usd exceeds budget.campaign_usd".into());
         }
+        for (model, p) in &self.pricing {
+            for v in [p.input_usd_per_million, p.output_usd_per_million] {
+                if !v.is_finite() || !(0.0..=1000.0).contains(&v) {
+                    return bad(format!("pricing.{model:?} prices must be in [0, 1000]"));
+                }
+            }
+        }
         let g = &self.generation;
         check_range(
             "generation.max_initial_npcs",
@@ -286,12 +339,37 @@ impl Config {
         Ok(())
     }
 
+    /// Built-in prices merged with the configured ones.
+    pub fn pricing(&self) -> Pricing {
+        let mut table = default_pricing();
+        table.extend(self.pricing.clone());
+        Pricing::new(
+            table
+                .into_iter()
+                .map(|(m, p)| {
+                    (
+                        m,
+                        ModelPrice {
+                            input_usd_per_million: p.input_usd_per_million,
+                            output_usd_per_million: p.output_usd_per_million,
+                        },
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    pub fn caps(&self) -> Caps {
+        Caps::from_usd(self.budget.session_usd, self.budget.campaign_usd)
+    }
+
     pub fn worker(&self) -> WorkerConfig {
         WorkerConfig {
             max_concurrent: usize::from(self.openai.max_concurrent),
             timeout: Duration::from_secs(self.openai.timeout_seconds),
             floor_timeout: Duration::from_secs(self.generation.floor_timeout_seconds),
             transient_retries: self.openai.max_transient_retries,
+            ..WorkerConfig::default()
         }
     }
 }
@@ -340,6 +418,18 @@ mod tests {
             Config::parse("[openai]\nprovider = \"llama\"\n"),
             Err(ConfigError::Parse(_))
         ));
+        assert!(matches!(
+            Config::parse(
+                "[pricing.m]\ninput_usd_per_million = -1.0\noutput_usd_per_million = 1.0\n"
+            ),
+            Err(ConfigError::Invalid(_))
+        ));
+        let p = Config::parse(
+            "[pricing.custom]\ninput_usd_per_million = 1.0\noutput_usd_per_million = 2.0\n",
+        )
+        .expect("custom price")
+        .pricing();
+        assert!(p.price("custom").is_some() && p.price("gpt-6.2-sol").is_some());
         let c = Config::parse("[openai]\ntimeout_seconds = 5\n").expect("partial");
         assert_eq!(c.worker().timeout, Duration::from_secs(5));
         assert_eq!(c.openai.max_concurrent, 2);

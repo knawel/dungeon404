@@ -2,13 +2,14 @@
 
 use dungeon404_application::presentation::describe_all;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Duration;
 
 use dungeon404_application::{Beat, BeatPolicy, GameSession, NarrativeOutcome};
 use dungeon404_domain::content;
 use dungeon404_domain::{Character, Direction, PlayerCommand, Pos, Tier, World};
-use dungeon404_infrastructure::{NarrativeWorker, SqliteJournal};
-use dungeon404_narrative::NarrativePurpose;
+use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
+use dungeon404_narrative::{NarrativePurpose, ProviderError};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
@@ -64,6 +65,10 @@ struct App {
     beat: Option<Beat>,
     queued: VecDeque<NarrativePurpose>,
     gate: Option<FloorGate>,
+    /// Local spending guard of a paid provider.
+    budget: Option<Arc<BudgetLedger>>,
+    /// A beat refused by the budget guard, waiting for the player's approval.
+    approval: Option<NarrativePurpose>,
     tick: usize,
     quit: bool,
 }
@@ -72,6 +77,7 @@ pub fn run(
     session: GameSession<SqliteJournal>,
     worker: NarrativeWorker,
     policy: BeatPolicy,
+    budget: Option<Arc<BudgetLedger>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut app = App {
         session,
@@ -83,6 +89,8 @@ pub fn run(
         beat: None,
         queued: VecDeque::new(),
         gate: None,
+        budget,
+        approval: None,
         tick: 0,
         quit: false,
     };
@@ -159,6 +167,11 @@ impl App {
                     self.queued.push_front(NarrativePurpose::Opening);
                 }
             }
+            NarrativeOutcome::Failed(ProviderError::BudgetExceeded) if self.budget.is_some() => {
+                self.queued.clear();
+                self.approval = Some(purpose);
+                return;
+            }
             other if purpose == NarrativePurpose::FloorPreparation => {
                 self.queued.clear();
                 self.gate = Some(FloorGate {
@@ -206,6 +219,29 @@ impl App {
 
     fn on_key(&mut self, code: KeyCode) {
         self.status.clear();
+        if let Some(purpose) = self.approval.clone() {
+            match code {
+                KeyCode::Char('a') => {
+                    self.approval = None;
+                    if let Some(b) = &self.budget {
+                        b.approve_raise();
+                    }
+                    self.start_beat(purpose);
+                }
+                KeyCode::Char('n') | KeyCode::Esc => {
+                    self.approval = None;
+                    if purpose == NarrativePurpose::FloorPreparation {
+                        self.gate = Some(FloorGate {
+                            reason: "spending cap reached".into(),
+                        });
+                    } else {
+                        self.push(["[story unavailable: spending cap reached]".to_owned()]);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         if self.gate.is_some() {
             match code {
                 KeyCode::Char('r') => {
@@ -389,6 +425,10 @@ impl App {
         );
         if let Some(gate) = &self.gate {
             draw_gate(frame, gate);
+        } else if self.approval.is_some()
+            && let Some(budget) = &self.budget
+        {
+            draw_approval(frame, budget);
         }
     }
 
@@ -465,6 +505,24 @@ impl App {
             format!("Narrative: {}", self.worker.provider_name()),
             Style::new().fg(Color::DarkGray),
         ));
+        if let Some(spend) = self.budget.as_ref().and_then(|b| b.spend().ok()) {
+            lines.push(Line::styled(
+                format!(
+                    "Spent ${:.2} of ${:.2}",
+                    usd(spend.session),
+                    usd(spend.caps.session_micros)
+                ),
+                Style::new().fg(Color::DarkGray),
+            ));
+            lines.push(Line::styled(
+                format!(
+                    "Campaign ${:.2} of ${:.2}",
+                    usd(spend.campaign),
+                    usd(spend.caps.campaign_micros)
+                ),
+                Style::new().fg(Color::DarkGray),
+            ));
+        }
         lines.push(Line::styled(
             format!("Seed {}", world.seed()),
             Style::new().fg(Color::DarkGray),
@@ -473,7 +531,38 @@ impl App {
     }
 }
 
-fn draw_gate(frame: &mut Frame, gate: &FloorGate) {
+fn usd(micros: u64) -> f64 {
+    dungeon404_infrastructure::openai::micros_to_usd(micros)
+}
+
+/// Ask before spending past a cap (ADR 0002 §7).
+fn draw_approval(frame: &mut Frame, budget: &BudgetLedger) {
+    let (session, campaign, caps) = budget
+        .spend()
+        .map_or((0, 0, budget.caps()), |s| (s.session, s.campaign, s.caps));
+    let step = usd(caps.session_micros);
+    let lines = vec![
+        Line::from("The local spending cap was reached; nothing was sent."),
+        Line::styled(
+            format!(
+                "This session ${:.2} of ${:.2}; campaign ${:.2} of ${:.2}.",
+                usd(session),
+                usd(caps.session_micros),
+                usd(campaign),
+                usd(caps.campaign_micros)
+            ),
+            Style::new().fg(Color::DarkGray),
+        ),
+        Line::from(""),
+        Line::from(format!(
+            "[a] Allow ${step:.2} more for this session and retry"
+        )),
+        Line::from("[n] Not now (the story waits; mechanics continue)"),
+    ];
+    draw_dialog(frame, "Spending cap", lines);
+}
+
+fn draw_dialog(frame: &mut Frame, title: &str, lines: Vec<Line<'static>>) {
     let area = frame.area();
     let width = area.width.min(64);
     let height = 9.min(area.height);
@@ -483,6 +572,16 @@ fn draw_gate(frame: &mut Frame, gate: &FloorGate) {
         width,
         height,
     };
+    frame.render_widget(Clear, rect);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: true })
+            .block(Block::bordered().title(title.to_owned())),
+        rect,
+    );
+}
+
+fn draw_gate(frame: &mut Frame, gate: &FloorGate) {
     let lines = vec![
         Line::from("The floor could not be prepared."),
         Line::styled(gate.reason.clone(), Style::new().fg(Color::DarkGray)),
@@ -494,13 +593,7 @@ fn draw_gate(frame: &mut Frame, gate: &FloorGate) {
         ),
         Line::from("[s] Save and quit (every action is already saved)"),
     ];
-    frame.render_widget(Clear, rect);
-    frame.render_widget(
-        Paragraph::new(lines)
-            .wrap(Wrap { trim: true })
-            .block(Block::bordered().title("Floor preparation")),
-        rect,
-    );
+    draw_dialog(frame, "Floor preparation", lines);
 }
 
 fn glyph(c: &Character) -> char {

@@ -105,6 +105,20 @@ pub fn validate(
     if request.purpose == NarrativePurpose::FloorPreparation && !presentation.is_empty() {
         v.issue("floor preparation is hidden from the player; presentation must be empty");
     }
+    // Checked up front with numbers, so a repair request can fix it; the
+    // engine's own check stops at the first excess thread.
+    let new_threads = proposal
+        .intents
+        .iter()
+        .filter(|i| matches!(i, ProposedIntent::OpenThread { .. }))
+        .count();
+    let open = world.open_thread_count();
+    let max = dungeon404_domain::world::limits::MAX_OPEN_THREADS;
+    if open + new_threads > max {
+        v.issue(format!(
+            "too many open_thread intents: {new_threads} proposed, {open} already open, at most {max} may be open"
+        ));
+    }
     for intent in proposal.intents {
         v.intent(intent);
     }

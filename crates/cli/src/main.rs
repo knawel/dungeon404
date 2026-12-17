@@ -13,12 +13,12 @@ use std::sync::Arc;
 
 use dungeon404_application::{BeatPolicy, GameSession, JournalStore};
 use dungeon404_infrastructure::{
-    AsyncNarrativeProvider, BlockingProvider, Config, MockProvider, NarrativeWorker, ProviderKind,
-    SqliteJournal,
+    ApiKey, AsyncNarrativeProvider, BlockingProvider, BudgetLedger, Config, MockProvider,
+    NarrativeWorker, OpenAiProvider, OpenAiSettings, ProviderKind, SqliteJournal,
 };
 
 const USAGE: &str = "\
-Dungeon404 (milestone M1 in progress: generated floor, mock narrative provider)
+Dungeon404 (milestone M1 in progress: generated floor, live or mock narrative)
 
 USAGE:
     dungeon404 [play] [--db PATH] [--seed N] [--new] [--config PATH]
@@ -46,9 +46,15 @@ ENVIRONMENT:
                     journal's path with a .log extension; other commands log
                     to stderr only when this is set. Logs never contain story
                     text, prompts or keys.
+    OPENAI_API_KEY  API key for provider = \"openai\" (the variable's name is
+                    set by openai.api_key_env). Never stored or logged.
 
-The narrative provider is a local mock until the OpenAI adapter (M1 slice 5):
-no network, no credentials.";
+PROVIDERS:
+    The default provider is a local mock: no network, no credentials, no
+    cost. Set provider = \"openai\" under [openai] in config.toml for live
+    story generation through the OpenAI Responses API. Spending is guarded
+    locally by [budget] caps (default $2 per session, $10 per campaign);
+    the game asks before going over them. `demo` always uses the mock.";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -169,12 +175,48 @@ fn init_logging(file: Option<&Path>) {
     }
 }
 
-fn provider(config: &Config) -> Result<Arc<dyn AsyncNarrativeProvider>, BoxError> {
+/// The API key, if the configured provider needs one. Checked before any
+/// campaign is created, so a missing key changes nothing on disk.
+fn api_key(config: &Config) -> Result<Option<ApiKey>, BoxError> {
     match config.openai.provider {
-        ProviderKind::Mock => Ok(Arc::new(BlockingProvider::new(MockProvider))),
-        ProviderKind::Openai => Err("the OpenAI provider arrives in M1 slice 5; \
-             set provider = \"mock\" under [openai] in the config"
-            .into()),
+        ProviderKind::Mock => Ok(None),
+        ProviderKind::Openai => {
+            let var = &config.openai.api_key_env;
+            let key = std::env::var(var)
+                .ok()
+                .and_then(ApiKey::new)
+                .ok_or_else(|| {
+                    format!(
+                        "provider \"openai\" needs the API key in the environment variable {var} \
+                     (for example: set -a; . ./.env; set +a)"
+                    )
+                })?;
+            Ok(Some(key))
+        }
+    }
+}
+
+type ProviderParts = (Arc<dyn AsyncNarrativeProvider>, Option<Arc<BudgetLedger>>);
+
+/// The provider and, for a paid one, its budget ledger.
+fn provider(
+    config: &Config,
+    key: Option<ApiKey>,
+    db: &Path,
+    campaign: dungeon404_application::CampaignId,
+) -> Result<ProviderParts, BoxError> {
+    match key {
+        None => Ok((Arc::new(BlockingProvider::new(MockProvider)), None)),
+        Some(key) => {
+            let budget = Arc::new(BudgetLedger::open(db, campaign, config.caps())?);
+            let provider = OpenAiProvider::new(
+                key,
+                OpenAiSettings::from_config(config),
+                config.pricing(),
+                Arc::clone(&budget),
+            )?;
+            Ok((Arc::new(provider), Some(budget)))
+        }
     }
 }
 
@@ -183,8 +225,8 @@ fn play(args: &Args) -> Result<(), BoxError> {
         return Err("the terminal UI needs a TTY; try `dungeon404 demo`".into());
     }
     let config = load_config(args)?;
+    let key = api_key(&config)?;
     init_logging(Some(&args.db.with_extension("log")));
-    let worker = NarrativeWorker::new(provider(&config)?, config.worker())?;
     let policy = BeatPolicy {
         repairs: config.openai.max_repair_attempts,
         ..BeatPolicy::default()
@@ -202,8 +244,10 @@ fn play(args: &Args) -> Result<(), BoxError> {
             args.seed.unwrap_or_else(fresh_seed),
         )?,
     };
-    tracing::info!(campaign = %session.campaign().id, seed = session.campaign().seed, "session started");
-    tui::run(session, worker, policy)
+    let (provider, budget) = provider(&config, key, &args.db, session.campaign().id)?;
+    let worker = NarrativeWorker::new(provider, config.worker())?;
+    tracing::info!(campaign = %session.campaign().id, seed = session.campaign().seed, provider = worker.provider_name(), "session started");
+    tui::run(session, worker, policy, budget)
 }
 
 fn replay(args: &Args) -> Result<(), BoxError> {

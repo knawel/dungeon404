@@ -415,3 +415,152 @@ fn floor_packages_are_validated() {
     ));
     assert!(issues.iter().any(|i| i.contains("cannot be introduced")));
 }
+
+// ---- Strict output schemas (schema.rs) ----
+
+fn supported_purposes(world: &World) -> Vec<NarrativePurpose> {
+    let speaker = world.characters().next().expect("a character").id;
+    vec![
+        NarrativePurpose::FloorPreparation,
+        NarrativePurpose::Opening,
+        NarrativePurpose::Dialogue { speaker },
+    ]
+}
+
+/// The smallest instance of `schema`: first enum value, empty strings
+/// replaced by "x", nulls for nullable fields, empty arrays.
+fn sample(schema: &Value) -> Value {
+    if let Some(values) = schema.get("enum").and_then(Value::as_array) {
+        return values[0].clone();
+    }
+    match &schema["type"] {
+        Value::Array(_) => Value::Null,
+        Value::String(t) => match t.as_str() {
+            "string" => json!("x"),
+            "integer" => json!(0),
+            "array" => json!([]),
+            "object" => Value::Object(
+                schema["properties"]
+                    .as_object()
+                    .expect("properties")
+                    .iter()
+                    .map(|(k, v)| (k.clone(), sample(v)))
+                    .collect(),
+            ),
+            other => panic!("unexpected type {other}"),
+        },
+        other => panic!("unexpected type {other}"),
+    }
+}
+
+fn envelope(req: &NarrativeRequest, body: &Value) -> String {
+    let mut obj = body.as_object().expect("object").clone();
+    obj.entry("presentation").or_insert(json!(""));
+    obj.insert("schema_version".into(), json!(SCHEMA_VERSION));
+    obj.insert("request_id".into(), json!(req.request_id.as_str()));
+    obj.insert("base_revision".into(), json!(req.base_revision.get()));
+    Value::Object(obj).to_string()
+}
+
+#[test]
+fn schemas_are_strict_and_pinned() {
+    let world = prepared_world();
+    let update = std::env::var_os("DUNGEON404_UPDATE_FIXTURES").is_some();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
+    for purpose in supported_purposes(&world) {
+        let schema = schema::body_schema(&purpose).expect("supported");
+        assert_eq!(schema::strict_violations(&schema), Vec::<String>::new());
+        let name = schema::schema_name(&purpose);
+        assert!(name.len() <= 64 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+        let path = dir.join(format!("schema_{}.json", purpose.label()));
+        let text = serde_json::to_string_pretty(&schema).expect("json") + "\n";
+        if update {
+            std::fs::create_dir_all(&dir).expect("dir");
+            std::fs::write(&path, &text).expect("write");
+        }
+        let pinned = std::fs::read_to_string(&path).unwrap_or_default();
+        assert_eq!(
+            text,
+            pinned,
+            "{} changed: bump SCHEMA_VERSION if the wire format changed, then \
+             regenerate with DUNGEON404_UPDATE_FIXTURES=1",
+            path.display()
+        );
+    }
+    let reserved = NarrativePurpose::NpcIntentBatch;
+    assert!(schema::body_schema(&reserved).is_none());
+}
+
+#[test]
+fn strict_checker_catches_loose_schemas() {
+    let loose = json!({"type":"object","properties":{"a":{"type":"string","maxLength":3}},
+                       "required":[]});
+    let v = schema::strict_violations(&loose);
+    assert_eq!(v.len(), 3, "{v:?}");
+}
+
+#[test]
+fn every_schema_intent_parses_and_is_permitted() {
+    let world = prepared_world();
+    for purpose in supported_purposes(&world) {
+        let schema = schema::body_schema(&purpose).expect("supported");
+        let variants = schema["properties"]["intents"]["items"]["anyOf"]
+            .as_array()
+            .expect("variants");
+        assert_eq!(variants.len(), schema::intent_types(&purpose).len());
+        let req = request(&world, "probe", purpose.clone());
+        for variant in variants {
+            let mut body = sample(&schema);
+            body["intents"] = json!([sample(variant)]);
+            schema::conforms(&schema, &body).expect("sample conforms");
+            let parsed = parse_proposal(&envelope(&req, &body))
+                .unwrap_or_else(|e| panic!("{}: {e}", variant["properties"]["type"]["enum"][0]));
+            if let Err(ValidationError::Rejected(issues)) = validate(parsed, &req, &world) {
+                assert!(
+                    !issues.iter().any(|i| i.contains("not permitted")),
+                    "{} not permitted for {}",
+                    variant["properties"]["type"]["enum"][0],
+                    purpose.label()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fixture_bodies_conform_to_their_schemas() {
+    let floor = schema::body_schema(&NarrativePurpose::FloorPreparation).expect("floor");
+    schema::conforms(&floor, &json!({"intents": package_intents()})).expect("package");
+    let opening = schema::body_schema(&NarrativePurpose::Opening).expect("opening");
+    let body = json!({"presentation": "A queue of one.", "intents": clerk_intents()});
+    // The fixture omits the nullable goals; the strict schema requires them.
+    assert!(schema::conforms(&opening, &body).is_err());
+    let mut fixed = body.clone();
+    fixed["intents"][0]["short_goal"] = Value::Null;
+    fixed["intents"][0]["long_goal"] = Value::Null;
+    schema::conforms(&opening, &fixed).expect("opening");
+    // Extra keys are refused by schema and parser alike.
+    let mut extra = fixed.clone();
+    extra["intents"][3]["damage"] = json!(5);
+    assert!(schema::conforms(&opening, &extra).is_err());
+}
+
+#[test]
+fn excess_threads_are_reported_with_numbers() {
+    let world = World::new_campaign(5).expect("floor");
+    let req = request(&world, "prep", NarrativePurpose::FloorPreparation);
+    let mut intents = package_intents();
+    for n in 0..3 {
+        intents
+            .as_array_mut()
+            .expect("array")
+            .push(json!({"type":"open_thread","ref":null,"stakes":format!("Question {n}?")}));
+    }
+    let issues = rejected(validate(proposal(&req, "", intents), &req, &world));
+    assert!(
+        issues
+            .iter()
+            .any(|i| i.contains("3 proposed, 0 already open, at most 2")),
+        "{issues:?}"
+    );
+}

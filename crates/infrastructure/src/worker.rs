@@ -73,6 +73,11 @@ pub struct WorkerConfig {
     pub floor_timeout: Duration,
     /// Extra attempts after a transient failure.
     pub transient_retries: u8,
+    /// Wait before a retry when the provider gave no `Retry-After`
+    /// (plus up to 25% jitter).
+    pub retry_backoff: Duration,
+    /// A `Retry-After` longer than this is not waited for: the attempt fails.
+    pub max_retry_after: Duration,
 }
 
 impl Default for WorkerConfig {
@@ -82,6 +87,8 @@ impl Default for WorkerConfig {
             timeout: Duration::from_secs(30),
             floor_timeout: Duration::from_secs(90),
             transient_retries: 1,
+            retry_backoff: Duration::from_millis(500),
+            max_retry_after: Duration::from_secs(20),
         }
     }
 }
@@ -111,7 +118,8 @@ impl NarrativeWorker {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("dungeon404-narrative")
-            .enable_time()
+            // Time for timeouts, I/O for the HTTP provider.
+            .enable_all()
             .build()?;
         let (tx, rx) = mpsc::channel();
         Ok(Self {
@@ -149,6 +157,7 @@ impl NarrativeWorker {
             self.config.timeout
         };
         let retries = self.config.transient_retries;
+        let (backoff, max_wait) = (self.config.retry_backoff, self.config.max_retry_after);
         tracing::debug!(request = %id, purpose = request.purpose.label(), "narrative request submitted");
         let handle = runtime.spawn(async move {
             let Ok(_permit) = permits.acquire_owned().await else {
@@ -161,14 +170,15 @@ impl NarrativeWorker {
                         Ok(r) => r,
                         Err(_) => Err(ProviderError::Timeout),
                     };
-                match &result {
-                    Err(e) if e.is_transient() && attempt < retries => {
-                        attempt += 1;
-                        let error = crate::logging::redact(&e.to_string(), &[]);
-                        tracing::info!(request = %request.request_id, attempt, %error, "transient provider failure; retrying");
-                    }
-                    _ => break result,
-                }
+                let wait = match &result {
+                    Err(e) if e.is_transient() && attempt < retries => retry_wait(e, backoff, max_wait),
+                    _ => None,
+                };
+                let Some(wait) = wait else { break result };
+                attempt += 1;
+                let error = crate::logging::redact(&result.err().map(|e| e.to_string()).unwrap_or_default(), &[]);
+                tracing::info!(request = %request.request_id, attempt, %error, wait_ms = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX), "transient provider failure; retrying");
+                tokio::time::sleep(wait).await;
             };
             // The receiver is gone only when the worker was dropped.
             let _ = tx.send(Delivery {
@@ -210,6 +220,31 @@ impl NarrativeWorker {
     }
 }
 
+/// How long to wait before retrying after `error`, or `None` to give up:
+/// the provider's `Retry-After` if it fits under `max_wait`, otherwise the
+/// backoff; both with up to 25% jitter.
+fn retry_wait(error: &ProviderError, backoff: Duration, max_wait: Duration) -> Option<Duration> {
+    let base = match error {
+        ProviderError::RateLimited {
+            retry_after_secs: Some(s),
+        } => Duration::from_secs(u64::from(*s)),
+        _ => backoff,
+    };
+    if base > max_wait {
+        return None;
+    }
+    Some(base + base.mul_f64(jitter() * 0.25))
+}
+
+/// A number in [0, 1) that differs between calls. Retry timing only; never
+/// game rules.
+fn jitter() -> f64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u8(0);
+    (h.finish() >> 11) as f64 / (1u64 << 53) as f64
+}
+
 impl Drop for NarrativeWorker {
     fn drop(&mut self) {
         self.abort_all();
@@ -217,5 +252,29 @@ impl Drop for NarrativeWorker {
             // Blocking provider threads cannot be interrupted; don't wait.
             rt.shutdown_background();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retry_waits_honour_retry_after_with_bounded_jitter() {
+        let backoff = Duration::from_millis(400);
+        let max = Duration::from_secs(20);
+        let limited = |s| ProviderError::RateLimited {
+            retry_after_secs: s,
+        };
+        let w = retry_wait(&limited(Some(4)), backoff, max).expect("waits");
+        assert!(
+            w >= Duration::from_secs(4) && w <= Duration::from_secs(5),
+            "{w:?}"
+        );
+        assert_eq!(retry_wait(&limited(Some(60)), backoff, max), None);
+        let w = retry_wait(&limited(None), backoff, max).expect("backoff");
+        assert!(w >= backoff && w <= Duration::from_millis(500), "{w:?}");
+        let w = retry_wait(&ProviderError::Timeout, backoff, max).expect("backoff");
+        assert!(w >= backoff);
     }
 }

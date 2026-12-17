@@ -1335,7 +1335,10 @@ impl Tx<'_> {
                 }
                 check_text("stakes", stakes, limits::MAX_MOTIVE)?;
                 if self.world.open_thread_count() >= limits::MAX_OPEN_THREADS {
-                    return Err(invalid("open thread budget exhausted"));
+                    return Err(invalid(format!(
+                        "open thread budget exhausted (at most {} open)",
+                        limits::MAX_OPEN_THREADS
+                    )));
                 }
                 let id = next_key(&self.world.threads, ThreadId::get)
                     .map(ThreadId::new)
@@ -1478,7 +1481,19 @@ impl Tx<'_> {
             LocationRef::Id(id) => map.location(*id).map(|l| l.id),
             LocationRef::Key(key) => map.location_by_key(key).map(|l| l.id),
         }
-        .ok_or_else(|| invalid(format!("unknown location {r:?}")))
+        .ok_or_else(|| match r {
+            // Name the current keys: a requested affordance renames the
+            // office it takes over, which a repair needs to know.
+            LocationRef::Key(key) => invalid(format!(
+                "unknown location {key:?}; current locations: {}",
+                map.locations()
+                    .iter()
+                    .map(|l| l.key.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+            LocationRef::Id(id) => invalid(format!("unknown location {id}")),
+        })
     }
 
     /// A free floor cell of `location`, chosen by the map stream, that the
