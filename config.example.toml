@@ -1,0 +1,34 @@
+# Proposed configuration contract; not yet implemented.
+[openai]
+provider = "openai"
+api_key_env = "OPENAI_API_KEY"
+director_model = "gpt-6.2-sol"
+actor_model = "gpt-6.2-sol"
+editor_model = "gpt-6-luna"
+director_reasoning = "medium"
+actor_reasoning = "low"
+editor_reasoning = "low"
+max_output_tokens = 1500
+target_input_tokens = 4000
+timeout_seconds = 30
+max_concurrent = 2
+max_transient_retries = 1
+max_repair_attempts = 1
+store = false
+[budget]
+session_usd = 2.0
+campaign_usd = 10.0
+[logging]
+raw_prompts = false
+
+[generation]
+max_initial_npcs = 5
+max_major_threads = 2
+floor_max_output_tokens = 5000
+floor_timeout_seconds = 90
+prefetch_next_floor = false
+
+[simulation]
+min_turn_interval = 20
+max_actors_per_batch = 5
+max_intents_per_batch = 3
