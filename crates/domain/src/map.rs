@@ -163,6 +163,19 @@ impl Map {
         })
     }
 
+    /// Relabel a location with a new affordance (its key and name follow).
+    pub(crate) fn repurpose(&mut self, id: LocationId, affordance: Affordance) -> bool {
+        match self.locations.iter_mut().find(|l| l.id == id) {
+            Some(l) => {
+                l.affordance = affordance;
+                l.key = affordance.key().to_owned();
+                l.name = affordance.label().to_owned();
+                true
+            }
+            None => false,
+        }
+    }
+
     pub(crate) fn with_locations(mut self, locations: Vec<Location>) -> Self {
         self.locations = locations;
         self

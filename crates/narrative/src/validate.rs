@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use dungeon404_domain::{
     ArchetypeId, CharRef, CharacterId, CharacterSpec, Command, DomainError, FactId, FactRef,
-    Identity, NarrativeBatch, NarrativeCommand, PartyRef, Psychology, RequestId, TempRef, Tier,
-    Visibility, World, WorldRevision,
+    Identity, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef, Psychology, RequestId,
+    TempRef, Tier, Visibility, World, WorldRevision, map::Affordance,
 };
 use thiserror::Error;
 
@@ -102,6 +102,9 @@ pub fn validate(
         v.issue("base_revision does not match the request");
     }
     let presentation = sanitize(&proposal.presentation, true);
+    if request.purpose == NarrativePurpose::FloorPreparation && !presentation.is_empty() {
+        v.issue("floor preparation is hidden from the player; presentation must be empty");
+    }
     for intent in proposal.intents {
         v.intent(intent);
     }
@@ -202,17 +205,31 @@ impl Validator<'_> {
     }
 
     fn allowed(&mut self, intent: &ProposedIntent) -> bool {
+        let package_only = matches!(
+            intent,
+            ProposedIntent::PrepareFloor { .. }
+                | ProposedIntent::RequestAffordance { .. }
+                | ProposedIntent::PlaceClue { .. }
+        );
         let allowed = matches!(
             (self.purpose, intent),
-            (NarrativePurpose::Opening, _)
-                | (
-                    NarrativePurpose::Dialogue { .. },
-                    ProposedIntent::Dialogue { .. }
-                        | ProposedIntent::AdjustRelationship { .. }
-                        | ProposedIntent::AddBelief { .. }
-                        | ProposedIntent::RevealFact { .. }
-                        | ProposedIntent::OfferQuest { .. },
-                )
+            (NarrativePurpose::FloorPreparation, _) if !matches!(
+                intent,
+                ProposedIntent::Dialogue { .. } | ProposedIntent::RevealFact { .. }
+            )
+        ) || matches!(
+            (self.purpose, intent),
+            (NarrativePurpose::Opening, _) if !package_only
+        ) || matches!(
+            (self.purpose, intent),
+            (
+                NarrativePurpose::Dialogue { .. },
+                ProposedIntent::Dialogue { .. }
+                    | ProposedIntent::AdjustRelationship { .. }
+                    | ProposedIntent::AddBelief { .. }
+                    | ProposedIntent::RevealFact { .. }
+                    | ProposedIntent::OfferQuest { .. },
+            )
         );
         if !allowed {
             self.issue(format!(
@@ -237,6 +254,32 @@ impl Validator<'_> {
             return;
         }
         match intent {
+            ProposedIntent::PrepareFloor { theme } => {
+                let theme = self.text("theme", &theme);
+                self.commands.push(NarrativeCommand::PrepareFloor { theme });
+            }
+            ProposedIntent::RequestAffordance { affordance } => {
+                match Affordance::from_key(&affordance).filter(|a| a.is_requestable()) {
+                    Some(affordance) => self
+                        .commands
+                        .push(NarrativeCommand::RequestAffordance { affordance }),
+                    None => self.issue(format!("unknown affordance {:?}", short(&affordance))),
+                }
+            }
+            ProposedIntent::PlaceClue {
+                secret,
+                location,
+                text,
+            } => {
+                let text = self.text("clue text", &text);
+                if let Some(fact) = self.fact_ref(&secret) {
+                    self.commands.push(NarrativeCommand::PlaceClue {
+                        fact,
+                        location: LocationRef::Key(location),
+                        text,
+                    });
+                }
+            }
             ProposedIntent::IntroduceCharacter {
                 reference,
                 archetype,
@@ -248,16 +291,22 @@ impl Validator<'_> {
                 traits,
                 public_motive,
                 private_motive,
+                short_goal,
+                long_goal,
                 faction,
                 location,
             } => {
+                let preparing = *self.purpose == NarrativePurpose::FloorPreparation;
                 self.introductions += 1;
-                if self.introductions > MAX_OPENING_INTRODUCTIONS {
+                if !preparing && self.introductions > MAX_OPENING_INTRODUCTIONS {
                     self.issue("too many introductions in one beat");
                 }
-                // Major profiles are prepared with the floor package (M1).
-                if tier != Tier::Minor {
-                    self.issue("only minor characters may be introduced on demand");
+                // Major profiles are prepared with the floor package.
+                if !(tier == Tier::Minor || preparing && tier == Tier::Major) {
+                    self.issue(format!(
+                        "tier {tier:?} cannot be introduced by {}",
+                        self.purpose.label()
+                    ));
                 }
                 let faction = match faction.as_deref() {
                     None => None,
@@ -269,11 +318,9 @@ impl Validator<'_> {
                         }
                     },
                 };
-                let Some(location) = self.world.map().location_by_key(&location).map(|l| l.id)
-                else {
-                    self.issue(format!("unknown location {:?}", short(&location)));
-                    return;
-                };
+                // Location keys are resolved by the engine at commit time,
+                // so rooms requested earlier in a package can be named.
+                let location = LocationRef::Key(location);
                 let identity = Identity {
                     name: self.text("name", &name),
                     species: self.text("species", &species),
@@ -285,17 +332,19 @@ impl Validator<'_> {
                     traits,
                     public_motive: self.text("public_motive", &public_motive),
                     private_motive: self.text("private_motive", &private_motive),
+                    short_goal: short_goal.map(|g| self.text("short_goal", &g)),
+                    long_goal: long_goal.map(|g| self.text("long_goal", &g)),
                 };
                 self.commands.push(NarrativeCommand::IntroduceCharacter {
                     temp: TempRef(reference),
-                    spec: CharacterSpec {
+                    spec: Box::new(CharacterSpec {
                         archetype: ArchetypeId::new(archetype),
                         tier,
                         identity,
                         psychology,
                         faction,
                         location,
-                    },
+                    }),
                 });
             }
             ProposedIntent::AddSecret {
@@ -394,17 +443,12 @@ impl Validator<'_> {
                 {
                     self.issue(format!("{:?} is not a quest item", short(&item)));
                 }
-                let Some(location) = self.world.map().location_by_key(&location).map(|l| l.id)
-                else {
-                    self.issue(format!("unknown location {:?}", short(&location)));
-                    return;
-                };
                 if let Some(giver) = giver_ref {
                     self.commands.push(NarrativeCommand::OfferQuest {
                         temp: reference.map(TempRef),
                         giver,
                         item_template: item,
-                        location,
+                        location: LocationRef::Key(location),
                         reward: reward_tier,
                     });
                 }

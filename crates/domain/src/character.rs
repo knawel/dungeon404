@@ -2,8 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::command::LocationRef;
 use crate::geometry::Pos;
-use crate::ids::{ArchetypeId, CharacterId, FactionId, LocationId};
+use crate::ids::{ArchetypeId, CharacterId, FactionId};
 
 /// Narrative importance, not combat power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -50,6 +51,11 @@ pub struct Psychology {
     pub traits: Vec<String>,
     pub public_motive: String,
     pub private_motive: String,
+    /// Required for major characters (docs/CHARACTERS.md).
+    #[serde(default)]
+    pub short_goal: Option<String>,
+    #[serde(default)]
+    pub long_goal: Option<String>,
 }
 
 /// Engine-derived mechanics; never assigned by the narrative layer.
@@ -99,5 +105,5 @@ pub struct CharacterSpec {
     pub identity: Identity,
     pub psychology: Psychology,
     pub faction: Option<FactionId>,
-    pub location: LocationId,
+    pub location: LocationRef,
 }

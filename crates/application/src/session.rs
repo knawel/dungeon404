@@ -108,9 +108,17 @@ impl<S: JournalStore> GameSession<S> {
         &self.store
     }
 
-    /// Whether the opening scene has not been committed yet.
+    /// Whether the floor package still has to be prepared. Nothing else
+    /// can happen on the floor until it is.
+    pub fn needs_floor_preparation(&self) -> bool {
+        !self.world.is_floor_prepared()
+    }
+
+    /// Whether the opening scene is still due: the floor is prepared and
+    /// the package is the only accepted proposal so far. (M1 heuristic; a
+    /// rejected opening is skipped once any later beat commits.)
     pub fn needs_opening(&self) -> bool {
-        self.world.committed_request_count() == 0
+        self.world.is_floor_prepared() && self.world.committed_request_count() == 1
     }
 
     /// Resolve a player command and commit its events atomically.

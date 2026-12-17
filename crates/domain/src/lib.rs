@@ -29,7 +29,8 @@ pub use character::{
     ActionPolicy, Character, CharacterSpec, Identity, LifecycleStatus, Mechanics, Psychology, Tier,
 };
 pub use command::{
-    CharRef, Command, FactRef, NarrativeBatch, NarrativeCommand, PartyRef, PlayerCommand, TempRef,
+    CharRef, Command, FactRef, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef,
+    PlayerCommand, TempRef,
 };
 pub use error::DomainError;
 pub use event::{DomainEvent, EVENT_SCHEMA_VERSION};
@@ -39,7 +40,7 @@ pub use ids::{
     ArchetypeId, CharacterId, FactId, FactionId, ItemId, LocationId, QuestId, RequestId, ThreadId,
     Turn, WorldRevision,
 };
-pub use item::{Item, ItemKind, ItemLocation};
+pub use item::{Inscription, Item, ItemKind, ItemLocation};
 pub use knowledge::{Belief, Fact, Party, Provenance, Relationship, Thread, Visibility};
 pub use quest::{Quest, QuestPrimitive, QuestStatus, RewardTier};
 pub use world::{Committed, Faction, Player, World};

@@ -4,8 +4,8 @@
     "id": 1,
     "seed": 404,
     "ruleset_version": 1,
-    "content_version": "intake-m1.0",
-    "genesis_hash": "e74ffd5e3f9ceba4"
+    "content_version": "intake-m1.1",
+    "genesis_hash": "53ffc651c0d8893f"
   },
   "entries": [
     {
@@ -13,18 +13,26 @@
       "command": {
         "origin": "narrative",
         "command": {
-          "request_id": "c1-n1-opening",
+          "request_id": "c1-n1-floor_prep",
           "base_revision": 0,
-          "presentation": "[mock] Fluorescent tubes hum awake. A banner reads WELCOME, ASSET. Behind a dented desk, an intake clerk looks up as if you are late.",
+          "presentation": "",
           "commands": [
+            {
+              "type": "prepare_floor",
+              "theme": "[mock] Intake never closes"
+            },
+            {
+              "type": "request_affordance",
+              "affordance": "vault"
+            },
             {
               "type": "introduce_character",
               "temp": "@clerk",
               "spec": {
                 "archetype": "clerk",
-                "tier": "minor",
+                "tier": "major",
                 "identity": {
-                  "name": "Wendel Ashgrove",
+                  "name": "Barnaby Fenwright",
                   "species": "human",
                   "appearance": "Ink-stained cuffs and a lanyard of expired visitor badges.",
                   "voice": "clipped, apologetic, fond of form numbers"
@@ -36,10 +44,130 @@
                     "quietly curious"
                   ],
                   "public_motive": "Process every arrival before the shift bell.",
-                  "private_motive": "Find out who countersigned the acquisition order."
+                  "private_motive": "Find out who countersigned the acquisition order.",
+                  "short_goal": "Clear today's intake queue without a single unfiled arrival.",
+                  "long_goal": "Learn who countersigned the acquisition order, and whether it was forged."
                 },
-                "faction": 2,
-                "location": 1
+                "faction": null,
+                "location": {
+                  "key": "lobby"
+                }
+              }
+            },
+            {
+              "type": "introduce_character",
+              "temp": "@tech",
+              "spec": {
+                "archetype": "technician",
+                "tier": "minor",
+                "identity": {
+                  "name": "Tobiah Penn",
+                  "species": "human",
+                  "appearance": "Overalls with more pockets than tools.",
+                  "voice": "clipped, apologetic, fond of form numbers"
+                },
+                "psychology": {
+                  "traits": [
+                    "meticulous",
+                    "tired",
+                    "quietly curious"
+                  ],
+                  "public_motive": "Keep the lights on.",
+                  "private_motive": "Sell spare parts to contestants.",
+                  "short_goal": null,
+                  "long_goal": null
+                },
+                "faction": null,
+                "location": {
+                  "key": "office"
+                }
+              }
+            },
+            {
+              "type": "introduce_character",
+              "temp": "@rival",
+              "spec": {
+                "archetype": "competitor",
+                "tier": "minor",
+                "identity": {
+                  "name": "Yara Linde",
+                  "species": "human",
+                  "appearance": "A borrowed suit and an unborrowed grin.",
+                  "voice": "clipped, apologetic, fond of form numbers"
+                },
+                "psychology": {
+                  "traits": [
+                    "meticulous",
+                    "tired",
+                    "quietly curious"
+                  ],
+                  "public_motive": "Finish the floor first.",
+                  "private_motive": "Sabotage anyone faster.",
+                  "short_goal": null,
+                  "long_goal": null
+                },
+                "faction": null,
+                "location": {
+                  "key": "archive"
+                }
+              }
+            },
+            {
+              "type": "introduce_character",
+              "temp": "@guard",
+              "spec": {
+                "archetype": "guard",
+                "tier": "minor",
+                "identity": {
+                  "name": "Hollis Vey",
+                  "species": "human",
+                  "appearance": "A helmet two sizes too large.",
+                  "voice": "clipped, apologetic, fond of form numbers"
+                },
+                "psychology": {
+                  "traits": [
+                    "meticulous",
+                    "tired",
+                    "quietly curious"
+                  ],
+                  "public_motive": "Guard the door.",
+                  "private_motive": "Find out what is behind it.",
+                  "short_goal": null,
+                  "long_goal": null
+                },
+                "faction": null,
+                "location": {
+                  "key": "vault"
+                }
+              }
+            },
+            {
+              "type": "introduce_character",
+              "temp": "@broker",
+              "spec": {
+                "archetype": "broker",
+                "tier": "minor",
+                "identity": {
+                  "name": "Percival Dunne",
+                  "species": "human",
+                  "appearance": "A sponsor pin on every lapel.",
+                  "voice": "clipped, apologetic, fond of form numbers"
+                },
+                "psychology": {
+                  "traits": [
+                    "meticulous",
+                    "tired",
+                    "quietly curious"
+                  ],
+                  "public_motive": "Sign promising contestants.",
+                  "private_motive": "Cover a debt to the broadcast.",
+                  "short_goal": null,
+                  "long_goal": null
+                },
+                "faction": null,
+                "location": {
+                  "key": "office"
+                }
               }
             },
             {
@@ -48,7 +176,7 @@
               "subject": {
                 "temp": "@clerk"
               },
-              "statement": "Wendel stamped the acquisition order without reading it.",
+              "statement": "Barnaby stamped the acquisition order without reading it.",
               "visibility": "hidden",
               "known_by": [
                 {
@@ -57,16 +185,33 @@
               ]
             },
             {
+              "type": "place_clue",
+              "fact": {
+                "temp": "@stamp"
+              },
+              "location": {
+                "key": "vault"
+              },
+              "text": "Carbon copy, acquisition order: APPROVED, initialled by Barnaby, unread."
+            },
+            {
               "type": "open_thread",
               "temp": "@who",
               "stakes": "Someone countersigned humanity's acquisition. The signature may be forged."
             },
             {
-              "type": "dialogue",
-              "speaker": {
-                "temp": "@clerk"
+              "type": "adjust_relationship",
+              "from": {
+                "character": {
+                  "temp": "@guard"
+                }
               },
-              "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form."
+              "to": {
+                "character": {
+                  "temp": "@clerk"
+                }
+              },
+              "delta": 2
             },
             {
               "type": "offer_quest",
@@ -75,7 +220,9 @@
                 "temp": "@clerk"
               },
               "item_template": "sealed_report",
-              "location": 3,
+              "location": {
+                "key": "archive"
+              },
               "reward": "standard"
             }
           ]
@@ -83,16 +230,21 @@
       },
       "events": [
         {
+          "type": "location_repurposed",
+          "location": 4,
+          "affordance": "vault"
+        },
+        {
           "type": "character_introduced",
           "temp": "@clerk",
           "character": {
             "id": 2,
             "archetype": "clerk",
-            "tier": "minor",
+            "tier": "major",
             "status": "alive",
             "profile_revision": 1,
             "identity": {
-              "name": "Wendel Ashgrove",
+              "name": "Barnaby Fenwright",
               "species": "human",
               "appearance": "Ink-stained cuffs and a lanyard of expired visitor badges.",
               "voice": "clipped, apologetic, fond of form numbers"
@@ -104,7 +256,9 @@
                 "quietly curious"
               ],
               "public_motive": "Process every arrival before the shift bell.",
-              "private_motive": "Find out who countersigned the acquisition order."
+              "private_motive": "Find out who countersigned the acquisition order.",
+              "short_goal": "Clear today's intake queue without a single unfiled arrival.",
+              "long_goal": "Learn who countersigned the acquisition order, and whether it was forged."
             },
             "mechanics": {
               "hp": 10,
@@ -114,10 +268,178 @@
               "damage_die": 4,
               "policy": "passive"
             },
-            "faction": 2,
+            "faction": null,
             "position": {
               "x": 1,
               "y": 2
+            },
+            "interactions": 0
+          }
+        },
+        {
+          "type": "character_introduced",
+          "temp": "@tech",
+          "character": {
+            "id": 3,
+            "archetype": "technician",
+            "tier": "minor",
+            "status": "alive",
+            "profile_revision": 1,
+            "identity": {
+              "name": "Tobiah Penn",
+              "species": "human",
+              "appearance": "Overalls with more pockets than tools.",
+              "voice": "clipped, apologetic, fond of form numbers"
+            },
+            "psychology": {
+              "traits": [
+                "meticulous",
+                "tired",
+                "quietly curious"
+              ],
+              "public_motive": "Keep the lights on.",
+              "private_motive": "Sell spare parts to contestants.",
+              "short_goal": null,
+              "long_goal": null
+            },
+            "mechanics": {
+              "hp": 10,
+              "max_hp": 10,
+              "attack_bonus": 1,
+              "armor": 1,
+              "damage_die": 4,
+              "policy": "passive"
+            },
+            "faction": null,
+            "position": {
+              "x": 5,
+              "y": 10
+            },
+            "interactions": 0
+          }
+        },
+        {
+          "type": "character_introduced",
+          "temp": "@rival",
+          "character": {
+            "id": 4,
+            "archetype": "competitor",
+            "tier": "minor",
+            "status": "alive",
+            "profile_revision": 1,
+            "identity": {
+              "name": "Yara Linde",
+              "species": "human",
+              "appearance": "A borrowed suit and an unborrowed grin.",
+              "voice": "clipped, apologetic, fond of form numbers"
+            },
+            "psychology": {
+              "traits": [
+                "meticulous",
+                "tired",
+                "quietly curious"
+              ],
+              "public_motive": "Finish the floor first.",
+              "private_motive": "Sabotage anyone faster.",
+              "short_goal": null,
+              "long_goal": null
+            },
+            "mechanics": {
+              "hp": 10,
+              "max_hp": 10,
+              "attack_bonus": 1,
+              "armor": 1,
+              "damage_die": 4,
+              "policy": "passive"
+            },
+            "faction": null,
+            "position": {
+              "x": 12,
+              "y": 4
+            },
+            "interactions": 0
+          }
+        },
+        {
+          "type": "character_introduced",
+          "temp": "@guard",
+          "character": {
+            "id": 5,
+            "archetype": "guard",
+            "tier": "minor",
+            "status": "alive",
+            "profile_revision": 1,
+            "identity": {
+              "name": "Hollis Vey",
+              "species": "human",
+              "appearance": "A helmet two sizes too large.",
+              "voice": "clipped, apologetic, fond of form numbers"
+            },
+            "psychology": {
+              "traits": [
+                "meticulous",
+                "tired",
+                "quietly curious"
+              ],
+              "public_motive": "Guard the door.",
+              "private_motive": "Find out what is behind it.",
+              "short_goal": null,
+              "long_goal": null
+            },
+            "mechanics": {
+              "hp": 10,
+              "max_hp": 10,
+              "attack_bonus": 1,
+              "armor": 1,
+              "damage_die": 4,
+              "policy": "passive"
+            },
+            "faction": null,
+            "position": {
+              "x": 16,
+              "y": 11
+            },
+            "interactions": 0
+          }
+        },
+        {
+          "type": "character_introduced",
+          "temp": "@broker",
+          "character": {
+            "id": 6,
+            "archetype": "broker",
+            "tier": "minor",
+            "status": "alive",
+            "profile_revision": 1,
+            "identity": {
+              "name": "Percival Dunne",
+              "species": "human",
+              "appearance": "A sponsor pin on every lapel.",
+              "voice": "clipped, apologetic, fond of form numbers"
+            },
+            "psychology": {
+              "traits": [
+                "meticulous",
+                "tired",
+                "quietly curious"
+              ],
+              "public_motive": "Sign promising contestants.",
+              "private_motive": "Cover a debt to the broadcast.",
+              "short_goal": null,
+              "long_goal": null
+            },
+            "mechanics": {
+              "hp": 10,
+              "max_hp": 10,
+              "attack_bonus": 1,
+              "armor": 1,
+              "damage_die": 4,
+              "policy": "passive"
+            },
+            "faction": null,
+            "position": {
+              "x": 6,
+              "y": 10
             },
             "interactions": 0
           }
@@ -127,14 +449,32 @@
           "fact": {
             "id": 1,
             "subject": 2,
-            "statement": "Wendel stamped the acquisition order without reading it.",
+            "statement": "Barnaby stamped the acquisition order without reading it.",
             "visibility": "hidden",
             "known_by": [
               2
             ],
             "provenance": {
               "revision": 1,
-              "request": "c1-n1-opening"
+              "request": "c1-n1-floor_prep"
+            }
+          }
+        },
+        {
+          "type": "clue_placed",
+          "item": {
+            "id": 5,
+            "template": "memo",
+            "location": {
+              "kind": "floor",
+              "at": {
+                "x": 18,
+                "y": 13
+              }
+            },
+            "inscription": {
+              "fact": 1,
+              "text": "Carbon copy, acquisition order: APPROVED, initialled by Barnaby, unread."
             }
           }
         },
@@ -146,14 +486,22 @@
             "status": "open",
             "provenance": {
               "revision": 1,
-              "request": "c1-n1-opening"
+              "request": "c1-n1-floor_prep"
             }
           }
         },
         {
-          "type": "dialogue_spoken",
-          "speaker": 2,
-          "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form."
+          "type": "relationship_changed",
+          "from": {
+            "kind": "character",
+            "id": 5
+          },
+          "to": {
+            "kind": "character",
+            "id": 2
+          },
+          "delta": 2,
+          "value": 2
         },
         {
           "type": "quest_offered",
@@ -162,38 +510,76 @@
             "giver": 2,
             "primitive": {
               "primitive": "retrieve",
-              "item": 5,
+              "item": 6,
               "location": 3
             },
             "reward": "standard",
             "status": "active",
             "provenance": {
               "revision": 1,
-              "request": "c1-n1-opening"
+              "request": "c1-n1-floor_prep"
             }
           },
           "item": {
-            "id": 5,
+            "id": 6,
             "template": "sealed_report",
             "location": {
               "kind": "floor",
               "at": {
-                "x": 15,
-                "y": 6
+                "x": 13,
+                "y": 5
               }
-            }
+            },
+            "inscription": null
           }
         },
         {
+          "type": "floor_prepared",
+          "theme": "[mock] Intake never closes"
+        },
+        {
           "type": "narrative_presented",
-          "request": "c1-n1-opening",
-          "text": "[mock] Fluorescent tubes hum awake. A banner reads WELCOME, ASSET. Behind a dented desk, an intake clerk looks up as if you are late."
+          "request": "c1-n1-floor_prep",
+          "text": ""
         }
       ],
-      "state_hash": "67ec035d2b3e007e"
+      "state_hash": "27253a4cb4c65538"
     },
     {
       "revision": 2,
+      "command": {
+        "origin": "narrative",
+        "command": {
+          "request_id": "c1-n2-opening",
+          "base_revision": 1,
+          "presentation": "[mock] Fluorescent tubes hum awake. A banner reads WELCOME, ASSET. Behind a dented desk, an intake clerk looks up as if you are late.",
+          "commands": [
+            {
+              "type": "dialogue",
+              "speaker": {
+                "id": 2
+              },
+              "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form. And someone fetch me the sealed report from the archive."
+            }
+          ]
+        }
+      },
+      "events": [
+        {
+          "type": "dialogue_spoken",
+          "speaker": 2,
+          "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form. And someone fetch me the sealed report from the archive."
+        },
+        {
+          "type": "narrative_presented",
+          "request": "c1-n2-opening",
+          "text": "[mock] Fluorescent tubes hum awake. A banner reads WELCOME, ASSET. Behind a dented desk, an intake clerk looks up as if you are late."
+        }
+      ],
+      "state_hash": "1a20d1b37b8f7647"
+    },
+    {
+      "revision": 3,
       "command": {
         "origin": "player",
         "command": {
@@ -218,10 +604,10 @@
           "turn": 1
         }
       ],
-      "state_hash": "ae787096fbdef12f"
+      "state_hash": "d6c7ca53e58f0f4c"
     },
     {
-      "revision": 3,
+      "revision": 4,
       "command": {
         "origin": "player",
         "command": {
@@ -246,10 +632,10 @@
           "turn": 2
         }
       ],
-      "state_hash": "7b7a0540bec17178"
+      "state_hash": "0320bd90ad394331"
     },
     {
-      "revision": 4,
+      "revision": 5,
       "command": {
         "origin": "player",
         "command": {
@@ -274,10 +660,10 @@
           "turn": 3
         }
       ],
-      "state_hash": "fcefe0fe5b0f4049"
+      "state_hash": "9783a769d5165bde"
     },
     {
-      "revision": 5,
+      "revision": 6,
       "command": {
         "origin": "player",
         "command": {
@@ -302,10 +688,10 @@
           "turn": 4
         }
       ],
-      "state_hash": "fa23e9e4a6024fea"
+      "state_hash": "41ef3ce7fc085063"
     },
     {
-      "revision": 6,
+      "revision": 7,
       "command": {
         "origin": "player",
         "command": {
@@ -323,15 +709,15 @@
           "turn": 5
         }
       ],
-      "state_hash": "e5a721371a768127"
+      "state_hash": "40f9cd19cfe9ee36"
     },
     {
-      "revision": 7,
+      "revision": 8,
       "command": {
         "origin": "narrative",
         "command": {
-          "request_id": "c1-n2-dialogue",
-          "base_revision": 6,
+          "request_id": "c1-n3-dialogue",
+          "base_revision": 7,
           "presentation": "",
           "commands": [
             {
@@ -374,14 +760,14 @@
         },
         {
           "type": "narrative_presented",
-          "request": "c1-n2-dialogue",
+          "request": "c1-n3-dialogue",
           "text": ""
         }
       ],
-      "state_hash": "1843794863571758"
+      "state_hash": "2e240c7e34ed6254"
     },
     {
-      "revision": 8,
+      "revision": 9,
       "command": {
         "origin": "player",
         "command": {
@@ -399,15 +785,15 @@
           "turn": 6
         }
       ],
-      "state_hash": "9bfa0ff5a73e4751"
+      "state_hash": "342e5affc42bf1f3"
     },
     {
-      "revision": 9,
+      "revision": 10,
       "command": {
         "origin": "narrative",
         "command": {
-          "request_id": "c1-n3-dialogue",
-          "base_revision": 8,
+          "request_id": "c1-n4-dialogue",
+          "base_revision": 9,
           "presentation": "",
           "commands": [
             {
@@ -440,21 +826,21 @@
             "holder": 2,
             "statement": "The new arrival might actually read the forms.",
             "provenance": {
-              "revision": 9,
-              "request": "c1-n3-dialogue"
+              "revision": 10,
+              "request": "c1-n4-dialogue"
             }
           }
         },
         {
           "type": "narrative_presented",
-          "request": "c1-n3-dialogue",
+          "request": "c1-n4-dialogue",
           "text": ""
         }
       ],
-      "state_hash": "aeeacb837deff834"
+      "state_hash": "fb64dc5ecefc2a83"
     },
     {
-      "revision": 10,
+      "revision": 11,
       "command": {
         "origin": "player",
         "command": {
@@ -472,15 +858,15 @@
           "turn": 7
         }
       ],
-      "state_hash": "85d7eeed491b4d74"
+      "state_hash": "f4efd4d549ac625e"
     },
     {
-      "revision": 11,
+      "revision": 12,
       "command": {
         "origin": "narrative",
         "command": {
-          "request_id": "c1-n4-dialogue",
-          "base_revision": 10,
+          "request_id": "c1-n5-dialogue",
+          "base_revision": 11,
           "presentation": "",
           "commands": [
             {
@@ -533,14 +919,14 @@
         },
         {
           "type": "narrative_presented",
-          "request": "c1-n4-dialogue",
+          "request": "c1-n5-dialogue",
           "text": ""
         }
       ],
-      "state_hash": "f340ad8483034ce9"
+      "state_hash": "0dfd4aa525ba0bc6"
     },
     {
-      "revision": 12,
+      "revision": 13,
       "command": {
         "origin": "player",
         "command": {
@@ -558,15 +944,15 @@
           "turn": 8
         }
       ],
-      "state_hash": "7b8a2857b614b27c"
+      "state_hash": "97bd60790f4578db"
     },
     {
-      "revision": 13,
+      "revision": 14,
       "command": {
         "origin": "narrative",
         "command": {
-          "request_id": "c1-n5-dialogue",
-          "base_revision": 12,
+          "request_id": "c1-n6-dialogue",
+          "base_revision": 13,
           "presentation": "",
           "commands": [
             {
@@ -587,14 +973,14 @@
         },
         {
           "type": "narrative_presented",
-          "request": "c1-n5-dialogue",
+          "request": "c1-n6-dialogue",
           "text": ""
         }
       ],
-      "state_hash": "3d9235cc76022164"
+      "state_hash": "2a3db4cd7fd5564a"
     },
     {
-      "revision": 14,
+      "revision": 15,
       "command": {
         "origin": "player",
         "command": {
@@ -619,10 +1005,10 @@
           "turn": 9
         }
       ],
-      "state_hash": "7541800e3ac36131"
+      "state_hash": "4357cbdfa8e32151"
     },
     {
-      "revision": 15,
+      "revision": 16,
       "command": {
         "origin": "player",
         "command": {
@@ -647,10 +1033,10 @@
           "turn": 10
         }
       ],
-      "state_hash": "ec110a37e7e4c069"
+      "state_hash": "3cb33c0c5110f1d3"
     },
     {
-      "revision": 16,
+      "revision": 17,
       "command": {
         "origin": "player",
         "command": {
@@ -675,10 +1061,10 @@
           "turn": 11
         }
       ],
-      "state_hash": "53b94aac836d2772"
+      "state_hash": "3628f0628f090c2e"
     },
     {
-      "revision": 17,
+      "revision": 18,
       "command": {
         "origin": "player",
         "command": {
@@ -703,10 +1089,10 @@
           "turn": 12
         }
       ],
-      "state_hash": "5396a6ede62b0153"
+      "state_hash": "d72f9707d15b664d"
     },
     {
-      "revision": 18,
+      "revision": 19,
       "command": {
         "origin": "player",
         "command": {
@@ -731,10 +1117,10 @@
           "turn": 13
         }
       ],
-      "state_hash": "760c8888c6387174"
+      "state_hash": "7f84a6bae2b1d508"
     },
     {
-      "revision": 19,
+      "revision": 20,
       "command": {
         "origin": "player",
         "command": {
@@ -759,10 +1145,10 @@
           "turn": 14
         }
       ],
-      "state_hash": "ab62f57f933ca35d"
+      "state_hash": "f4d87bf212f13d36"
     },
     {
-      "revision": 20,
+      "revision": 21,
       "command": {
         "origin": "player",
         "command": {
@@ -783,10 +1169,10 @@
           "turn": 15
         }
       ],
-      "state_hash": "0d0e7630adb507e6"
+      "state_hash": "6011806346a0e0a6"
     },
     {
-      "revision": 21,
+      "revision": 22,
       "command": {
         "origin": "player",
         "command": {
@@ -811,10 +1197,10 @@
           "turn": 16
         }
       ],
-      "state_hash": "4ab1382131ae30a1"
+      "state_hash": "3203221e1500d707"
     },
     {
-      "revision": 22,
+      "revision": 23,
       "command": {
         "origin": "player",
         "command": {
@@ -839,10 +1225,10 @@
           "turn": 17
         }
       ],
-      "state_hash": "e53ce51bbafaf77c"
+      "state_hash": "40b1cf41ad9a9c0c"
     },
     {
-      "revision": 23,
+      "revision": 24,
       "command": {
         "origin": "player",
         "command": {
@@ -867,10 +1253,10 @@
           "turn": 18
         }
       ],
-      "state_hash": "ae6625af6856ff4f"
+      "state_hash": "56b2607163087045"
     },
     {
-      "revision": 24,
+      "revision": 25,
       "command": {
         "origin": "player",
         "command": {
@@ -895,10 +1281,10 @@
           "turn": 19
         }
       ],
-      "state_hash": "e1cc0aa1af7cbf60"
+      "state_hash": "cda58887e97b0be0"
     },
     {
-      "revision": 25,
+      "revision": 26,
       "command": {
         "origin": "player",
         "command": {
@@ -923,10 +1309,10 @@
           "turn": 20
         }
       ],
-      "state_hash": "f0e631c17683ba6f"
+      "state_hash": "b09969a1ce2866a9"
     },
     {
-      "revision": 26,
+      "revision": 27,
       "command": {
         "origin": "player",
         "command": {
@@ -959,10 +1345,10 @@
           "turn": 21
         }
       ],
-      "state_hash": "09a5461d1455bb38"
+      "state_hash": "1f36f7b4dafae264"
     },
     {
-      "revision": 27,
+      "revision": 28,
       "command": {
         "origin": "player",
         "command": {
@@ -999,10 +1385,10 @@
           "turn": 22
         }
       ],
-      "state_hash": "b0d8a58adcb13ef6"
+      "state_hash": "438e796daf224680"
     },
     {
-      "revision": 28,
+      "revision": 29,
       "command": {
         "origin": "player",
         "command": {
@@ -1040,10 +1426,10 @@
           "turn": 23
         }
       ],
-      "state_hash": "ff70c4f7dd5175e2"
+      "state_hash": "37c968b7c9253b4e"
     },
     {
-      "revision": 29,
+      "revision": 30,
       "command": {
         "origin": "player",
         "command": {
@@ -1083,10 +1469,10 @@
           "turn": 24
         }
       ],
-      "state_hash": "430985ea499c0c65"
+      "state_hash": "7a42198bbed57aa6"
     },
     {
-      "revision": 30,
+      "revision": 31,
       "command": {
         "origin": "player",
         "command": {
@@ -1126,10 +1512,10 @@
           "turn": 25
         }
       ],
-      "state_hash": "7120a52fa61af568"
+      "state_hash": "4890b37a87f6ff54"
     },
     {
-      "revision": 31,
+      "revision": 32,
       "command": {
         "origin": "player",
         "command": {
@@ -1169,10 +1555,10 @@
           "turn": 26
         }
       ],
-      "state_hash": "9fff9822ea4aefc8"
+      "state_hash": "5affa65272e17da2"
     },
     {
-      "revision": 32,
+      "revision": 33,
       "command": {
         "origin": "player",
         "command": {
@@ -1212,10 +1598,10 @@
           "turn": 27
         }
       ],
-      "state_hash": "04cb497962aac04a"
+      "state_hash": "0d8ef67085dcf846"
     },
     {
-      "revision": 33,
+      "revision": 34,
       "command": {
         "origin": "player",
         "command": {
@@ -1255,10 +1641,10 @@
           "turn": 28
         }
       ],
-      "state_hash": "2bc36496a7bf1fa0"
+      "state_hash": "dc91f276fdc41b82"
     },
     {
-      "revision": 34,
+      "revision": 35,
       "command": {
         "origin": "player",
         "command": {
@@ -1294,35 +1680,7 @@
           "turn": 29
         }
       ],
-      "state_hash": "324fb62b2b3b5eaa"
-    },
-    {
-      "revision": 35,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 12,
-            "y": 5
-          },
-          "to": {
-            "x": 12,
-            "y": 6
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 30
-        }
-      ],
-      "state_hash": "c76f0caffc406382"
+      "state_hash": "807e0afeac248f9e"
     },
     {
       "revision": 36,
@@ -1338,78 +1696,22 @@
           "type": "player_moved",
           "from": {
             "x": 12,
-            "y": 6
+            "y": 5
           },
           "to": {
             "x": 13,
-            "y": 6
+            "y": 5
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 31
+          "turn": 30
         }
       ],
-      "state_hash": "10389c80848d2153"
+      "state_hash": "9b9d262f7373e2be"
     },
     {
       "revision": 37,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "east"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 13,
-            "y": 6
-          },
-          "to": {
-            "x": 14,
-            "y": 6
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 32
-        }
-      ],
-      "state_hash": "ce91465aa7edcb78"
-    },
-    {
-      "revision": 38,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "east"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 14,
-            "y": 6
-          },
-          "to": {
-            "x": 15,
-            "y": 6
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 33
-        }
-      ],
-      "state_hash": "c68fa50f48393cf1"
-    },
-    {
-      "revision": 39,
       "command": {
         "origin": "player",
         "command": {
@@ -1419,18 +1721,74 @@
       "events": [
         {
           "type": "item_picked_up",
-          "item": 5,
+          "item": 6,
           "at": {
-            "x": 15,
-            "y": 6
+            "x": 13,
+            "y": 5
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 34
+          "turn": 31
         }
       ],
-      "state_hash": "6f061321fe0294a4"
+      "state_hash": "085c79993e2ba368"
+    },
+    {
+      "revision": 38,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "west"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 13,
+            "y": 5
+          },
+          "to": {
+            "x": 12,
+            "y": 5
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 32
+        }
+      ],
+      "state_hash": "5e8e0f4a563ac5a5"
+    },
+    {
+      "revision": 39,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "west"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 12,
+            "y": 5
+          },
+          "to": {
+            "x": 11,
+            "y": 5
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 33
+        }
+      ],
+      "state_hash": "6641ca881db08cca"
     },
     {
       "revision": 40,
@@ -1438,27 +1796,27 @@
         "origin": "player",
         "command": {
           "type": "move",
-          "dir": "north"
+          "dir": "west"
         }
       },
       "events": [
         {
           "type": "player_moved",
           "from": {
-            "x": 15,
-            "y": 6
+            "x": 11,
+            "y": 5
           },
           "to": {
-            "x": 15,
+            "x": 10,
             "y": 5
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 35
+          "turn": 34
         }
       ],
-      "state_hash": "92ba3f017ecac2f2"
+      "state_hash": "093754cdbf134e1c"
     },
     {
       "revision": 41,
@@ -1473,20 +1831,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 15,
+            "x": 10,
             "y": 5
           },
           "to": {
-            "x": 14,
+            "x": 9,
             "y": 5
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 36
+          "turn": 35
         }
       ],
-      "state_hash": "6fab0398ad1c5d5d"
+      "state_hash": "dc509a51454c2bce"
     },
     {
       "revision": 42,
@@ -1494,27 +1852,27 @@
         "origin": "player",
         "command": {
           "type": "move",
-          "dir": "west"
+          "dir": "north"
         }
       },
       "events": [
         {
           "type": "player_moved",
           "from": {
-            "x": 14,
+            "x": 9,
             "y": 5
           },
           "to": {
-            "x": 13,
-            "y": 5
+            "x": 9,
+            "y": 4
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 37
+          "turn": 36
         }
       ],
-      "state_hash": "e6e0fb050f40be74"
+      "state_hash": "b03b4a4d15b73957"
     },
     {
       "revision": 43,
@@ -1529,20 +1887,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 13,
-            "y": 5
+            "x": 9,
+            "y": 4
           },
           "to": {
-            "x": 12,
-            "y": 5
+            "x": 8,
+            "y": 4
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 38
+          "turn": 37
         }
       ],
-      "state_hash": "1bf9bae33b233d6f"
+      "state_hash": "77ead687c13d5882"
     },
     {
       "revision": 44,
@@ -1557,20 +1915,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 12,
-            "y": 5
+            "x": 8,
+            "y": 4
           },
           "to": {
-            "x": 11,
-            "y": 5
+            "x": 7,
+            "y": 4
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 39
+          "turn": 38
         }
       ],
-      "state_hash": "66abd025b4dfd116"
+      "state_hash": "5109b433b1662f45"
     },
     {
       "revision": 45,
@@ -1585,20 +1943,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 11,
-            "y": 5
+            "x": 7,
+            "y": 4
           },
           "to": {
-            "x": 10,
-            "y": 5
+            "x": 6,
+            "y": 4
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 40
+          "turn": 39
         }
       ],
-      "state_hash": "a38efa5a24dcfaee"
+      "state_hash": "0ddd6e1515936a48"
     },
     {
       "revision": 46,
@@ -1606,27 +1964,27 @@
         "origin": "player",
         "command": {
           "type": "move",
-          "dir": "west"
+          "dir": "north"
         }
       },
       "events": [
         {
           "type": "player_moved",
           "from": {
-            "x": 10,
-            "y": 5
+            "x": 6,
+            "y": 4
           },
           "to": {
-            "x": 9,
-            "y": 5
+            "x": 6,
+            "y": 3
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 41
+          "turn": 40
         }
       ],
-      "state_hash": "019f35469f073f00"
+      "state_hash": "1638826cb0d3b0d2"
     },
     {
       "revision": 47,
@@ -1641,20 +1999,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 9,
-            "y": 5
+            "x": 6,
+            "y": 3
           },
           "to": {
-            "x": 9,
-            "y": 4
+            "x": 6,
+            "y": 2
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 42
+          "turn": 41
         }
       ],
-      "state_hash": "823d6e9f8a6753e3"
+      "state_hash": "b7fa91252c0ff12f"
     },
     {
       "revision": 48,
@@ -1669,20 +2027,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 9,
-            "y": 4
+            "x": 6,
+            "y": 2
           },
           "to": {
-            "x": 8,
-            "y": 4
+            "x": 5,
+            "y": 2
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 43
+          "turn": 42
         }
       ],
-      "state_hash": "d75076af1789916c"
+      "state_hash": "1def385a1581695c"
     },
     {
       "revision": 49,
@@ -1697,20 +2055,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 8,
-            "y": 4
+            "x": 5,
+            "y": 2
           },
           "to": {
-            "x": 7,
-            "y": 4
+            "x": 4,
+            "y": 2
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 44
+          "turn": 43
         }
       ],
-      "state_hash": "0462f012f69e8171"
+      "state_hash": "48cef0796972ec19"
     },
     {
       "revision": 50,
@@ -1725,146 +2083,6 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 7,
-            "y": 4
-          },
-          "to": {
-            "x": 6,
-            "y": 4
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 45
-        }
-      ],
-      "state_hash": "391e528d75a433a1"
-    },
-    {
-      "revision": 51,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 6,
-            "y": 4
-          },
-          "to": {
-            "x": 6,
-            "y": 3
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 46
-        }
-      ],
-      "state_hash": "d1a6edf1a9182f50"
-    },
-    {
-      "revision": 52,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 6,
-            "y": 3
-          },
-          "to": {
-            "x": 6,
-            "y": 2
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 47
-        }
-      ],
-      "state_hash": "1bf4d33a65dfe0ff"
-    },
-    {
-      "revision": 53,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "west"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 6,
-            "y": 2
-          },
-          "to": {
-            "x": 5,
-            "y": 2
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 48
-        }
-      ],
-      "state_hash": "e8ada1ee6b6f1e5a"
-    },
-    {
-      "revision": 54,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "west"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 5,
-            "y": 2
-          },
-          "to": {
-            "x": 4,
-            "y": 2
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 49
-        }
-      ],
-      "state_hash": "297ec99b218e7961"
-    },
-    {
-      "revision": 55,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "west"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
             "x": 4,
             "y": 2
           },
@@ -1875,13 +2093,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 50
+          "turn": 44
         }
       ],
-      "state_hash": "98f799d0bda7d9a7"
+      "state_hash": "bc6a128704fea835"
     },
     {
-      "revision": 56,
+      "revision": 51,
       "command": {
         "origin": "player",
         "command": {
@@ -1903,25 +2121,25 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 51
+          "turn": 45
         }
       ],
-      "state_hash": "c7896e938099af14"
+      "state_hash": "823fa9faf8133640"
     },
     {
-      "revision": 57,
+      "revision": 52,
       "command": {
         "origin": "player",
         "command": {
           "type": "give",
-          "item": 5,
+          "item": 6,
           "to": 2
         }
       },
       "events": [
         {
           "type": "item_given",
-          "item": 5,
+          "item": 6,
           "to": 2
         },
         {
@@ -1935,13 +2153,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 52
+          "turn": 46
         }
       ],
-      "state_hash": "ff249b9a10f8ecb6"
+      "state_hash": "ca6a3ccff8fdeb54"
     },
     {
-      "revision": 58,
+      "revision": 53,
       "command": {
         "origin": "player",
         "command": {
@@ -1963,13 +2181,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 53
+          "turn": 47
         }
       ],
-      "state_hash": "27d35d694e48c67b"
+      "state_hash": "6128b5aade1756c7"
     },
     {
-      "revision": 59,
+      "revision": 54,
       "command": {
         "origin": "player",
         "command": {
@@ -1991,13 +2209,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 54
+          "turn": 48
         }
       ],
-      "state_hash": "b9a4fe2c2ac70f7c"
+      "state_hash": "9b1f67711e0007ae"
     },
     {
-      "revision": 60,
+      "revision": 55,
       "command": {
         "origin": "player",
         "command": {
@@ -2019,13 +2237,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 55
+          "turn": 49
         }
       ],
-      "state_hash": "29ad054acf1ea6aa"
+      "state_hash": "bb901b641042f549"
     },
     {
-      "revision": 61,
+      "revision": 56,
       "command": {
         "origin": "player",
         "command": {
@@ -2047,13 +2265,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 56
+          "turn": 50
         }
       ],
-      "state_hash": "f216634771086aad"
+      "state_hash": "19283737be51233d"
     },
     {
-      "revision": 62,
+      "revision": 57,
       "command": {
         "origin": "player",
         "command": {
@@ -2075,13 +2293,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 57
+          "turn": 51
         }
       ],
-      "state_hash": "cd942d9573b7e474"
+      "state_hash": "d3da35cefac6b9d6"
     },
     {
-      "revision": 63,
+      "revision": 58,
       "command": {
         "origin": "player",
         "command": {
@@ -2103,13 +2321,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 58
+          "turn": 52
         }
       ],
-      "state_hash": "c81af73295f458b7"
+      "state_hash": "f4f3e81f44bf67ab"
     },
     {
-      "revision": 64,
+      "revision": 59,
       "command": {
         "origin": "player",
         "command": {
@@ -2131,13 +2349,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 59
+          "turn": 53
         }
       ],
-      "state_hash": "d4438fe8aaec4276"
+      "state_hash": "d7bccc161ce0acc4"
     },
     {
-      "revision": 65,
+      "revision": 60,
       "command": {
         "origin": "player",
         "command": {
@@ -2159,13 +2377,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 60
+          "turn": 54
         }
       ],
-      "state_hash": "04009257ea667046"
+      "state_hash": "d6cfdd1e04b5d472"
     },
     {
-      "revision": 66,
+      "revision": 61,
       "command": {
         "origin": "player",
         "command": {
@@ -2187,13 +2405,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 61
+          "turn": 55
         }
       ],
-      "state_hash": "f18d3b90e0389d03"
+      "state_hash": "cac9f72710fd3121"
     },
     {
-      "revision": 67,
+      "revision": 62,
       "command": {
         "origin": "player",
         "command": {
@@ -2215,13 +2433,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 62
+          "turn": 56
         }
       ],
-      "state_hash": "359d0f5e15a10dde"
+      "state_hash": "c31946714b7ce226"
     },
     {
-      "revision": 68,
+      "revision": 63,
       "command": {
         "origin": "player",
         "command": {
@@ -2243,13 +2461,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 63
+          "turn": 57
         }
       ],
-      "state_hash": "131bc605f6bed8f4"
+      "state_hash": "534db43423af7f08"
     },
     {
-      "revision": 69,
+      "revision": 64,
       "command": {
         "origin": "player",
         "command": {
@@ -2271,13 +2489,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 64
+          "turn": 58
         }
       ],
-      "state_hash": "b81b14e58f17b785"
+      "state_hash": "8f85112a74f9947b"
     },
     {
-      "revision": 70,
+      "revision": 65,
       "command": {
         "origin": "player",
         "command": {
@@ -2299,13 +2517,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 65
+          "turn": 59
         }
       ],
-      "state_hash": "2888aa3ea92bcd6d"
+      "state_hash": "1c96c6ae49fa167e"
     },
     {
-      "revision": 71,
+      "revision": 66,
       "command": {
         "origin": "player",
         "command": {
@@ -2327,13 +2545,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 66
+          "turn": 60
         }
       ],
-      "state_hash": "c3932240a04ce1c2"
+      "state_hash": "c8558df8a0cda226"
     },
     {
-      "revision": 72,
+      "revision": 67,
       "command": {
         "origin": "player",
         "command": {
@@ -2355,13 +2573,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 67
+          "turn": 61
         }
       ],
-      "state_hash": "00d3882a81b3d4f3"
+      "state_hash": "cb0edfba91b3d245"
     },
     {
-      "revision": 73,
+      "revision": 68,
       "command": {
         "origin": "player",
         "command": {
@@ -2383,13 +2601,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 68
+          "turn": 62
         }
       ],
-      "state_hash": "e5cd505724ca3aec"
+      "state_hash": "5a2d93be6715be3c"
     },
     {
-      "revision": 74,
+      "revision": 69,
       "command": {
         "origin": "player",
         "command": {
@@ -2411,13 +2629,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 69
+          "turn": 63
         }
       ],
-      "state_hash": "cbbceafdcd44b71d"
+      "state_hash": "c8904da68a78e24b"
     },
     {
-      "revision": 75,
+      "revision": 70,
       "command": {
         "origin": "player",
         "command": {
@@ -2439,13 +2657,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 70
+          "turn": 64
         }
       ],
-      "state_hash": "55469b66587af9c1"
+      "state_hash": "ab11037680a6af65"
     },
     {
-      "revision": 76,
+      "revision": 71,
       "command": {
         "origin": "player",
         "command": {
@@ -2467,13 +2685,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 71
+          "turn": 65
         }
       ],
-      "state_hash": "1ba3a797b2f36294"
+      "state_hash": "771059f940d52146"
     },
     {
-      "revision": 77,
+      "revision": 72,
       "command": {
         "origin": "player",
         "command": {
@@ -2495,13 +2713,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 72
+          "turn": 66
         }
       ],
-      "state_hash": "99f62df1679bd8fb"
+      "state_hash": "2f0b363fe69f51bf"
     },
     {
-      "revision": 78,
+      "revision": 73,
       "command": {
         "origin": "player",
         "command": {
@@ -2519,10 +2737,146 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 73
+          "turn": 67
         }
       ],
-      "state_hash": "1078c16c757debf5"
+      "state_hash": "c1f95891b2f5365b"
+    },
+    {
+      "revision": 74,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 18,
+            "y": 6
+          },
+          "to": {
+            "x": 18,
+            "y": 7
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 68
+        }
+      ],
+      "state_hash": "5bfc658644959864"
+    },
+    {
+      "revision": 75,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 18,
+            "y": 7
+          },
+          "to": {
+            "x": 18,
+            "y": 8
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 69
+        }
+      ],
+      "state_hash": "86511e33136882c5"
+    },
+    {
+      "revision": 76,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 18,
+            "y": 8
+          },
+          "to": {
+            "x": 18,
+            "y": 9
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 70
+        }
+      ],
+      "state_hash": "aa010de52480a29d"
+    },
+    {
+      "revision": 77,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "door_opened",
+          "at": {
+            "x": 18,
+            "y": 10
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 71
+        }
+      ],
+      "state_hash": "c39f863765fb0afd"
+    },
+    {
+      "revision": 78,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 18,
+            "y": 9
+          },
+          "to": {
+            "x": 18,
+            "y": 10
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 72
+        }
+      ],
+      "state_hash": "42a45ec253607391"
     },
     {
       "revision": 79,
@@ -2538,19 +2892,19 @@
           "type": "player_moved",
           "from": {
             "x": 18,
-            "y": 6
+            "y": 10
           },
           "to": {
             "x": 18,
-            "y": 7
+            "y": 11
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 74
+          "turn": 73
         }
       ],
-      "state_hash": "ed953bd702d41e0c"
+      "state_hash": "ac676b23861b7976"
     },
     {
       "revision": 80,
@@ -2566,19 +2920,19 @@
           "type": "player_moved",
           "from": {
             "x": 18,
-            "y": 7
+            "y": 11
           },
           "to": {
             "x": 18,
-            "y": 8
+            "y": 12
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 75
+          "turn": 74
         }
       ],
-      "state_hash": "d0565ba780fd773e"
+      "state_hash": "5315e0a6ff5ced18"
     },
     {
       "revision": 81,
@@ -2594,142 +2948,6 @@
           "type": "player_moved",
           "from": {
             "x": 18,
-            "y": 8
-          },
-          "to": {
-            "x": 18,
-            "y": 9
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 76
-        }
-      ],
-      "state_hash": "1d8e23e78891ad6f"
-    },
-    {
-      "revision": 82,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "door_opened",
-          "at": {
-            "x": 18,
-            "y": 10
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 77
-        }
-      ],
-      "state_hash": "0e24f85e14ba7999"
-    },
-    {
-      "revision": 83,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 18,
-            "y": 9
-          },
-          "to": {
-            "x": 18,
-            "y": 10
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 78
-        }
-      ],
-      "state_hash": "37e147746554e9b1"
-    },
-    {
-      "revision": 84,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 18,
-            "y": 10
-          },
-          "to": {
-            "x": 18,
-            "y": 11
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 79
-        }
-      ],
-      "state_hash": "617f2c25e6fe6960"
-    },
-    {
-      "revision": 85,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 18,
-            "y": 11
-          },
-          "to": {
-            "x": 18,
-            "y": 12
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 80
-        }
-      ],
-      "state_hash": "bbc6a64d2a482b20"
-    },
-    {
-      "revision": 86,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 18,
             "y": 12
           },
           "to": {
@@ -2739,13 +2957,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 81
+          "turn": 75
         }
       ],
-      "state_hash": "a7f300b6d4354fad"
+      "state_hash": "cf49d74ce66c0f7b"
     },
     {
-      "revision": 87,
+      "revision": 82,
       "command": {
         "origin": "player",
         "command": {
@@ -2767,10 +2985,142 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 82
+          "turn": 76
         }
       ],
-      "state_hash": "8833e8ed0db227c6"
+      "state_hash": "676502b21256a676"
+    },
+    {
+      "revision": 83,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "east"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 18,
+            "y": 14
+          },
+          "to": {
+            "x": 19,
+            "y": 14
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 77
+        }
+      ],
+      "state_hash": "b9ad3d068dda6893"
+    },
+    {
+      "revision": 84,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "east"
+        }
+      },
+      "events": [
+        {
+          "type": "door_opened",
+          "at": {
+            "x": 20,
+            "y": 14
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 78
+        }
+      ],
+      "state_hash": "5fb5c13bf8effc43"
+    },
+    {
+      "revision": 85,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "east"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 19,
+            "y": 14
+          },
+          "to": {
+            "x": 20,
+            "y": 14
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 79
+        }
+      ],
+      "state_hash": "137e7fbd7b5ed7e3"
+    },
+    {
+      "revision": 86,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "east"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 20,
+            "y": 14
+          },
+          "to": {
+            "x": 21,
+            "y": 14
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 80
+        }
+      ],
+      "state_hash": "03ac4422064903c9"
+    },
+    {
+      "revision": 87,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "east"
+        }
+      },
+      "events": [
+        {
+          "type": "door_opened",
+          "at": {
+            "x": 22,
+            "y": 14
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 81
+        }
+      ],
+      "state_hash": "df236e705e459061"
     },
     {
       "revision": 88,
@@ -2785,20 +3135,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 18,
+            "x": 21,
             "y": 14
           },
           "to": {
-            "x": 19,
+            "x": 22,
             "y": 14
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 83
+          "turn": 82
         }
       ],
-      "state_hash": "631450d4a39c5b7d"
+      "state_hash": "450c4b606a95473a"
     },
     {
       "revision": 89,
@@ -2811,18 +3161,22 @@
       },
       "events": [
         {
-          "type": "door_opened",
-          "at": {
-            "x": 20,
+          "type": "player_moved",
+          "from": {
+            "x": 22,
+            "y": 14
+          },
+          "to": {
+            "x": 23,
             "y": 14
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 84
+          "turn": 83
         }
       ],
-      "state_hash": "db7f987a2f72c373"
+      "state_hash": "4cfe65e87dd1d8b7"
     },
     {
       "revision": 90,
@@ -2830,27 +3184,27 @@
         "origin": "player",
         "command": {
           "type": "move",
-          "dir": "east"
+          "dir": "north"
         }
       },
       "events": [
         {
           "type": "player_moved",
           "from": {
-            "x": 19,
+            "x": 23,
             "y": 14
           },
           "to": {
-            "x": 20,
-            "y": 14
+            "x": 23,
+            "y": 13
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 85
+          "turn": 84
         }
       ],
-      "state_hash": "21cbb0a1436f3bb0"
+      "state_hash": "f2db9a96a86615a3"
     },
     {
       "revision": 91,
@@ -2865,20 +3219,20 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 20,
-            "y": 14
+            "x": 23,
+            "y": 13
           },
           "to": {
-            "x": 21,
-            "y": 14
+            "x": 24,
+            "y": 13
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 86
+          "turn": 85
         }
       ],
-      "state_hash": "000bd0bd1de855df"
+      "state_hash": "0bad437a09ce9f2c"
     },
     {
       "revision": 92,
@@ -2891,18 +3245,22 @@
       },
       "events": [
         {
-          "type": "door_opened",
-          "at": {
-            "x": 22,
-            "y": 14
+          "type": "player_moved",
+          "from": {
+            "x": 24,
+            "y": 13
+          },
+          "to": {
+            "x": 25,
+            "y": 13
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 87
+          "turn": 86
         }
       ],
-      "state_hash": "8848ff4b7a485291"
+      "state_hash": "b1fd0a29312d2e19"
     },
     {
       "revision": 93,
@@ -2917,146 +3275,6 @@
         {
           "type": "player_moved",
           "from": {
-            "x": 21,
-            "y": 14
-          },
-          "to": {
-            "x": 22,
-            "y": 14
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 88
-        }
-      ],
-      "state_hash": "f4b1b4ae8678e00c"
-    },
-    {
-      "revision": 94,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "east"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 22,
-            "y": 14
-          },
-          "to": {
-            "x": 23,
-            "y": 14
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 89
-        }
-      ],
-      "state_hash": "b38b9d31d6a8b9fb"
-    },
-    {
-      "revision": 95,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 23,
-            "y": 14
-          },
-          "to": {
-            "x": 23,
-            "y": 13
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 90
-        }
-      ],
-      "state_hash": "13a48f40e002a7fd"
-    },
-    {
-      "revision": 96,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "east"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 23,
-            "y": 13
-          },
-          "to": {
-            "x": 24,
-            "y": 13
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 91
-        }
-      ],
-      "state_hash": "7c53977758dd8208"
-    },
-    {
-      "revision": 97,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "east"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 24,
-            "y": 13
-          },
-          "to": {
-            "x": 25,
-            "y": 13
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 92
-        }
-      ],
-      "state_hash": "225a2c3a3820a3b3"
-    },
-    {
-      "revision": 98,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "east"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
             "x": 25,
             "y": 13
           },
@@ -3067,13 +3285,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 93
+          "turn": 87
         }
       ],
-      "state_hash": "616568fcc4fd93ae"
+      "state_hash": "1bacc2b36e2f49ca"
     },
     {
-      "revision": 99,
+      "revision": 94,
       "command": {
         "origin": "player",
         "command": {
@@ -3095,13 +3313,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 94
+          "turn": 88
         }
       ],
-      "state_hash": "28a2c54b443a9a69"
+      "state_hash": "ab12f1dba944d63f"
     },
     {
-      "revision": 100,
+      "revision": 95,
       "command": {
         "origin": "player",
         "command": {
@@ -3123,13 +3341,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 95
+          "turn": 89
         }
       ],
-      "state_hash": "80cea3c67f7b05c6"
+      "state_hash": "33a14173f98ee428"
     },
     {
-      "revision": 101,
+      "revision": 96,
       "command": {
         "origin": "player",
         "command": {
@@ -3147,13 +3365,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 96
+          "turn": 90
         }
       ],
-      "state_hash": "f1cda16ab1d3aa04"
+      "state_hash": "3eaf12adb50d7165"
     },
     {
-      "revision": 102,
+      "revision": 97,
       "command": {
         "origin": "player",
         "command": {
@@ -3175,10 +3393,146 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 97
+          "turn": 91
         }
       ],
-      "state_hash": "e5c615248c2d9d9d"
+      "state_hash": "596eef697fdc9bce"
+    },
+    {
+      "revision": 98,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 12
+          },
+          "to": {
+            "x": 28,
+            "y": 11
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 92
+        }
+      ],
+      "state_hash": "44e36d21f578c5af"
+    },
+    {
+      "revision": 99,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 11
+          },
+          "to": {
+            "x": 28,
+            "y": 10
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 93
+        }
+      ],
+      "state_hash": "f33c3719b6aa3440"
+    },
+    {
+      "revision": 100,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 10
+          },
+          "to": {
+            "x": 28,
+            "y": 9
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 94
+        }
+      ],
+      "state_hash": "fbe1d338f175201a"
+    },
+    {
+      "revision": 101,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 9
+          },
+          "to": {
+            "x": 28,
+            "y": 8
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 95
+        }
+      ],
+      "state_hash": "e63b2c3aa5611fa9"
+    },
+    {
+      "revision": 102,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "door_opened",
+          "at": {
+            "x": 28,
+            "y": 7
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 96
+        }
+      ],
+      "state_hash": "4d919ff825590c69"
     },
     {
       "revision": 103,
@@ -3194,158 +3548,22 @@
           "type": "player_moved",
           "from": {
             "x": 28,
-            "y": 12
+            "y": 8
           },
           "to": {
             "x": 28,
-            "y": 11
+            "y": 7
           }
         },
         {
           "type": "turn_advanced",
-          "turn": 98
+          "turn": 97
         }
       ],
-      "state_hash": "45a214cc3418d91e"
+      "state_hash": "9b8961d26290cb80"
     },
     {
       "revision": 104,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 11
-          },
-          "to": {
-            "x": 28,
-            "y": 10
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 99
-        }
-      ],
-      "state_hash": "78cd1d5622e1be2f"
-    },
-    {
-      "revision": 105,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 10
-          },
-          "to": {
-            "x": 28,
-            "y": 9
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 100
-        }
-      ],
-      "state_hash": "c01cf7c6448ac437"
-    },
-    {
-      "revision": 106,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 9
-          },
-          "to": {
-            "x": 28,
-            "y": 8
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 101
-        }
-      ],
-      "state_hash": "b4b032f2b529523c"
-    },
-    {
-      "revision": 107,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "door_opened",
-          "at": {
-            "x": 28,
-            "y": 7
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 102
-        }
-      ],
-      "state_hash": "1bb5774efbc890fc"
-    },
-    {
-      "revision": 108,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 8
-          },
-          "to": {
-            "x": 28,
-            "y": 7
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 103
-        }
-      ],
-      "state_hash": "f881473abd4c912d"
-    },
-    {
-      "revision": 109,
       "command": {
         "origin": "player",
         "command": {
@@ -3367,13 +3585,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 104
+          "turn": 98
         }
       ],
-      "state_hash": "13a487ef576e6806"
+      "state_hash": "58fb45a351c38d7b"
     },
     {
-      "revision": 110,
+      "revision": 105,
       "command": {
         "origin": "player",
         "command": {
@@ -3395,13 +3613,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 105
+          "turn": 99
         }
       ],
-      "state_hash": "ae9af7a70a6556a6"
+      "state_hash": "def564e4a5200712"
     },
     {
-      "revision": 111,
+      "revision": 106,
       "command": {
         "origin": "player",
         "command": {
@@ -3423,13 +3641,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 106
+          "turn": 100
         }
       ],
-      "state_hash": "e2a643553dda4fdb"
+      "state_hash": "d70e2a5609937eaf"
     },
     {
-      "revision": 112,
+      "revision": 107,
       "command": {
         "origin": "player",
         "command": {
@@ -3451,13 +3669,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 107
+          "turn": 101
         }
       ],
-      "state_hash": "82fb82ef05ad9990"
+      "state_hash": "172a82f9dd51b00a"
     },
     {
-      "revision": 113,
+      "revision": 108,
       "command": {
         "origin": "player",
         "command": {
@@ -3479,13 +3697,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 108
+          "turn": 102
         }
       ],
-      "state_hash": "4209eb960f558307"
+      "state_hash": "29c6177a649c2377"
     },
     {
-      "revision": 114,
+      "revision": 109,
       "command": {
         "origin": "player",
         "command": {
@@ -3503,13 +3721,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 109
+          "turn": 103
         }
       ],
-      "state_hash": "35331199cd7a3d54"
+      "state_hash": "26b07735cfc1f082"
     },
     {
-      "revision": 115,
+      "revision": 110,
       "command": {
         "origin": "player",
         "command": {
@@ -3531,13 +3749,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 110
+          "turn": 104
         }
       ],
-      "state_hash": "9b8dabeee0c1a8e8"
+      "state_hash": "8c1f3e0cdd9a8e0a"
     },
     {
-      "revision": 116,
+      "revision": 111,
       "command": {
         "origin": "player",
         "command": {
@@ -3559,13 +3777,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 111
+          "turn": 105
         }
       ],
-      "state_hash": "e2737e3b778adcf3"
+      "state_hash": "f4651347827d6f63"
     },
     {
-      "revision": 117,
+      "revision": 112,
       "command": {
         "origin": "player",
         "command": {
@@ -3587,13 +3805,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 112
+          "turn": 106
         }
       ],
-      "state_hash": "c66dd7ce5eb9988e"
+      "state_hash": "e95070eebae32eac"
     },
     {
-      "revision": 118,
+      "revision": 113,
       "command": {
         "origin": "player",
         "command": {
@@ -3615,13 +3833,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 113
+          "turn": 107
         }
       ],
-      "state_hash": "50f7609a8c4e96a5"
+      "state_hash": "d7e7cb1e240e51b1"
     },
     {
-      "revision": 119,
+      "revision": 114,
       "command": {
         "origin": "player",
         "command": {
@@ -3643,13 +3861,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 114
+          "turn": 108
         }
       ],
-      "state_hash": "51bd8a83cfe19320"
+      "state_hash": "de53e960d8741742"
     },
     {
-      "revision": 120,
+      "revision": 115,
       "command": {
         "origin": "player",
         "command": {
@@ -3671,10 +3889,150 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 115
+          "turn": 109
         }
       ],
-      "state_hash": "091603d36a2765ce"
+      "state_hash": "ff0a27e4cf141047"
+    },
+    {
+      "revision": 116,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 8
+          },
+          "to": {
+            "x": 28,
+            "y": 9
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 110
+        }
+      ],
+      "state_hash": "bb31e8e6157d8b39"
+    },
+    {
+      "revision": 117,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 9
+          },
+          "to": {
+            "x": 28,
+            "y": 10
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 111
+        }
+      ],
+      "state_hash": "dec880c9a4c984fd"
+    },
+    {
+      "revision": 118,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 10
+          },
+          "to": {
+            "x": 28,
+            "y": 11
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 112
+        }
+      ],
+      "state_hash": "7d9ff6762500f11e"
+    },
+    {
+      "revision": 119,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 11
+          },
+          "to": {
+            "x": 28,
+            "y": 12
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 113
+        }
+      ],
+      "state_hash": "deef5344bfc009a7"
+    },
+    {
+      "revision": 120,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "south"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 28,
+            "y": 12
+          },
+          "to": {
+            "x": 28,
+            "y": 13
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 114
+        }
+      ],
+      "state_hash": "6a523992f0c9efe3"
     },
     {
       "revision": 121,
@@ -3690,146 +4048,6 @@
           "type": "player_moved",
           "from": {
             "x": 28,
-            "y": 8
-          },
-          "to": {
-            "x": 28,
-            "y": 9
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 116
-        }
-      ],
-      "state_hash": "fb49db1f8cee383f"
-    },
-    {
-      "revision": 122,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 9
-          },
-          "to": {
-            "x": 28,
-            "y": 10
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 117
-        }
-      ],
-      "state_hash": "667beab9a9db31e3"
-    },
-    {
-      "revision": 123,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 10
-          },
-          "to": {
-            "x": 28,
-            "y": 11
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 118
-        }
-      ],
-      "state_hash": "477f2a67758641aa"
-    },
-    {
-      "revision": 124,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 11
-          },
-          "to": {
-            "x": 28,
-            "y": 12
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 119
-        }
-      ],
-      "state_hash": "946c5cee04079db5"
-    },
-    {
-      "revision": 125,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
-            "y": 12
-          },
-          "to": {
-            "x": 28,
-            "y": 13
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 120
-        }
-      ],
-      "state_hash": "f076617088792eb5"
-    },
-    {
-      "revision": 126,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "south"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 28,
             "y": 13
           },
           "to": {
@@ -3839,13 +4057,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 121
+          "turn": 115
         }
       ],
-      "state_hash": "5337405b840f09e6"
+      "state_hash": "2ec92b450a098aca"
     },
     {
-      "revision": 127,
+      "revision": 122,
       "command": {
         "origin": "player",
         "command": {
@@ -3867,13 +4085,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 122
+          "turn": 116
         }
       ],
-      "state_hash": "e37c98f96dd04b7d"
+      "state_hash": "8aa85d4079223fef"
     },
     {
-      "revision": 128,
+      "revision": 123,
       "command": {
         "origin": "player",
         "command": {
@@ -3891,13 +4109,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 123
+          "turn": 117
         }
       ],
-      "state_hash": "8d8b6530e7fd4909"
+      "state_hash": "eb53f3700a867605"
     },
     {
-      "revision": 129,
+      "revision": 124,
       "command": {
         "origin": "player",
         "command": {
@@ -3919,13 +4137,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 124
+          "turn": 118
         }
       ],
-      "state_hash": "fc1c037a95efc7e3"
+      "state_hash": "dbbd0001e9bc0fa1"
     },
     {
-      "revision": 130,
+      "revision": 125,
       "command": {
         "origin": "player",
         "command": {
@@ -3947,13 +4165,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 125
+          "turn": 119
         }
       ],
-      "state_hash": "05087813a9d6e2f5"
+      "state_hash": "1921a8a7079770a0"
     },
     {
-      "revision": 131,
+      "revision": 126,
       "command": {
         "origin": "player",
         "command": {
@@ -3975,13 +4193,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 126
+          "turn": 120
         }
       ],
-      "state_hash": "b71364cef337afc0"
+      "state_hash": "c7d1470de94aa44e"
     },
     {
-      "revision": 132,
+      "revision": 127,
       "command": {
         "origin": "player",
         "command": {
@@ -4003,13 +4221,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 127
+          "turn": 121
         }
       ],
-      "state_hash": "73ea773649c9a8fb"
+      "state_hash": "640771cca949f06f"
     },
     {
-      "revision": 133,
+      "revision": 128,
       "command": {
         "origin": "player",
         "command": {
@@ -4031,13 +4249,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 128
+          "turn": 122
         }
       ],
-      "state_hash": "4ca553a5d37ceecc"
+      "state_hash": "2a12da25025cd4c6"
     },
     {
-      "revision": 134,
+      "revision": 129,
       "command": {
         "origin": "player",
         "command": {
@@ -4059,13 +4277,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 129
+          "turn": 123
         }
       ],
-      "state_hash": "f61829b2090e169d"
+      "state_hash": "4f25a7ab74d1a349"
     },
     {
-      "revision": 135,
+      "revision": 130,
       "command": {
         "origin": "player",
         "command": {
@@ -4087,13 +4305,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 130
+          "turn": 124
         }
       ],
-      "state_hash": "3d7d89211257673d"
+      "state_hash": "9d0f83bde42716a1"
     },
     {
-      "revision": 136,
+      "revision": 131,
       "command": {
         "origin": "player",
         "command": {
@@ -4115,13 +4333,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 131
+          "turn": 125
         }
       ],
-      "state_hash": "c7447f8e55757b6c"
+      "state_hash": "4375d92406cbc8ce"
     },
     {
-      "revision": 137,
+      "revision": 132,
       "command": {
         "origin": "player",
         "command": {
@@ -4143,13 +4361,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 132
+          "turn": 126
         }
       ],
-      "state_hash": "cbf3742d459d852f"
+      "state_hash": "ee7f9efdb01d7c47"
     },
     {
-      "revision": 138,
+      "revision": 133,
       "command": {
         "origin": "player",
         "command": {
@@ -4171,10 +4389,146 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 133
+          "turn": 127
         }
       ],
-      "state_hash": "5cfab4feef6c70ee"
+      "state_hash": "9390fd3bfaa4aa1c"
+    },
+    {
+      "revision": 134,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 38,
+            "y": 13
+          },
+          "to": {
+            "x": 38,
+            "y": 12
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 128
+        }
+      ],
+      "state_hash": "34e92b1f9f2e3fa7"
+    },
+    {
+      "revision": 135,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 38,
+            "y": 12
+          },
+          "to": {
+            "x": 38,
+            "y": 11
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 129
+        }
+      ],
+      "state_hash": "4b3201ef8aba3f4e"
+    },
+    {
+      "revision": 136,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "door_opened",
+          "at": {
+            "x": 38,
+            "y": 10
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 130
+        }
+      ],
+      "state_hash": "9bf823b6adfeae8b"
+    },
+    {
+      "revision": 137,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 38,
+            "y": 11
+          },
+          "to": {
+            "x": 38,
+            "y": 10
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 131
+        }
+      ],
+      "state_hash": "b0393b032e5afab8"
+    },
+    {
+      "revision": 138,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "move",
+          "dir": "north"
+        }
+      },
+      "events": [
+        {
+          "type": "player_moved",
+          "from": {
+            "x": 38,
+            "y": 10
+          },
+          "to": {
+            "x": 38,
+            "y": 9
+          }
+        },
+        {
+          "type": "turn_advanced",
+          "turn": 132
+        }
+      ],
+      "state_hash": "7dc40b18316454b6"
     },
     {
       "revision": 139,
@@ -4190,142 +4544,6 @@
           "type": "player_moved",
           "from": {
             "x": 38,
-            "y": 13
-          },
-          "to": {
-            "x": 38,
-            "y": 12
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 134
-        }
-      ],
-      "state_hash": "f57eb6c1fee6e3fb"
-    },
-    {
-      "revision": 140,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 38,
-            "y": 12
-          },
-          "to": {
-            "x": 38,
-            "y": 11
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 135
-        }
-      ],
-      "state_hash": "6872cbbfca9d1537"
-    },
-    {
-      "revision": 141,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "door_opened",
-          "at": {
-            "x": 38,
-            "y": 10
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 136
-        }
-      ],
-      "state_hash": "5813278c9174c71f"
-    },
-    {
-      "revision": 142,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 38,
-            "y": 11
-          },
-          "to": {
-            "x": 38,
-            "y": 10
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 137
-        }
-      ],
-      "state_hash": "802296a1fbd7a252"
-    },
-    {
-      "revision": 143,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 38,
-            "y": 10
-          },
-          "to": {
-            "x": 38,
-            "y": 9
-          }
-        },
-        {
-          "type": "turn_advanced",
-          "turn": 138
-        }
-      ],
-      "state_hash": "fc009e06eaf6c2d4"
-    },
-    {
-      "revision": 144,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "move",
-          "dir": "north"
-        }
-      },
-      "events": [
-        {
-          "type": "player_moved",
-          "from": {
-            "x": 38,
             "y": 9
           },
           "to": {
@@ -4335,13 +4553,13 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 139
+          "turn": 133
         }
       ],
-      "state_hash": "33e0ab756c0b8841"
+      "state_hash": "f2bd72914ed81e35"
     },
     {
-      "revision": 145,
+      "revision": 140,
       "command": {
         "origin": "player",
         "command": {
@@ -4354,11 +4572,11 @@
         },
         {
           "type": "turn_advanced",
-          "turn": 140
+          "turn": 134
         }
       ],
-      "state_hash": "0908d608ed73dbd3"
+      "state_hash": "3f5eb5707b8695f3"
     }
   ],
-  "final_hash": "0908d608ed73dbd3"
+  "final_hash": "3f5eb5707b8695f3"
 }

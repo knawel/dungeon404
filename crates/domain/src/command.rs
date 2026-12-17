@@ -6,6 +6,7 @@ use crate::character::CharacterSpec;
 use crate::geometry::Direction;
 use crate::ids::{CharacterId, FactId, ItemId, LocationId, RequestId, WorldRevision};
 use crate::knowledge::Visibility;
+use crate::map::Affordance;
 use crate::quest::RewardTier;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +52,15 @@ pub enum CharRef {
     Temp(TempRef),
 }
 
+/// A location by ID or by key. Keys are resolved when the command executes,
+/// so a room repurposed earlier in the same batch can be named.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocationRef {
+    Id(LocationId),
+    Key(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FactRef {
@@ -70,9 +80,24 @@ pub enum PartyRef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
 pub enum NarrativeCommand {
+    /// Starts a floor package. Must be the first command of its batch; the
+    /// whole batch is then checked against the floor package rules.
+    PrepareFloor {
+        theme: String,
+    },
+    /// Package only: turn a spare office into a requestable affordance.
+    RequestAffordance {
+        affordance: Affordance,
+    },
+    /// Package only: place a note whose text points to a hidden fact.
+    PlaceClue {
+        fact: FactRef,
+        location: LocationRef,
+        text: String,
+    },
     IntroduceCharacter {
         temp: TempRef,
-        spec: CharacterSpec,
+        spec: Box<CharacterSpec>,
     },
     CommitFact {
         temp: Option<TempRef>,
@@ -107,7 +132,7 @@ pub enum NarrativeCommand {
         temp: Option<TempRef>,
         giver: CharRef,
         item_template: String,
-        location: LocationId,
+        location: LocationRef,
         reward: RewardTier,
     },
 }

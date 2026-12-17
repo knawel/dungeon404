@@ -56,7 +56,7 @@ fn introduce_with_quest(w: &mut World, reward: RewardTier, location: LocationId)
         commands: vec![
             NarrativeCommand::IntroduceCharacter {
                 temp: TempRef("@c".into()),
-                spec: CharacterSpec {
+                spec: Box::new(CharacterSpec {
                     archetype: ArchetypeId::new("clerk"),
                     tier: Tier::Minor,
                     identity: Identity {
@@ -69,16 +69,18 @@ fn introduce_with_quest(w: &mut World, reward: RewardTier, location: LocationId)
                         traits: vec!["exact".into(), "weary".into()],
                         public_motive: "Order.".into(),
                         private_motive: "Leave.".into(),
+                        short_goal: None,
+                        long_goal: None,
                     },
                     faction: None,
-                    location: LocationId::new(1),
-                },
+                    location: LocationRef::Id(LocationId::new(1)),
+                }),
             },
             NarrativeCommand::OfferQuest {
                 temp: Some(TempRef("@q".into())),
                 giver: CharRef::Temp(TempRef("@c".into())),
                 item_template: "sealed_report".into(),
-                location,
+                location: LocationRef::Id(location),
                 reward,
             },
         ],
@@ -199,7 +201,7 @@ fn retrieve_quest_completes_and_awards_xp() {
             temp: None,
             giver: CharRef::Id(quest.giver),
             item_template: "audit_ledger".into(),
-            location: archive,
+            location: LocationRef::Id(archive),
             reward: RewardTier::Minor,
         }],
     });
@@ -249,7 +251,7 @@ fn quest_rules_reject_bad_offers() {
                 temp: None,
                 giver,
                 item_template: template.into(),
-                location: archive,
+                location: LocationRef::Id(archive),
                 reward,
             }],
         })
@@ -274,7 +276,7 @@ fn quest_rules_reject_bad_offers() {
             temp: None,
             giver: CharRef::Id(CharacterId::new(2)),
             item_template: "sealed_report".into(),
-            location: archive,
+            location: LocationRef::Id(archive),
             reward: RewardTier::Minor,
         }],
     });

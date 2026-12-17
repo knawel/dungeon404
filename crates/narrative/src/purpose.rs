@@ -12,7 +12,7 @@ pub enum NarrativePurpose {
     Dialogue { speaker: CharacterId },
     /// Reserved (M1): campaign secrets and central anchors.
     CampaignPreparation,
-    /// Reserved (M1): atomic floor cast/boss/clue package before entry.
+    /// Atomic floor package (theme, cast, secrets, clue, quest) before entry.
     FloorPreparation,
     /// Reserved (M2): additive profile extension of a recurring character.
     CharacterPromotion { character: CharacterId },
@@ -58,6 +58,9 @@ impl NarrativePurpose {
 
     /// Whether validation and commit are implemented in this milestone.
     pub fn is_supported(&self) -> bool {
-        matches!(self, Self::Opening | Self::Dialogue { .. })
+        matches!(
+            self,
+            Self::Opening | Self::Dialogue { .. } | Self::FloorPreparation
+        )
     }
 }

@@ -25,6 +25,42 @@ fn proposal(req: &NarrativeRequest, presentation: &str, intents: Value) -> Narra
     parse_proposal(&raw.to_string()).expect("well-formed")
 }
 
+fn npc(r: &str, archetype: &str, tier: &str, name: &str, location: &str) -> Value {
+    let goal = (tier == "major").then_some("Keep the queue moving.");
+    json!({"type":"introduce_character","ref":r,"archetype":archetype,"tier":tier,
+           "name":name,"species":"human","appearance":"Pressed.","voice":"flat",
+           "traits":["exact","weary"],"public_motive":"Work.","private_motive":"Rest.",
+           "short_goal":goal,"long_goal":goal,"faction":null,"location":location})
+}
+
+fn package_intents() -> Value {
+    json!([
+        {"type":"prepare_floor","theme":"A waiting room that waits back"},
+        {"type":"request_affordance","affordance":"vault"},
+        npc("@boss", "clerk", "major", "Mira Okafor", "lobby"),
+        npc("@t", "technician", "minor", "Pell Rusk", "office"),
+        npc("@p", "competitor", "minor", "Juno Vane", "archive"),
+        npc("@g", "guard", "minor", "Abel Croft", "vault"),
+        npc("@b", "broker", "minor", "Tamsin Leigh", "office"),
+        {"type":"add_secret","ref":"@ledger","subject":"@boss",
+         "statement":"Mira keeps a second ledger of arrivals who never left.",
+         "known_by":["@boss"]},
+        {"type":"place_clue","secret":"@ledger","location":"vault",
+         "text":"A page torn from a ledger: names, dates, and no departures."},
+        {"type":"offer_quest","ref":null,"giver":"@boss","primitive":"retrieve",
+         "item":"audit_ledger","location":"archive","reward_tier":"minor"}
+    ])
+}
+
+/// A generated campaign whose floor package went through the validator.
+fn prepared_world() -> World {
+    let mut world = World::new_campaign(5).expect("floor");
+    let req = request(&world, "prep", NarrativePurpose::FloorPreparation);
+    let v = validate(proposal(&req, "", package_intents()), &req, &world).expect("valid package");
+    world.execute(&v.into_command()).expect("commit package");
+    world
+}
+
 fn clerk_intents() -> Value {
     json!([
         {"type":"introduce_character","ref":"@clerk","archetype":"clerk","tier":"minor",
@@ -42,7 +78,7 @@ fn clerk_intents() -> Value {
 
 /// Commit the opening and return (world, clerk id, secret fact id).
 fn opened_world() -> (World, CharacterId, FactId) {
-    let mut world = World::new_campaign(5).expect("floor");
+    let mut world = prepared_world();
     let req = request(&world, "open", NarrativePurpose::Opening);
     let p = proposal(&req, "A queue of one.", clerk_intents());
     let v = validate(p, &req, &world).expect("valid opening");
@@ -52,7 +88,11 @@ fn opened_world() -> (World, CharacterId, FactId) {
         .find(|c| c.identity.name == "Wendel Ashgrove")
         .expect("clerk")
         .id;
-    let fact = world.facts().next().expect("secret").id;
+    let fact = world
+        .facts()
+        .find(|f| f.statement.starts_with("Wendel"))
+        .expect("secret")
+        .id;
     (world, clerk, fact)
 }
 
@@ -65,7 +105,7 @@ fn rejected(r: Result<ValidatedProposal, ValidationError>) -> Vec<String> {
 
 #[test]
 fn valid_opening_dry_runs_without_mutation() {
-    let world = World::new_campaign(5).expect("floor");
+    let world = prepared_world();
     let before = world.state_hash().ok();
     let req = request(&world, "open", NarrativePurpose::Opening);
     let p = proposal(&req, "\u{1b}[31mA queue\u{1b}[0m of one.", clerk_intents());
@@ -77,7 +117,7 @@ fn valid_opening_dry_runs_without_mutation() {
 
 #[test]
 fn stale_and_mismatched_proposals_are_refused() {
-    let mut world = World::new_campaign(5).expect("floor");
+    let mut world = prepared_world();
     let req = request(&world, "open", NarrativePurpose::Opening);
     let p = proposal(&req, "x", clerk_intents());
     world
@@ -97,18 +137,21 @@ fn stale_and_mismatched_proposals_are_refused() {
 
 #[test]
 fn reserved_purposes_are_not_supported_yet() {
-    let world = World::new_campaign(5).expect("floor");
-    let req = request(&world, "floor", NarrativePurpose::FloorPreparation);
+    let world = prepared_world();
+    let purpose = NarrativePurpose::CharacterPromotion {
+        character: CharacterId::new(2),
+    };
+    let req = request(&world, "promo", purpose);
     let p = proposal(&req, "x", json!([]));
     assert_eq!(
         validate(p, &req, &world),
-        Err(ValidationError::UnsupportedPurpose("floor_prep"))
+        Err(ValidationError::UnsupportedPurpose("promotion"))
     );
 }
 
 #[test]
 fn engine_rules_reject_impossible_content() {
-    let world = World::new_campaign(5).expect("floor");
+    let world = prepared_world();
     let req = request(&world, "open", NarrativePurpose::Opening);
     let mut intents = clerk_intents();
     intents[0]["archetype"] = json!("dragon");
@@ -117,7 +160,10 @@ fn engine_rules_reject_impossible_content() {
     let mut intents = clerk_intents();
     intents[0]["tier"] = json!("major");
     let issues = rejected(validate(proposal(&req, "x", intents), &req, &world));
-    assert!(issues.iter().any(|i| i.contains("minor")), "{issues:?}");
+    assert!(
+        issues.iter().any(|i| i.contains("cannot be introduced")),
+        "{issues:?}"
+    );
 
     let mut intents = clerk_intents();
     intents[0]["location"] = json!("the moon");
@@ -185,8 +231,9 @@ fn knowledge_boundaries_hold() {
     let clerk_ctx = build_context(&world, &NarrativePurpose::Dialogue { speaker: clerk });
     assert_eq!(clerk_ctx.facts.len(), 1);
     assert!(clerk_ctx.facts[0].hidden);
+    // The director sees every fact: the package's secret and the clerk's.
     let director_ctx = build_context(&world, &NarrativePurpose::Opening);
-    assert_eq!(director_ctx.facts.len(), 1);
+    assert_eq!(director_ctx.facts.len(), 2);
 
     // The guard cannot reveal the clerk's secret.
     let req = request(&world, "g1", NarrativePurpose::Dialogue { speaker: guard });
@@ -219,7 +266,7 @@ fn knowledge_boundaries_hold() {
 
 #[test]
 fn new_secrets_cannot_be_shown_in_the_same_beat() {
-    let world = World::new_campaign(5).expect("floor");
+    let world = prepared_world();
     let req = request(&world, "open", NarrativePurpose::Opening);
     let issues = rejected(validate(
         proposal(
@@ -300,4 +347,70 @@ fn quests_are_validated() {
         .push(json!({"type":"dialogue","speaker":c,"line":"Fetch."}));
     let issues = rejected(validate(proposal(&req, "", intents), &req, &world));
     assert!(issues.iter().any(|i| i.contains("quest giver")));
+}
+
+#[test]
+fn floor_packages_are_validated() {
+    let world = World::new_campaign(5).expect("floor");
+    let req = request(&world, "prep", NarrativePurpose::FloorPreparation);
+    assert!(
+        req.context.floor_brief.is_some(),
+        "the director gets the brief"
+    );
+    assert!(
+        req.context
+            .floor_brief
+            .as_ref()
+            .is_some_and(|b| b.requestable_affordances.contains(&"vault".to_owned()))
+    );
+
+    // Hidden: no presentation; no dialogue or reveals.
+    let issues = rejected(validate(
+        proposal(&req, "You arrive.", package_intents()),
+        &req,
+        &world,
+    ));
+    assert!(issues.iter().any(|i| i.contains("presentation")));
+    let mut talky = package_intents();
+    talky
+        .as_array_mut()
+        .expect("array")
+        .push(json!({"type":"dialogue","speaker":"@boss","line":"Hello."}));
+    let issues = rejected(validate(proposal(&req, "", talky), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("not permitted")));
+
+    // Unknown affordance; engine rules surface through the dry run.
+    let mut odd = package_intents();
+    odd[1] = json!({"type":"request_affordance","affordance":"throne_room"});
+    let issues = rejected(validate(proposal(&req, "", odd), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("affordance")));
+    let mut two_majors = package_intents();
+    two_majors[3] = npc("@t", "technician", "major", "Pell Rusk", "office");
+    let issues = rejected(validate(proposal(&req, "", two_majors), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("major")), "{issues:?}");
+
+    // Package intents are refused outside floor preparation.
+    let prepared = prepared_world();
+    let req = request(&prepared, "late", NarrativePurpose::Opening);
+    let issues = rejected(validate(
+        proposal(
+            &req,
+            "x",
+            json!([{"type":"request_affordance","affordance":"storage"}]),
+        ),
+        &req,
+        &prepared,
+    ));
+    assert!(issues.iter().any(|i| i.contains("not permitted")));
+    // Majors cannot appear on demand.
+    let issues = rejected(validate(
+        proposal(
+            &req,
+            "x",
+            json!([npc("@m", "broker", "major", "Late Major", "lobby")]),
+        ),
+        &req,
+        &prepared,
+    ));
+    assert!(issues.iter().any(|i| i.contains("cannot be introduced")));
 }

@@ -27,6 +27,45 @@ pub struct ContextView {
     pub archetypes: Vec<String>,
     pub locations: Vec<String>,
     pub factions: Vec<FactionView>,
+    pub floor_theme: Option<String>,
+    /// Floor preparation only: the slots and options the package must use.
+    pub floor_brief: Option<FloorBrief>,
+}
+
+/// Engine limits and options sent with a floor preparation request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FloorBrief {
+    /// One cast member per archetype slot.
+    pub cast_slots: Vec<String>,
+    pub major_count: usize,
+    /// Affordances a spare room can still be turned into.
+    pub requestable_affordances: Vec<String>,
+    pub quest_items: Vec<String>,
+    pub reward_tiers: Vec<String>,
+    pub max_open_threads: usize,
+}
+
+fn floor_brief(world: &World) -> FloorBrief {
+    use dungeon404_domain::{content, map::Affordance};
+    FloorBrief {
+        cast_slots: content::FLOOR_CAST_SLOTS
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
+        major_count: content::FLOOR_MAJORS,
+        requestable_affordances: Affordance::ALL
+            .into_iter()
+            .filter(|a| world.room_for_affordance(*a).is_some())
+            .map(|a| a.key().to_owned())
+            .collect(),
+        quest_items: content::ITEMS
+            .iter()
+            .filter(|t| t.quest_target)
+            .map(|t| t.key.to_owned())
+            .collect(),
+        reward_tiers: ["minor", "standard", "major"].map(str::to_owned).to_vec(),
+        max_open_threads: dungeon404_domain::world::limits::MAX_OPEN_THREADS,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,5 +239,7 @@ pub fn build_context(world: &World, purpose: &NarrativePurpose) -> ContextView {
                 public_goal: f.public_goal.clone(),
             })
             .collect(),
+        floor_theme: world.floor_theme().map(str::to_owned),
+        floor_brief: (*purpose == NarrativePurpose::FloorPreparation).then(|| floor_brief(world)),
     }
 }

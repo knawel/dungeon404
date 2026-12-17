@@ -65,9 +65,7 @@ pub fn run(
     let history = app.session.recent_events(40)?;
     let lines = describe_all(app.session.world(), &history);
     app.push(lines);
-    if app.session.needs_opening() {
-        app.beat(dungeon404_narrative::NarrativePurpose::Opening);
-    }
+    app.enter_floor();
     ratatui::run(|terminal| app.event_loop(terminal))?;
     Ok(())
 }
@@ -77,6 +75,26 @@ impl App<'_> {
         self.log.extend(lines);
         let excess = self.log.len().saturating_sub(MAX_LOG);
         self.log.drain(..excess);
+    }
+
+    /// Prepare the floor if needed, then play the opening scene. A failed
+    /// preparation leaves the floor closed; `r` retries (slice 4 adds the
+    /// full retry / keep playing / save-and-quit modal).
+    fn enter_floor(&mut self) {
+        use dungeon404_narrative::NarrativePurpose;
+        if self.session.needs_floor_preparation() {
+            self.beat(NarrativePurpose::FloorPreparation);
+            if self.session.needs_floor_preparation() {
+                self.status = format!(
+                    "The floor could not be prepared ({}). r retries, q saves and quits.",
+                    self.status.trim_start_matches("Narrative: ")
+                );
+                return;
+            }
+        }
+        if self.session.needs_opening() {
+            self.beat(NarrativePurpose::Opening);
+        }
     }
 
     fn beat(&mut self, purpose: dungeon404_narrative::NarrativePurpose) {
@@ -135,6 +153,10 @@ impl App<'_> {
                     return;
                 }
             },
+            KeyCode::Char('r') if self.session.needs_floor_preparation() => {
+                self.enter_floor();
+                return;
+            }
             KeyCode::Char('g') | KeyCode::Char(',') => PlayerCommand::PickUp,
             KeyCode::Char('>') => PlayerCommand::Descend,
             KeyCode::Char(c @ ('u' | 'd' | 'v')) => {

@@ -5,9 +5,10 @@ use serde::{Deserialize, Serialize};
 use crate::character::Character;
 use crate::command::TempRef;
 use crate::geometry::Pos;
-use crate::ids::{CharacterId, FactId, ItemId, QuestId, RequestId, Turn};
+use crate::ids::{CharacterId, FactId, ItemId, LocationId, QuestId, RequestId, Turn};
 use crate::item::Item;
 use crate::knowledge::{Belief, Fact, Party, Thread};
+use crate::map::Affordance;
 use crate::quest::Quest;
 
 /// Bump when an event's serialized shape changes; old journals then need a migration.
@@ -108,6 +109,20 @@ pub enum DomainEvent {
         quest: QuestId,
     },
     FloorCompleted,
+    /// A floor package was accepted; the floor may now be entered.
+    FloorPrepared {
+        theme: String,
+    },
+    LocationRepurposed {
+        location: LocationId,
+        affordance: Affordance,
+    },
+    CluePlaced {
+        item: Item,
+    },
+    ClueRead {
+        item: ItemId,
+    },
 }
 
 impl DomainEvent {
@@ -140,6 +155,10 @@ impl DomainEvent {
             Self::QuestOffered { .. } => "quest_offered",
             Self::QuestCompleted { .. } => "quest_completed",
             Self::FloorCompleted => "floor_completed",
+            Self::FloorPrepared { .. } => "floor_prepared",
+            Self::LocationRepurposed { .. } => "location_repurposed",
+            Self::CluePlaced { .. } => "clue_placed",
+            Self::ClueRead { .. } => "clue_read",
         }
     }
 }

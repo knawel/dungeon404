@@ -1,10 +1,14 @@
 //! Provisional v2.0 generation contracts (docs/CHARACTERS.md,
 //! docs/GENERATION.md, docs/WORLD_SIMULATION.md).
 //!
-//! These DTOs fix the *shape* of the planned requests so that M1/M2 work can
+//! These DTOs fix the *shape* of the planned requests so that M2 work can
 //! build on stable names. They are not yet parsed from model output,
 //! validated or committed: [`NarrativePurpose::is_supported`] returns false
 //! for their purposes and the validator rejects them.
+//!
+//! Floor preparation, sketched here in M0 as a separate package DTO, shipped
+//! in M1 as ordinary proposal intents instead (`prepare_floor`,
+//! `request_affordance`, `place_clue`; see [`crate::proposal`]).
 //!
 //! [`NarrativePurpose::is_supported`]: crate::NarrativePurpose::is_supported
 
@@ -18,29 +22,6 @@ use serde::{Deserialize, Serialize};
 pub struct CampaignPreparation {
     pub hidden_facts: Vec<String>,
     pub central_characters: Vec<CharacterProposal>,
-}
-
-/// Engine-side limits sent with a floor preparation request.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FloorPreparationRequest {
-    pub floor_key: String,
-    pub max_major_characters: u8,
-    pub max_threads: u8,
-    pub require_boss: bool,
-}
-
-/// A floor package. Committed atomically before the floor is revealed, or not at all.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FloorPackageProposal {
-    pub theme: String,
-    pub cast: Vec<CharacterProposal>,
-    pub boss: Option<CharacterProposal>,
-    pub secrets: Vec<String>,
-    /// Each clue must reference a committed secret before the encounter.
-    pub clues: Vec<ClueProposal>,
-    /// Affordances the engine is asked to place on its seeded map.
-    pub requested_affordances: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,14 +50,6 @@ pub struct RelationshipEdge {
     pub to: String,
     pub value: i8,
     pub reason: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ClueProposal {
-    pub secret_ref: String,
-    pub location: String,
-    pub description: String,
 }
 
 /// Additive profile extension. Never rewrites committed identity or grants stats.

@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub const MAX_RAW_BYTES: usize = 32 * 1024;
-pub const MAX_INTENTS: usize = 12;
+/// Floor packages are the largest proposals (cast, secrets, clue, quest).
+pub const MAX_INTENTS: usize = 24;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,9 +23,26 @@ pub struct NarrativeProposal {
     pub intents: Vec<ProposedIntent>,
 }
 
+// Short-lived parse DTO: keeping variants inline keeps the internally tagged
+// wire shape flat; the size difference costs nothing measurable here.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", deny_unknown_fields)]
 pub enum ProposedIntent {
+    /// Floor preparation only, and first: names the floor's theme.
+    PrepareFloor {
+        theme: String,
+    },
+    /// Floor preparation only: turn a spare office into this affordance.
+    RequestAffordance {
+        affordance: String,
+    },
+    /// Floor preparation only: a readable note pointing to a secret.
+    PlaceClue {
+        secret: String,
+        location: String,
+        text: String,
+    },
     IntroduceCharacter {
         #[serde(rename = "ref")]
         reference: String,
@@ -37,6 +55,9 @@ pub enum ProposedIntent {
         traits: Vec<String>,
         public_motive: String,
         private_motive: String,
+        /// Required for major characters.
+        short_goal: Option<String>,
+        long_goal: Option<String>,
         faction: Option<String>,
         location: String,
     },

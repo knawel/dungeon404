@@ -12,7 +12,7 @@ use crate::item::{ItemKind, ItemTemplate};
 use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign.
-pub const CONTENT_VERSION: &str = "intake-m1.0";
+pub const CONTENT_VERSION: &str = "intake-m1.1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Archetype {
@@ -178,6 +178,7 @@ pub const ITEMS: &[ItemTemplate] = &[
         false,
         '!',
     ),
+    item("memo", "Unsent memo", ItemKind::Note, false, '?'),
     item(
         "complimentary_mug",
         "Complimentary mug",
@@ -206,6 +207,12 @@ pub const INVENTORY_CAPACITY: usize = 8;
 /// Total quest XP a floor may award.
 pub const FLOOR_REWARD_BUDGET: u32 = 100;
 pub const MAX_ACTIVE_QUESTS: usize = 3;
+/// Item template that carries clues placed by floor preparation.
+pub const CLUE_TEMPLATE: &str = "memo";
+/// Archetype slots of the Intake floor cast: one character per slot.
+pub const FLOOR_CAST_SLOTS: &[&str] = &["clerk", "technician", "competitor", "guard", "broker"];
+/// Exactly this many cast members are major; the rest are minor.
+pub const FLOOR_MAJORS: usize = 1;
 
 /// Player starting statistics (classes arrive in M3).
 pub const PLAYER_MAX_HP: u16 = 20;
@@ -284,7 +291,7 @@ mod tests {
 
     #[test]
     fn item_catalogue_is_consistent() {
-        assert_eq!(ITEMS.len(), 10);
+        assert_eq!(ITEMS.len(), 11);
         assert!(item_template(EXIT_PASS).is_some_and(|t| !t.quest_target));
         for key in GENESIS_ITEMS {
             assert!(item_template(key).is_some(), "{key}");

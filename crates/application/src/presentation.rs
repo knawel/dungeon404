@@ -111,6 +111,10 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             )
         }
         DomainEvent::QuestCompleted { .. } => "Task complete.".to_owned(),
+        DomainEvent::ClueRead { item } => {
+            let text = world.item(*item)?.inscription.as_ref()?.text.clone();
+            format!("You read the {}: \"{text}\"", item_name(world, *item))
+        }
         DomainEvent::FloorCompleted => {
             "The checkpoint scanner chirps approvingly. Floor complete.".to_owned()
         }
@@ -121,12 +125,23 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
         | DomainEvent::TurnAdvanced { .. }
         | DomainEvent::FactCommitted { .. }
         | DomainEvent::BeliefRecorded { .. }
-        | DomainEvent::RelationshipChanged { .. } => return None,
+        | DomainEvent::RelationshipChanged { .. }
+        | DomainEvent::FloorPrepared { .. }
+        | DomainEvent::LocationRepurposed { .. }
+        | DomainEvent::CluePlaced { .. } => return None,
     })
 }
 
 /// Log lines for one commit. Narration comes first, then what happened.
 pub fn describe_all(world: &World, events: &[DomainEvent]) -> Vec<String> {
+    // A floor package is hidden setup: the player meets its cast, finds its
+    // clues and hears of its quest in play, not as a list.
+    if events
+        .iter()
+        .any(|e| matches!(e, DomainEvent::FloorPrepared { .. }))
+    {
+        return vec!["The floor is ready.".to_owned()];
+    }
     let narration = events
         .iter()
         .filter(|e| matches!(e, DomainEvent::NarrativePresented { .. }));

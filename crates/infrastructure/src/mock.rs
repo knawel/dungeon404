@@ -18,8 +18,6 @@ pub const MOCK_MODEL: &str = "mock-v1";
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MockProvider;
 
-const CLERK_NAMES: &[&str] = &["Wendel Ashgrove", "Odessa Quill", "Barnaby Fenwright"];
-
 fn envelope(req: &NarrativeRequest, presentation: &str, intents: Value) -> String {
     json!({
         "schema_version": req.schema_version,
@@ -31,45 +29,128 @@ fn envelope(req: &NarrativeRequest, presentation: &str, intents: Value) -> Strin
     .to_string()
 }
 
-fn opening(req: &NarrativeRequest) -> String {
-    let pick = usize::try_from(StateHash::of_bytes(req.request_id.as_str().as_bytes()).get() % 3)
+/// Name pools per cast slot; the request ID picks one name from each.
+const NAMES: &[(&str, [&str; 3])] = &[
+    (
+        "clerk",
+        ["Wendel Ashgrove", "Odessa Quill", "Barnaby Fenwright"],
+    ),
+    ("technician", ["Rook Malley", "Ines Garrow", "Tobiah Penn"]),
+    ("competitor", ["Sana Holt", "Dex Morrow", "Yara Linde"]),
+    ("guard", ["Ox Bellamy", "Greta Stone", "Hollis Vey"]),
+    ("broker", ["Lio Strand", "Marisol Crane", "Percival Dunne"]),
+];
+
+fn pick(req: &NarrativeRequest, slot: &str) -> &'static str {
+    let n = usize::try_from(StateHash::of_bytes(req.request_id.as_str().as_bytes()).get() % 3)
         .unwrap_or(0);
-    let name = CLERK_NAMES.get(pick).copied().unwrap_or("Wendel Ashgrove");
-    let first = name.split(' ').next().unwrap_or(name);
+    NAMES
+        .iter()
+        .find(|(s, _)| *s == slot)
+        .and_then(|(_, names)| names.get(n))
+        .copied()
+        .unwrap_or("Nameless Temp")
+}
+
+fn person(
+    reference: &str,
+    archetype: &str,
+    tier: &str,
+    name: &str,
+    location: &str,
+    look: &str,
+    motive: (&str, &str),
+) -> Value {
+    let goals = (tier == "major").then_some((
+        "Clear today's intake queue without a single unfiled arrival.",
+        "Learn who countersigned the acquisition order, and whether it was forged.",
+    ));
+    json!({
+        "type": "introduce_character", "ref": reference, "archetype": archetype,
+        "tier": tier, "name": name, "species": "human", "appearance": look,
+        "voice": "clipped, apologetic, fond of form numbers",
+        "traits": ["meticulous", "tired", "quietly curious"],
+        "public_motive": motive.0, "private_motive": motive.1,
+        "short_goal": goals.map(|g| g.0), "long_goal": goals.map(|g| g.1),
+        "faction": null, "location": location
+    })
+}
+
+/// A fixed floor package. The clue goes into a requested vault when one is
+/// still available, otherwise into the archive.
+fn floor_package(req: &NarrativeRequest) -> String {
+    let requestable = req
+        .context
+        .floor_brief
+        .as_ref()
+        .map_or(&[][..], |b| b.requestable_affordances.as_slice());
+    let vault = requestable.iter().any(|a| a == "vault");
+    let hideout = if vault { "vault" } else { "archive" };
+    let boss = pick(req, "clerk");
+    let first = boss.split(' ').next().unwrap_or(boss);
+    let mut intents = vec![json!({"type": "prepare_floor", "theme": "[mock] Intake never closes"})];
+    if vault {
+        intents.push(json!({"type": "request_affordance", "affordance": "vault"}));
+    }
+    intents.extend([
+        person("@clerk", "clerk", "major", boss, "lobby",
+            "Ink-stained cuffs and a lanyard of expired visitor badges.",
+            ("Process every arrival before the shift bell.",
+             "Find out who countersigned the acquisition order.")),
+        person("@tech", "technician", "minor", pick(req, "technician"), "office",
+            "Overalls with more pockets than tools.",
+            ("Keep the lights on.", "Sell spare parts to contestants.")),
+        person("@rival", "competitor", "minor", pick(req, "competitor"), "archive",
+            "A borrowed suit and an unborrowed grin.",
+            ("Finish the floor first.", "Sabotage anyone faster.")),
+        person("@guard", "guard", "minor", pick(req, "guard"), hideout,
+            "A helmet two sizes too large.",
+            ("Guard the door.", "Find out what is behind it.")),
+        person("@broker", "broker", "minor", pick(req, "broker"), "office",
+            "A sponsor pin on every lapel.",
+            ("Sign promising contestants.", "Cover a debt to the broadcast.")),
+        json!({
+            "type": "add_secret", "ref": "@stamp", "subject": "@clerk",
+            "statement": format!("{first} stamped the acquisition order without reading it."),
+            "known_by": ["@clerk"]
+        }),
+        json!({
+            "type": "place_clue", "secret": "@stamp", "location": hideout,
+            "text": format!("Carbon copy, acquisition order: APPROVED, initialled by {first}, unread.")
+        }),
+        json!({
+            "type": "open_thread", "ref": "@who",
+            "stakes": "Someone countersigned humanity's acquisition. The signature may be forged."
+        }),
+        json!({"type": "adjust_relationship", "from": "@guard", "to": "@clerk", "delta": 2}),
+        json!({
+            "type": "offer_quest", "ref": "@report", "giver": "@clerk",
+            "primitive": "retrieve", "item": "sealed_report", "location": "archive",
+            "reward_tier": "standard"
+        }),
+    ]);
+    envelope(req, "", Value::Array(intents))
+}
+
+fn opening(req: &NarrativeRequest) -> String {
+    let major = req
+        .context
+        .characters
+        .iter()
+        .find(|c| c.tier == dungeon404_domain::Tier::Major && c.alive);
+    let intents = match major {
+        Some(m) => json!([{
+            "type": "dialogue", "speaker": m.id,
+            "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form. \
+                     And someone fetch me the sealed report from the archive."
+        }]),
+        None => json!([]),
+    };
     envelope(
         req,
         "[mock] Fluorescent tubes hum awake. A banner reads WELCOME, ASSET. \
          Behind a dented desk, an intake clerk looks up as if you are late.",
-        json!([
-            {
-                "type": "introduce_character", "ref": "@clerk", "archetype": "clerk",
-                "tier": "minor", "name": name, "species": "human",
-                "appearance": "Ink-stained cuffs and a lanyard of expired visitor badges.",
-                "voice": "clipped, apologetic, fond of form numbers",
-                "traits": ["meticulous", "tired", "quietly curious"],
-                "public_motive": "Process every arrival before the shift bell.",
-                "private_motive": "Find out who countersigned the acquisition order.",
-                "faction": "broadcast_office", "location": "lobby"
-            },
-            {
-                "type": "add_secret", "ref": "@stamp", "subject": "@clerk",
-                "statement": format!("{first} stamped the acquisition order without reading it."),
-                "known_by": ["@clerk"]
-            },
-            {
-                "type": "open_thread", "ref": "@who",
-                "stakes": "Someone countersigned humanity's acquisition. The signature may be forged."
-            },
-            {
-                "type": "dialogue", "speaker": "@clerk",
-                "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form."
-            },
-            {
-                "type": "offer_quest", "ref": "@report", "giver": "@clerk",
-                "primitive": "retrieve", "item": "sealed_report", "location": "archive",
-                "reward_tier": "standard"
-            }
-        ]),
+        intents,
     )
 }
 
@@ -115,6 +196,7 @@ impl NarrativeProvider for MockProvider {
 
     fn generate(&self, request: NarrativeRequest) -> Result<ProviderResponse, ProviderError> {
         let output = match request.purpose {
+            NarrativePurpose::FloorPreparation => floor_package(&request),
             NarrativePurpose::Opening => opening(&request),
             NarrativePurpose::Dialogue { speaker } => dialogue(&request, speaker),
             other => {

@@ -25,6 +25,8 @@ pub enum DomainError {
     PlayerDefeated,
     #[error("this floor is complete")]
     FloorCompleted,
+    #[error("the floor has not been prepared yet")]
+    FloorNotPrepared,
     #[error("there is nothing here to pick up")]
     NothingHere,
     #[error("your pockets are full")]

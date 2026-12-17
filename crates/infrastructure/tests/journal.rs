@@ -2,15 +2,29 @@
 
 use std::path::PathBuf;
 
+use dungeon404_application::NarrativeProvider;
 use dungeon404_application::{
     AppError, GameSession, JournalStore, NarrativeOutcome, RequestStatus, StoreError,
 };
-use dungeon404_domain::{Direction, DomainEvent, PlayerCommand, RequestId};
+use dungeon404_domain::{Direction, DomainError, DomainEvent, PlayerCommand, RequestId};
 use dungeon404_infrastructure::{MockProvider, ScriptedProvider, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError};
 
-fn mem_session(seed: u64) -> GameSession<SqliteJournal> {
+/// Commit the mock floor package, as every campaign must before play.
+fn prepared(mut s: GameSession<SqliteJournal>) -> GameSession<SqliteJournal> {
+    let out = s
+        .run_beat(&MockProvider, NarrativePurpose::FloorPreparation)
+        .expect("beat");
+    assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
+    s
+}
+
+fn fresh(seed: u64) -> GameSession<SqliteJournal> {
     GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign")
+}
+
+fn mem_session(seed: u64) -> GameSession<SqliteJournal> {
+    prepared(fresh(seed))
 }
 
 fn temp_db(name: &str) -> PathBuf {
@@ -71,8 +85,10 @@ fn clerk_id(s: &GameSession<SqliteJournal>) -> dungeon404_domain::CharacterId {
 fn mock_opening_and_dialogue_commit_and_reload() {
     let path = temp_db("reload");
     let hash_before = {
-        let mut s = GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 77)
-            .expect("campaign");
+        let mut s = prepared(
+            GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 77)
+                .expect("campaign"),
+        );
         assert!(s.needs_opening());
         let out = s
             .run_beat(&MockProvider, NarrativePurpose::Opening)
@@ -110,16 +126,19 @@ fn mock_opening_and_dialogue_commit_and_reload() {
         .store()
         .accepted_outputs(reopened.campaign().id)
         .expect("outputs");
-    assert_eq!(outputs.len(), 5);
-    assert!(outputs[0].1.contains("introduce_character"));
+    // Floor package, opening, four conversations.
+    assert_eq!(outputs.len(), 6);
+    assert!(outputs[0].1.contains("prepare_floor"));
 }
 
 #[test]
 fn snapshots_are_used_and_consistent() {
     let path = temp_db("snapshots");
     let expected = {
-        let mut s = GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 5)
-            .expect("campaign");
+        let mut s = prepared(
+            GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 5)
+                .expect("campaign"),
+        );
         for _ in 0..45 {
             s.execute_player(PlayerCommand::Wait).ok();
         }
@@ -166,7 +185,8 @@ fn duplicate_response_is_idempotent() {
     assert_eq!(second, NarrativeOutcome::Duplicate);
     assert_eq!(s.world().state_hash().expect("hash"), hash);
     assert_eq!(status(&s, &req.request_id), RequestStatus::Accepted);
-    assert_eq!(s.world().characters().count(), 2);
+    // The drone and the five-strong cast; the opening adds nobody.
+    assert_eq!(s.world().characters().count(), 6);
 }
 
 #[test]
@@ -204,15 +224,16 @@ fn invalid_outputs_never_change_canon() {
     }
     assert_eq!(scripted.remaining(), 0);
     assert!(s.needs_opening());
-    // Every attempt is audited.
-    assert_eq!(s.store().request_count(s.campaign().id).expect("count"), 5);
+    // Every attempt is audited (plus the floor package).
+    assert_eq!(s.store().request_count(s.campaign().id).expect("count"), 6);
 }
 
 #[test]
 fn outage_keeps_mechanics_and_save_intact() {
     let path = temp_db("outage");
-    let mut s =
-        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 3).expect("campaign");
+    let mut s = prepared(
+        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 3).expect("campaign"),
+    );
     let offline = ScriptedProvider::new([Err(ProviderError::Timeout), Err(ProviderError::Timeout)]);
     let out = s
         .run_beat(&offline, NarrativePurpose::Opening)
@@ -262,8 +283,9 @@ fn terminal_control_sequences_are_stripped() {
 #[test]
 fn concurrent_writer_gets_a_conflict() {
     let path = temp_db("conflict");
-    let s1 =
-        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 9).expect("campaign");
+    let s1 = prepared(
+        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 9).expect("campaign"),
+    );
     let id = s1.campaign().id;
     drop(s1);
     let mut a = GameSession::open(SqliteJournal::open(&path).expect("db"), id).expect("a");
@@ -283,8 +305,9 @@ fn concurrent_writer_gets_a_conflict() {
 #[test]
 fn tampered_journal_is_detected() {
     let path = temp_db("tamper");
-    let mut s =
-        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 6).expect("campaign");
+    let mut s = prepared(
+        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 6).expect("campaign"),
+    );
     wander(&mut s, 3);
     drop(s);
     let db = SqliteJournal::open(&path).expect("db");
@@ -319,8 +342,97 @@ fn unsupported_purposes_fail_without_mutation() {
     let mut s = mem_session(8);
     let before = s.world().state_hash().expect("hash");
     let out = s
-        .run_beat(&MockProvider, NarrativePurpose::FloorPreparation)
+        .run_beat(&MockProvider, NarrativePurpose::NpcIntentBatch)
         .expect("beat");
     assert!(matches!(out, NarrativeOutcome::Failed(_)), "{out:?}");
     assert_eq!(s.world().state_hash().expect("hash"), before);
+}
+
+#[test]
+fn floor_preparation_gates_play_and_is_idempotent() {
+    let mut s = fresh(11);
+    assert!(s.needs_floor_preparation());
+    assert!(!s.needs_opening());
+    assert!(matches!(
+        s.execute_player(PlayerCommand::Wait),
+        Err(AppError::Rejected(DomainError::FloorNotPrepared))
+    ));
+    let s = prepared(s);
+    assert!(!s.needs_floor_preparation());
+    assert!(s.needs_opening());
+    // Asking again is refused by the engine and changes nothing.
+    let mut s = s;
+    let hash = s.world().state_hash().expect("hash");
+    let out = s
+        .run_beat(&MockProvider, NarrativePurpose::FloorPreparation)
+        .expect("beat");
+    assert!(
+        matches!(&out, NarrativeOutcome::Rejected(i) if i.iter().any(|m| m.contains("already prepared"))),
+        "{out:?}"
+    );
+    assert_eq!(s.world().state_hash().expect("hash"), hash);
+}
+
+#[test]
+fn floor_package_redelivery_and_staleness() {
+    let mut s = fresh(12);
+    let first = s
+        .begin_narrative(NarrativePurpose::FloorPreparation)
+        .expect("begin");
+    let second = s
+        .begin_narrative(NarrativePurpose::FloorPreparation)
+        .expect("begin");
+    let response = MockProvider.generate(first.clone());
+    let out = s.complete_narrative(&first, response.clone()).expect("ok");
+    assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
+    let hash = s.world().state_hash().expect("hash");
+    // The same response delivered twice commits once.
+    assert_eq!(
+        s.complete_narrative(&first, response).expect("ok"),
+        NarrativeOutcome::Duplicate
+    );
+    // A package prepared against the old revision is stale, not applied.
+    let late = MockProvider.generate(second.clone());
+    assert_eq!(
+        s.complete_narrative(&second, late).expect("ok"),
+        NarrativeOutcome::Stale
+    );
+    assert_eq!(status(&s, &second.request_id), RequestStatus::Stale);
+    assert_eq!(s.world().state_hash().expect("hash"), hash);
+}
+
+#[test]
+fn invalid_package_leaves_state_intact_and_can_be_retried() {
+    let path = temp_db("bad_package");
+    let mut s =
+        GameSession::new_campaign(SqliteJournal::open(&path).expect("db"), 13).expect("campaign");
+    let base = s.world().state_hash().expect("hash");
+    // Well-formed but against the rules: a package without a cast.
+    let scripted = ScriptedProvider::new([Ok(r#"{"schema_version":1,
+        "request_id":"{request_id}","base_revision":{base_revision},"presentation":"",
+        "intents":[{"type":"prepare_floor","theme":"Empty halls"}]}"#
+        .to_owned())]);
+    let out = s
+        .run_beat(&scripted, NarrativePurpose::FloorPreparation)
+        .expect("beat");
+    assert!(
+        matches!(&out, NarrativeOutcome::Rejected(i) if i.iter().any(|m| m.contains("slots"))),
+        "{out:?}"
+    );
+    assert_eq!(s.world().state_hash().expect("hash"), base);
+    assert!(s.needs_floor_preparation());
+    // An outage at the gate also commits nothing.
+    let offline = ScriptedProvider::new([Err(ProviderError::Timeout), Err(ProviderError::Timeout)]);
+    let out = s
+        .run_beat(&offline, NarrativePurpose::FloorPreparation)
+        .expect("beat");
+    assert_eq!(out, NarrativeOutcome::Failed(ProviderError::Timeout));
+    drop(s);
+    let s = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
+        .expect("open")
+        .expect("campaign");
+    assert_eq!(s.world().state_hash().expect("hash"), base);
+    let s = prepared(s);
+    let report = s.verify_journal().expect("replays without a provider");
+    assert_eq!(report.entries, 1);
 }

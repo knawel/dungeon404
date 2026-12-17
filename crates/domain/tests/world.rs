@@ -2,6 +2,8 @@ use dungeon404_domain::world::limits;
 use dungeon404_domain::*;
 use proptest::prelude::*;
 
+mod common;
+
 fn mv(dir: Direction) -> Command {
     Command::Player(PlayerCommand::Move { dir })
 }
@@ -24,9 +26,11 @@ fn spec(name: &str, archetype: &str, location: u32) -> CharacterSpec {
             traits: vec!["meticulous".into(), "tired".into()],
             public_motive: "Process every arrival before the shift ends.".into(),
             private_motive: "Find out who signed the acquisition order.".into(),
+            short_goal: None,
+            long_goal: None,
         },
         faction: Some(FactionId::new(2)),
-        location: LocationId::new(location),
+        location: LocationRef::Id(LocationId::new(location)),
     }
 }
 
@@ -50,7 +54,7 @@ fn introduce_clerk(world: &mut World) -> CharacterId {
         vec![
             NarrativeCommand::IntroduceCharacter {
                 temp: temp("@clerk"),
-                spec: spec("Wendel Ashgrove", "clerk", 1),
+                spec: Box::new(spec("Wendel Ashgrove", "clerk", 1)),
             },
             NarrativeCommand::CommitFact {
                 temp: Some(temp("@secret")),
@@ -137,7 +141,7 @@ fn hazards_hurt_without_a_roll() {
 #[test]
 fn pathfinding_reaches_characters_on_generated_floors() {
     for seed in 0..30 {
-        let mut w = World::new_campaign(seed).expect("floor");
+        let mut w = common::prepared_campaign(seed);
         for _ in 0..200 {
             let target = w.characters().next().expect("drone").position;
             let Some(dir) = w.step_toward_adjacent(target) else {
@@ -201,7 +205,7 @@ fn invalid_command_rolls_back_whole_batch() {
         vec![
             NarrativeCommand::IntroduceCharacter {
                 temp: temp("@a"),
-                spec: spec("Ok Person", "clerk", 1),
+                spec: Box::new(spec("Ok Person", "clerk", 1)),
             },
             NarrativeCommand::Dialogue {
                 speaker: CharRef::Temp(temp("@missing")),
@@ -232,7 +236,7 @@ fn narrative_cannot_introduce_generic_or_unknown_archetypes() {
             "x",
             vec![NarrativeCommand::IntroduceCharacter {
                 temp: temp("@x"),
-                spec: s,
+                spec: Box::new(s),
             }],
         );
         assert!(
@@ -251,7 +255,7 @@ fn names_are_unique_and_text_is_clean() {
         "dup",
         vec![NarrativeCommand::IntroduceCharacter {
             temp: temp("@b"),
-            spec: spec("wendel ashgrove", "guard", 4),
+            spec: Box::new(spec("wendel ashgrove", "guard", 4)),
         }],
     );
     assert!(matches!(

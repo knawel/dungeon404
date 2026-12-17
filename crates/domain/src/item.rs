@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::geometry::Pos;
-use crate::ids::{CharacterId, ItemId};
+use crate::ids::{CharacterId, FactId, ItemId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -16,6 +16,8 @@ pub enum ItemKind {
     Consumable { heal: u16 },
     /// Flavour only.
     Curio,
+    /// Carries a written clue; using it reads the clue.
+    Note,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,4 +45,13 @@ pub struct Item {
     /// Key of an authored [`ItemTemplate`].
     pub template: String,
     pub location: ItemLocation,
+    /// Committed clue text on a note, linked to the secret it reveals.
+    pub inscription: Option<Inscription>,
+}
+
+/// Clue text. Reading it reveals `fact` to the player.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Inscription {
+    pub fact: FactId,
+    pub text: String,
 }
