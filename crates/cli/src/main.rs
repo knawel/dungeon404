@@ -9,11 +9,8 @@ use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use dungeon404_application::presentation::describe_all;
-use dungeon404_application::{GameSession, JournalStore, NarrativeOutcome};
-use dungeon404_domain::{Direction, PlayerCommand};
+use dungeon404_application::{GameSession, JournalStore};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
-use dungeon404_narrative::NarrativePurpose;
 
 const USAGE: &str = "\
 Dungeon404 (milestone M0: mechanics, journal and mock narrative provider)
@@ -153,84 +150,15 @@ fn replay(args: &Args) -> Result<(), BoxError> {
     Ok(())
 }
 
-fn print_outcome(session: &GameSession<SqliteJournal>, outcome: &NarrativeOutcome) {
-    match outcome {
-        NarrativeOutcome::Accepted(c) => {
-            for line in describe_all(session.world(), &c.events) {
-                println!("  {line}");
-            }
-        }
-        other => println!("  [narrative: {}]", tui::outcome_note(other)),
-    }
-}
-
-fn run_and_print(
-    s: &mut GameSession<SqliteJournal>,
-    command: PlayerCommand,
-) -> Result<dungeon404_application::PlayerOutcome, BoxError> {
-    let out = s.execute_player(command)?;
-    for line in describe_all(s.world(), &out.committed.events) {
-        println!("  {line}");
-    }
-    Ok(out)
-}
-
 fn demo(seed: u64) -> Result<(), BoxError> {
     let mut s = GameSession::new_campaign(SqliteJournal::in_memory()?, seed)?;
-    let provider = MockProvider;
     println!("Dungeon404 demo, seed {seed}, provider: mock");
-    let out = s.run_beat(&provider, NarrativePurpose::Opening)?;
-    print_outcome(&s, &out);
-    let clerk = s
-        .world()
-        .characters()
-        .find(|c| c.archetype.as_str() == "clerk")
-        .map(|c| c.id);
-    if let Some(clerk) = clerk {
-        // Walk over to the clerk.
-        while let Some(dir) = s
-            .world()
-            .character(clerk)
-            .and_then(|c| s.world().step_toward_adjacent(c.position))
-        {
-            run_and_print(&mut s, PlayerCommand::Move { dir })?;
-        }
-        for _ in 0..4 {
-            let out = run_and_print(&mut s, PlayerCommand::Talk { target: clerk })?;
-            for t in out.triggers {
-                let beat = s.run_beat(&provider, t)?;
-                print_outcome(&s, &beat);
-            }
-        }
-    }
-    // Hunt the floor's hostile drone.
-    let drone = s
-        .world()
-        .characters()
-        .find(|c| c.is_hostile())
-        .map(|c| c.id);
-    for _ in 0..80 {
-        let w = s.world();
-        let Some(d) = drone
-            .and_then(|id| w.character(id))
-            .filter(|d| d.is_alive())
-        else {
-            break;
-        };
-        if w.player().is_defeated() {
-            break;
-        }
-        let me = w.player().position;
-        let dir = Direction::ALL
-            .into_iter()
-            .find(|dir| me.step(*dir) == Some(d.position))
-            .or_else(|| w.step_toward_adjacent(d.position));
-        let cmd = dir.map_or(PlayerCommand::Wait, |dir| PlayerCommand::Move { dir });
-        run_and_print(&mut s, cmd)?;
-    }
+    let end = dungeon404_application::autopilot::run(&mut s, &MockProvider, &mut |line| {
+        println!("  {line}");
+    })?;
     let report = s.verify_journal()?;
     println!(
-        "journal verified: {} entries, revision {}, state hash {}",
+        "{end:?}; journal verified: {} entries, revision {}, state hash {}",
         report.entries, report.final_revision, report.final_hash
     );
     Ok(())

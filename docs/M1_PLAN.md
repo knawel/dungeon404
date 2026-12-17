@@ -6,6 +6,8 @@ Each slice ends with all four checks green (fmt, clippy, tests, release build). 
 
 ## Progress
 - Slice 1: done (all four checks green). Notes: hazards are kept off doorways and corridor mouths, and every room must be reachable without crossing a hazard; enemies now use deterministic BFS (no doors, no hazards); `World::step_toward_adjacent` gives player pathfinding; replay fixture regenerated as `replay_v2.json`; `CONTENT_VERSION = intake-m1.0`.
+- Slice 2: done (all four checks green, 66 tests). Ten-item catalogue; inventory (capacity 8) with pick up / drop / use / give; XP for kills and quests; retrieve quest primitive (`offer_quest` intent, engine places the item, checks solvability, one active quest per giver, at most 3 active, 100 XP floor reward budget); `Descend` requires the checkpoint pass, which the engine places at genesis so that the exit never depends on a narrative beat. The mock opening offers a quest. `application::autopilot` plays a floor deterministically and drives the demo and the replay fixture (now a full floor, 145 entries). Pathfinding fix: other characters block only the next step, which stops two walkers mirroring each other.
+- Not covered by tests yet: `InventoryFull` (the floor has too few items to fill eight slots). Quest failure (giver dies) is not implemented because nothing can harm passive NPCs yet; revisit in M3.
 
 ## Slice 1 — Seeded map generator (engine only)
 - Domain `mapgen`: rooms, corridors, doors, simple hazards and an exit, generated from the `map_gen` stream within size bounds.

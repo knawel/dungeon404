@@ -78,6 +78,16 @@ numeric_id!(
     IntentId,
     "i"
 );
+numeric_id!(
+    /// A physical item instance.
+    ItemId,
+    "o"
+);
+numeric_id!(
+    /// A quest instance.
+    QuestId,
+    "q"
+);
 
 /// Stable key of an authored archetype (e.g. `clerk`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

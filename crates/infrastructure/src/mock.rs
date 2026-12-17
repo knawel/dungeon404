@@ -63,6 +63,11 @@ fn opening(req: &NarrativeRequest) -> String {
             {
                 "type": "dialogue", "speaker": "@clerk",
                 "line": "Next. Form 404-B, in triplicate. Yes, all of you is one form."
+            },
+            {
+                "type": "offer_quest", "ref": "@report", "giver": "@clerk",
+                "primitive": "retrieve", "item": "sealed_report", "location": "archive",
+                "reward_tier": "standard"
             }
         ]),
     )

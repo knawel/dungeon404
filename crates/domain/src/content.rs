@@ -8,6 +8,7 @@
 use crate::character::{ActionPolicy, Tier};
 use crate::geometry::Pos;
 use crate::ids::LocationId;
+use crate::item::{ItemKind, ItemTemplate};
 use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign.
@@ -26,6 +27,8 @@ pub struct Archetype {
     pub policy: ActionPolicy,
     pub default_faction: Option<&'static str>,
     pub glyph: char,
+    /// Experience for defeating one.
+    pub xp: u32,
 }
 
 const NPC_TIERS: &[Tier] = &[Tier::Major, Tier::Minor];
@@ -52,6 +55,7 @@ pub const ARCHETYPES: &[Archetype] = &[
         policy: ActionPolicy::HostileMelee,
         default_faction: None,
         glyph: 'd',
+        xp: 15,
     },
 ];
 
@@ -72,6 +76,7 @@ const fn npc(
         policy: ActionPolicy::Passive,
         default_faction: faction,
         glyph,
+        xp: 20,
     }
 }
 
@@ -98,6 +103,109 @@ pub const FACTIONS: &[FactionDef] = &[
         public_goal: "Ratings, sponsor satisfaction and strict contract compliance.",
     },
 ];
+
+const fn item(
+    key: &'static str,
+    name: &'static str,
+    kind: ItemKind,
+    quest_target: bool,
+    glyph: char,
+) -> ItemTemplate {
+    ItemTemplate {
+        key,
+        name,
+        kind,
+        quest_target,
+        glyph,
+    }
+}
+
+/// The MVP item catalogue (ten templates).
+pub const ITEMS: &[ItemTemplate] = &[
+    item(
+        "checkpoint_pass",
+        "Checkpoint pass",
+        ItemKind::Key,
+        false,
+        '=',
+    ),
+    item(
+        "maintenance_keycard",
+        "Maintenance keycard",
+        ItemKind::Key,
+        true,
+        '=',
+    ),
+    item(
+        "sealed_report",
+        "Sealed report",
+        ItemKind::Document,
+        true,
+        '?',
+    ),
+    item(
+        "audit_ledger",
+        "Audit ledger",
+        ItemKind::Document,
+        true,
+        '?',
+    ),
+    item(
+        "signed_waiver",
+        "Signed waiver",
+        ItemKind::Document,
+        true,
+        '?',
+    ),
+    item(
+        "sponsor_contract",
+        "Sponsor contract",
+        ItemKind::Document,
+        true,
+        '?',
+    ),
+    item(
+        "ration_bar",
+        "Ration bar",
+        ItemKind::Consumable { heal: 4 },
+        false,
+        '!',
+    ),
+    item(
+        "first_aid_kit",
+        "First-aid kit",
+        ItemKind::Consumable { heal: 8 },
+        false,
+        '!',
+    ),
+    item(
+        "complimentary_mug",
+        "Complimentary mug",
+        ItemKind::Curio,
+        false,
+        '~',
+    ),
+    item(
+        "motivational_poster",
+        "Motivational poster",
+        ItemKind::Curio,
+        false,
+        '~',
+    ),
+];
+
+pub fn item_template(key: &str) -> Option<&'static ItemTemplate> {
+    ITEMS.iter().find(|t| t.key == key)
+}
+
+/// The floor's exit condition: carry this item to the checkpoint.
+pub const EXIT_PASS: &str = "checkpoint_pass";
+/// Items scattered at genesis besides the pass (placed in non-lobby rooms).
+pub const GENESIS_ITEMS: &[&str] = &["ration_bar", "first_aid_kit", "complimentary_mug"];
+pub const INVENTORY_CAPACITY: usize = 8;
+/// Total quest XP a floor may award.
+pub const FLOOR_REWARD_BUDGET: u32 = 100;
+pub const MAX_ACTIVE_QUESTS: usize = 3;
 
 /// Player starting statistics (classes arrive in M3).
 pub const PLAYER_MAX_HP: u16 = 20;
@@ -172,6 +280,19 @@ mod tests {
             );
         }
         assert!(map.location_by_affordance(ENEMY_SPAWN).is_some());
+    }
+
+    #[test]
+    fn item_catalogue_is_consistent() {
+        assert_eq!(ITEMS.len(), 10);
+        assert!(item_template(EXIT_PASS).is_some_and(|t| !t.quest_target));
+        for key in GENESIS_ITEMS {
+            assert!(item_template(key).is_some(), "{key}");
+        }
+        let mut keys: Vec<_> = ITEMS.iter().map(|t| t.key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), ITEMS.len());
     }
 
     #[test]

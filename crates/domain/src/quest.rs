@@ -1,0 +1,52 @@
+//! Quest primitives. The narrative layer chooses giver, target and stakes;
+//! the engine places items, checks solvability and decides rewards.
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{CharacterId, ItemId, LocationId, QuestId};
+use crate::knowledge::Provenance;
+
+/// M1 implements `Retrieve`; investigate and negotiate arrive in M3.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "primitive")]
+pub enum QuestPrimitive {
+    /// Bring `item` (placed by the engine in `location`) to the giver.
+    Retrieve { item: ItemId, location: LocationId },
+}
+
+/// Reward size requested by the narrative layer; the engine maps it to XP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RewardTier {
+    Minor,
+    Standard,
+    Major,
+}
+
+impl RewardTier {
+    pub const fn xp(self) -> u32 {
+        match self {
+            Self::Minor => 10,
+            Self::Standard => 25,
+            Self::Major => 50,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestStatus {
+    Active,
+    Completed,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quest {
+    pub id: QuestId,
+    pub giver: CharacterId,
+    pub primitive: QuestPrimitive,
+    pub reward: RewardTier,
+    pub status: QuestStatus,
+    pub provenance: Provenance,
+}

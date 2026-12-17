@@ -210,7 +210,8 @@ impl Validator<'_> {
                     ProposedIntent::Dialogue { .. }
                         | ProposedIntent::AdjustRelationship { .. }
                         | ProposedIntent::AddBelief { .. }
-                        | ProposedIntent::RevealFact { .. },
+                        | ProposedIntent::RevealFact { .. }
+                        | ProposedIntent::OfferQuest { .. },
                 )
         );
         if !allowed {
@@ -376,6 +377,36 @@ impl Validator<'_> {
                 if let Some(speaker) = speaker_ref {
                     self.commands
                         .push(NarrativeCommand::Dialogue { speaker, line });
+                }
+            }
+            ProposedIntent::OfferQuest {
+                reference,
+                giver,
+                primitive: crate::proposal::QuestPrimitiveKind::Retrieve,
+                item,
+                location,
+                reward_tier,
+            } => {
+                let giver_ref = self.char_ref(&giver);
+                // In a dialogue only the speaker can offer work.
+                self.require_speaker(&giver_ref, "quest giver");
+                if !dungeon404_domain::content::item_template(&item).is_some_and(|t| t.quest_target)
+                {
+                    self.issue(format!("{:?} is not a quest item", short(&item)));
+                }
+                let Some(location) = self.world.map().location_by_key(&location).map(|l| l.id)
+                else {
+                    self.issue(format!("unknown location {:?}", short(&location)));
+                    return;
+                };
+                if let Some(giver) = giver_ref {
+                    self.commands.push(NarrativeCommand::OfferQuest {
+                        temp: reference.map(TempRef),
+                        giver,
+                        item_template: item,
+                        location,
+                        reward: reward_tier,
+                    });
                 }
             }
         }

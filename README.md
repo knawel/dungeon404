@@ -9,8 +9,10 @@ Build: `cargo build --release` (Rust 1.93.1, pinned in `rust-toolchain.toml`). R
 ```
 dungeon404 play [--db PATH] [--seed N] [--new]   # terminal UI, autosaves every action
 dungeon404 replay [--db PATH]                     # re-execute and verify the journal, no provider
-dungeon404 demo [--seed N]                        # headless scripted session
+dungeon404 demo [--seed N]                        # headless autopilot plays one floor
 ```
+
+In the TUI: hjkl/arrows move (bump to attack or open doors), `t` talk, `g` pick up, `u`/`d`/`v` + slot number to use/drop/give, `>` leave through the exit (needs the checkpoint pass), `.` wait, `q` quit.
 
 M0 uses a local mock narrative provider only: no network and no credentials. Its narration is labelled `[mock]`. Live generation (OpenAI) arrives in M1. Configuration (`config.example.toml`) is not read yet. When it is, supply `OPENAI_API_KEY` via the environment and never commit credentials.
 

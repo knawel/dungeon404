@@ -4,6 +4,7 @@
 //!
 //! Infrastructure implements the [`ports`]; the CLI wires them together.
 
+pub mod autopilot;
 pub mod error;
 pub mod journal;
 pub mod ports;

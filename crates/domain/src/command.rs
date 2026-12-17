@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::character::CharacterSpec;
 use crate::geometry::Direction;
-use crate::ids::{CharacterId, FactId, RequestId, WorldRevision};
+use crate::ids::{CharacterId, FactId, ItemId, LocationId, RequestId, WorldRevision};
 use crate::knowledge::Visibility;
+use crate::quest::RewardTier;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
@@ -19,6 +20,22 @@ pub enum PlayerCommand {
     Talk {
         target: CharacterId,
     },
+    /// Pick up the first item lying on the player's cell.
+    PickUp,
+    Drop {
+        item: ItemId,
+    },
+    /// Use a consumable from the inventory.
+    Use {
+        item: ItemId,
+    },
+    /// Hand an item to an adjacent, non-hostile character.
+    Give {
+        item: ItemId,
+        to: CharacterId,
+    },
+    /// Leave the floor through the exit (requires the exit condition).
+    Descend,
 }
 
 /// Temporary reference scoped to one narrative batch (e.g. `@clerk`).
@@ -83,6 +100,15 @@ pub enum NarrativeCommand {
     Dialogue {
         speaker: CharRef,
         line: String,
+    },
+    /// Offer a retrieve quest. The engine places a new instance of
+    /// `item_template` in `location`, checks solvability and owns the reward.
+    OfferQuest {
+        temp: Option<TempRef>,
+        giver: CharRef,
+        item_template: String,
+        location: LocationId,
+        reward: RewardTier,
     },
 }
 

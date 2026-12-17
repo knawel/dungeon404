@@ -243,3 +243,61 @@ fn context_view_is_bounded_and_serializable() {
     let json = serde_json::to_string(&ctx).expect("serialize");
     assert!(json.len() < 16 * 1024, "context stays well within budget");
 }
+
+#[test]
+fn quests_are_validated() {
+    let (world, clerk, _) = opened_world();
+    let c = clerk.to_string();
+    let offer = |giver: &str, item: &str, location: &str, tier: &str| {
+        json!([{"type":"offer_quest","ref":"@q","giver":giver,"primitive":"retrieve",
+                "item":item,"location":location,"reward_tier":tier}])
+    };
+    // Director may offer on behalf of an existing character.
+    let req = request(&world, "q1", NarrativePurpose::Opening);
+    let v = validate(
+        proposal(
+            &req,
+            "Work!",
+            offer(&c, "sealed_report", "archive", "standard"),
+        ),
+        &req,
+        &world,
+    )
+    .expect("valid quest");
+    assert!(matches!(
+        v.batch().commands[0],
+        NarrativeCommand::OfferQuest { .. }
+    ));
+
+    // Unknown primitive or tier fails the strict schema.
+    let raw = json!({"schema_version":1,"request_id":"q1","base_revision":req.base_revision.get(),
+        "presentation":"x","intents":[{"type":"offer_quest","ref":null,"giver":c,
+        "primitive":"assassinate","item":"sealed_report","location":"archive","reward_tier":"standard"}]});
+    assert!(parse_proposal(&raw.to_string()).is_err());
+
+    // Non-quest item, unknown location.
+    let issues = rejected(validate(
+        proposal(&req, "x", offer(&c, "checkpoint_pass", "archive", "minor")),
+        &req,
+        &world,
+    ));
+    assert!(issues.iter().any(|i| i.contains("not a quest item")));
+    assert!(
+        !rejected(validate(
+            proposal(&req, "x", offer(&c, "sealed_report", "narnia", "minor")),
+            &req,
+            &world
+        ))
+        .is_empty()
+    );
+
+    // In a dialogue, only the speaker can offer work.
+    let req = request(&world, "q2", NarrativePurpose::Dialogue { speaker: clerk });
+    let mut intents = offer("c1", "sealed_report", "archive", "minor");
+    intents
+        .as_array_mut()
+        .expect("array")
+        .push(json!({"type":"dialogue","speaker":c,"line":"Fetch."}));
+    let issues = rejected(validate(proposal(&req, "", intents), &req, &world));
+    assert!(issues.iter().any(|i| i.contains("quest giver")));
+}

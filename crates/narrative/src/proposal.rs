@@ -4,7 +4,7 @@
 //! textual forms `player`, `c<N>` (character), `k<N>` (fact) and `@name`
 //! (temporary reference defined earlier in the same proposal).
 
-use dungeon404_domain::Tier;
+use dungeon404_domain::{RewardTier, Tier};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -68,6 +68,23 @@ pub enum ProposedIntent {
         speaker: String,
         line: String,
     },
+    /// Retrieve quest: the engine places a new `item` in `location`.
+    OfferQuest {
+        #[serde(rename = "ref")]
+        reference: Option<String>,
+        giver: String,
+        primitive: QuestPrimitiveKind,
+        item: String,
+        location: String,
+        reward_tier: RewardTier,
+    },
+}
+
+/// Quest primitives accepted on the wire. Only `retrieve` in M1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestPrimitiveKind {
+    Retrieve,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

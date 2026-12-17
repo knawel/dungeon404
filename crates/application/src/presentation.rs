@@ -1,6 +1,14 @@
 //! Player-facing text derived only from committed events.
 
-use dungeon404_domain::{DomainEvent, Party, World};
+use dungeon404_domain::content;
+use dungeon404_domain::{DomainEvent, ItemId, Party, QuestPrimitive, World};
+
+fn item_name(world: &World, id: ItemId) -> String {
+    world
+        .item(id)
+        .and_then(|i| content::item_template(&i.template))
+        .map_or_else(|| "something".to_owned(), |t| t.name.to_lowercase())
+}
 
 fn party_name(world: &World, party: Party) -> String {
     match party {
@@ -74,6 +82,38 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             )
         }
         DomainEvent::NarrativePresented { text, .. } if !text.is_empty() => text.clone(),
+        DomainEvent::ItemPickedUp { item, .. } => {
+            format!("You pick up the {}.", item_name(world, *item))
+        }
+        DomainEvent::ItemDropped { item, .. } => {
+            format!("You drop the {}.", item_name(world, *item))
+        }
+        DomainEvent::ItemUsed { healed, .. } => format!("You recover {healed} HP."),
+        DomainEvent::ItemGiven { item, to } => format!(
+            "You hand the {} to {}.",
+            item_name(world, *item),
+            party_name(world, Party::Character(*to))
+        ),
+        DomainEvent::XpGained { amount, .. } => format!("+{amount} XP."),
+        DomainEvent::QuestOffered { quest, item } => {
+            let QuestPrimitive::Retrieve { location, .. } = quest.primitive;
+            let place = world
+                .map()
+                .location(location)
+                .map_or("somewhere", |l| l.name.as_str());
+            let what = content::item_template(&item.template).map_or("an item", |t| t.name);
+            format!(
+                "Task from {}: bring the {} from the {} ({:?} reward).",
+                party_name(world, Party::Character(quest.giver)),
+                what.to_lowercase(),
+                place,
+                quest.reward
+            )
+        }
+        DomainEvent::QuestCompleted { .. } => "Task complete.".to_owned(),
+        DomainEvent::FloorCompleted => {
+            "The checkpoint scanner chirps approvingly. Floor complete.".to_owned()
+        }
         DomainEvent::NarrativePresented { .. }
         | DomainEvent::PlayerMoved { .. }
         | DomainEvent::PlayerWaited

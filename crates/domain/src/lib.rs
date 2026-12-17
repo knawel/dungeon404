@@ -16,9 +16,11 @@ pub mod event;
 pub mod geometry;
 pub mod hash;
 pub mod ids;
+pub mod item;
 pub mod knowledge;
 pub mod map;
 pub mod mapgen;
+pub mod quest;
 pub mod rng;
 pub mod simulation;
 pub mod world;
@@ -34,10 +36,12 @@ pub use event::{DomainEvent, EVENT_SCHEMA_VERSION};
 pub use geometry::{Direction, Pos};
 pub use hash::StateHash;
 pub use ids::{
-    ArchetypeId, CharacterId, FactId, FactionId, LocationId, RequestId, ThreadId, Turn,
-    WorldRevision,
+    ArchetypeId, CharacterId, FactId, FactionId, ItemId, LocationId, QuestId, RequestId, ThreadId,
+    Turn, WorldRevision,
 };
+pub use item::{Item, ItemKind, ItemLocation};
 pub use knowledge::{Belief, Fact, Party, Provenance, Relationship, Thread, Visibility};
+pub use quest::{Quest, QuestPrimitive, QuestStatus, RewardTier};
 pub use world::{Committed, Faction, Player, World};
 
 /// Version of the rules implemented by this crate. Recorded in every campaign;

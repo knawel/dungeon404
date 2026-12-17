@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::ids::{CharacterId, FactId, RequestId, WorldRevision};
+use crate::ids::{CharacterId, FactId, ItemId, RequestId, WorldRevision};
 
 /// Why a command was refused. A refused command never changes state.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -23,6 +23,20 @@ pub enum DomainError {
     Hostile(CharacterId),
     #[error("the player has been defeated")]
     PlayerDefeated,
+    #[error("this floor is complete")]
+    FloorCompleted,
+    #[error("there is nothing here to pick up")]
+    NothingHere,
+    #[error("your pockets are full")]
+    InventoryFull,
+    #[error("you are not carrying {0}")]
+    NotCarried(ItemId),
+    #[error("that cannot be used")]
+    NotUsable,
+    #[error("you are not standing on the exit")]
+    NotOnExit,
+    #[error("the checkpoint scanner refuses you: {0}")]
+    ExitLocked(String),
     #[error("stale narrative batch: based on {base}, world is at {current}")]
     StaleRevision {
         base: WorldRevision,

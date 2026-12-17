@@ -15,12 +15,15 @@ use crate::event::DomainEvent;
 use crate::geometry::{Direction, Pos};
 use crate::hash::StateHash;
 use crate::ids::{
-    ArchetypeId, BeliefId, CharacterId, FactId, FactionId, RequestId, ThreadId, Turn, WorldRevision,
+    ArchetypeId, BeliefId, CharacterId, FactId, FactionId, ItemId, QuestId, RequestId, ThreadId,
+    Turn, WorldRevision,
 };
+use crate::item::{Item, ItemKind, ItemLocation};
 use crate::knowledge::{
     Belief, Fact, Party, Provenance, Relationship, Thread, ThreadStatus, Visibility,
 };
-use crate::map::{Map, Tile};
+use crate::map::{Affordance, Map, Tile};
+use crate::quest::{Quest, QuestPrimitive, QuestStatus};
 use crate::rng::{RngStream, StreamKind};
 
 /// Narrative limits enforced by the engine regardless of what the
@@ -51,6 +54,7 @@ pub struct Player {
     pub attack_bonus: u8,
     pub armor: u8,
     pub damage_die: u8,
+    pub xp: u32,
 }
 
 impl Player {
@@ -94,6 +98,11 @@ pub struct World {
     player_known_facts: BTreeSet<FactId>,
     committed_requests: BTreeSet<RequestId>,
     rng_map: RngStream,
+    items: BTreeMap<ItemId, Item>,
+    quests: BTreeMap<QuestId, Quest>,
+    /// Item template the player must carry to leave the floor.
+    exit_pass: String,
+    floor_completed: bool,
     rng_combat: RngStream,
 }
 
@@ -172,6 +181,7 @@ impl World {
             }
         }
 
+        let items = place_genesis_items(&map, start, &characters, &mut rng_map);
         Self {
             seed,
             ruleset_version: crate::RULESET_VERSION,
@@ -186,6 +196,7 @@ impl World {
                 attack_bonus: content::PLAYER_ATTACK_BONUS,
                 armor: content::PLAYER_ARMOR,
                 damage_die: content::PLAYER_DAMAGE_DIE,
+                xp: 0,
             },
             characters,
             factions,
@@ -196,6 +207,10 @@ impl World {
             player_known_facts: BTreeSet::new(),
             committed_requests: BTreeSet::new(),
             rng_map,
+            items,
+            quests: BTreeMap::new(),
+            exit_pass: content::EXIT_PASS.to_owned(),
+            floor_completed: false,
             rng_combat: RngStream::new(seed, StreamKind::Combat),
         }
     }
@@ -294,6 +309,38 @@ impl World {
     pub fn is_request_committed(&self, id: &RequestId) -> bool {
         self.committed_requests.contains(id)
     }
+    pub fn items(&self) -> impl DoubleEndedIterator<Item = &Item> {
+        self.items.values()
+    }
+    pub fn item(&self, id: ItemId) -> Option<&Item> {
+        self.items.get(&id)
+    }
+    pub fn inventory(&self) -> impl Iterator<Item = &Item> {
+        self.items
+            .values()
+            .filter(|i| i.location == ItemLocation::Player)
+    }
+    pub fn items_at(&self, p: Pos) -> impl Iterator<Item = &Item> {
+        self.items
+            .values()
+            .filter(move |i| i.location == ItemLocation::Floor { at: p })
+    }
+    pub fn quests(&self) -> impl DoubleEndedIterator<Item = &Quest> {
+        self.quests.values()
+    }
+    pub fn quest(&self, id: QuestId) -> Option<&Quest> {
+        self.quests.get(&id)
+    }
+    pub fn exit_pass(&self) -> &str {
+        &self.exit_pass
+    }
+    pub fn is_floor_completed(&self) -> bool {
+        self.floor_completed
+    }
+    /// Whether the exit condition currently holds.
+    pub fn exit_unlocked(&self) -> bool {
+        self.inventory().any(|i| i.template == self.exit_pass)
+    }
     pub fn committed_request_count(&self) -> usize {
         self.committed_requests.len()
     }
@@ -313,14 +360,32 @@ impl World {
         }
         self.map.first_step(
             from,
-            |p| p.is_adjacent(target) && self.is_free_for_walking(p),
-            |p| self.is_free_for_walking(p),
+            |p| p.is_adjacent(target) && self.is_free_for_walking(from, p),
+            |p| self.is_free_for_walking(from, p),
         )
     }
 
-    fn is_free_for_walking(&self, p: Pos) -> bool {
+    /// First step of a shortest safe path from the player onto `target`.
+    /// `None` if already there or unreachable.
+    pub fn step_toward(&self, target: Pos) -> Option<Direction> {
+        let from = self.player.position;
+        if from == target {
+            return None;
+        }
+        self.map.first_step(
+            from,
+            |p| p == target && self.is_free_for_walking(from, p),
+            |p| self.is_free_for_walking(from, p),
+        )
+    }
+
+    /// Characters only block the very next step: planning around distant
+    /// moving characters makes two walkers mirror each other forever.
+    fn is_free_for_walking(&self, from: Pos, p: Pos) -> bool {
         let t = self.map.tile(p);
-        t.is_traversable() && t != Tile::Hazard && self.living_character_at(p).is_none()
+        t.is_traversable()
+            && t != Tile::Hazard
+            && !(p.is_adjacent(from) && self.living_character_at(p).is_some())
     }
 
     /// Hash of the canonical serialization of the whole state.
@@ -400,6 +465,38 @@ impl World {
             DomainEvent::ThreadOpened { thread } => {
                 self.threads.insert(thread.id, thread.clone());
             }
+            DomainEvent::ItemPickedUp { item, .. } => {
+                self.item_mut(*item)?.location = ItemLocation::Player;
+            }
+            DomainEvent::ItemDropped { item, at } => {
+                self.item_mut(*item)?.location = ItemLocation::Floor { at: *at };
+            }
+            DomainEvent::ItemUsed { item, healed } => {
+                self.items.remove(item);
+                self.player.hp = self
+                    .player
+                    .hp
+                    .saturating_add(*healed)
+                    .min(self.player.max_hp);
+            }
+            DomainEvent::ItemGiven { item, to } => {
+                self.item_mut(*item)?.location = ItemLocation::Character { id: *to };
+            }
+            DomainEvent::XpGained { total, .. } => self.player.xp = *total,
+            DomainEvent::QuestOffered { quest, item } => {
+                if self.items.contains_key(&item.id) || self.quests.contains_key(&quest.id) {
+                    return Err(DomainError::Corrupt("duplicate quest or item".into()));
+                }
+                self.items.insert(item.id, item.clone());
+                self.quests.insert(quest.id, quest.clone());
+            }
+            DomainEvent::QuestCompleted { quest } => {
+                self.quests
+                    .get_mut(quest)
+                    .ok_or_else(|| DomainError::Corrupt(format!("unknown quest {quest}")))?
+                    .status = QuestStatus::Completed;
+            }
+            DomainEvent::FloorCompleted => self.floor_completed = true,
             DomainEvent::NarrativePresented { request, .. } => {
                 self.committed_requests.insert(request.clone());
             }
@@ -407,11 +504,59 @@ impl World {
         Ok(())
     }
 
+    fn item_mut(&mut self, id: ItemId) -> Result<&mut Item, DomainError> {
+        self.items
+            .get_mut(&id)
+            .ok_or_else(|| DomainError::Corrupt(format!("unknown item {id}")))
+    }
+
     fn character_mut(&mut self, id: CharacterId) -> Result<&mut Character, DomainError> {
         self.characters
             .get_mut(&id)
             .ok_or(DomainError::UnknownCharacter(id))
     }
+}
+
+/// Free floor cells of rooms other than the lobby and checkpoint.
+fn spare_cells(map: &Map, start: Pos, occupied: impl Fn(Pos) -> bool) -> Vec<Pos> {
+    map.locations()
+        .iter()
+        .filter(|l| !matches!(l.affordance, Affordance::Lobby | Affordance::Checkpoint))
+        .flat_map(|l| map.floor_cells(l.id))
+        .filter(|p| *p != start && !occupied(*p))
+        .collect()
+}
+
+/// Place the exit pass and the genesis items on distinct random cells.
+fn place_genesis_items(
+    map: &Map,
+    start: Pos,
+    characters: &BTreeMap<CharacterId, Character>,
+    rng: &mut RngStream,
+) -> BTreeMap<ItemId, Item> {
+    let mut cells = spare_cells(map, start, |p| characters.values().any(|c| c.position == p));
+    let mut items = BTreeMap::new();
+    let templates =
+        std::iter::once(content::EXIT_PASS).chain(content::GENESIS_ITEMS.iter().copied());
+    for (n, template) in (1u32..).zip(templates) {
+        let Ok(len) = u32::try_from(cells.len()) else {
+            break;
+        };
+        if len == 0 {
+            break;
+        }
+        let at = cells.swap_remove(usize::try_from(rng.below(len)).unwrap_or(0));
+        let id = ItemId::new(n);
+        items.insert(
+            id,
+            Item {
+                id,
+                template: template.to_owned(),
+                location: ItemLocation::Floor { at },
+            },
+        );
+    }
+    items
 }
 
 fn mechanics_from(a: &Archetype) -> Mechanics {
@@ -434,6 +579,8 @@ fn next_key<K: Copy + Ord>(map: &BTreeMap<K, impl Sized>, get: impl Fn(K) -> u32
 enum Resolved {
     Character(CharacterId),
     Fact(FactId),
+    /// Quests are not referenced by later M1 commands; reserved like threads.
+    Quest,
     /// Threads are not referenced by any M0 command; the temp is reserved so
     /// later intents (resolve thread, M2) can target it.
     Thread,
@@ -465,10 +612,27 @@ impl Tx<'_> {
         if self.world.player.is_defeated() {
             return Err(DomainError::PlayerDefeated);
         }
+        if self.world.floor_completed {
+            return Err(DomainError::FloorCompleted);
+        }
         match command {
             PlayerCommand::Move { dir } => self.player_move(*dir)?,
             PlayerCommand::Wait => self.emit(DomainEvent::PlayerWaited)?,
             PlayerCommand::Talk { target } => self.talk(*target)?,
+            PlayerCommand::PickUp => self.pick_up()?,
+            PlayerCommand::Drop { item } => {
+                self.carried(*item)?;
+                let at = self.world.player.position;
+                self.emit(DomainEvent::ItemDropped { item: *item, at })?;
+            }
+            PlayerCommand::Use { item } => self.use_item(*item)?,
+            PlayerCommand::Give { item, to } => self.give(*item, *to)?,
+            PlayerCommand::Descend => {
+                // Leaving ends the floor: no enemy phase afterwards.
+                self.descend()?;
+                let turn = self.world.turn.next()?;
+                return self.emit(DomainEvent::TurnAdvanced { turn });
+            }
         }
         self.enemy_phase()?;
         let turn = self.world.turn.next()?;
@@ -502,6 +666,92 @@ impl Tx<'_> {
             t if t.is_walkable() => self.emit(DomainEvent::PlayerMoved { from, to }),
             _ => Err(DomainError::Blocked),
         }
+    }
+
+    fn carried(&self, item: ItemId) -> Result<&Item, DomainError> {
+        self.world
+            .item(item)
+            .filter(|i| i.location == ItemLocation::Player)
+            .ok_or(DomainError::NotCarried(item))
+    }
+
+    fn pick_up(&mut self) -> Result<(), DomainError> {
+        let at = self.world.player.position;
+        let item = self
+            .world
+            .items_at(at)
+            .next()
+            .map(|i| i.id)
+            .ok_or(DomainError::NothingHere)?;
+        if self.world.inventory().count() >= content::INVENTORY_CAPACITY {
+            return Err(DomainError::InventoryFull);
+        }
+        self.emit(DomainEvent::ItemPickedUp { item, at })
+    }
+
+    fn use_item(&mut self, item: ItemId) -> Result<(), DomainError> {
+        let template = &self.carried(item)?.template;
+        let heal = match content::item_template(template).map(|t| t.kind) {
+            Some(ItemKind::Consumable { heal }) => heal,
+            _ => return Err(DomainError::NotUsable),
+        };
+        let p = &self.world.player;
+        let healed = heal.min(p.max_hp.saturating_sub(p.hp));
+        self.emit(DomainEvent::ItemUsed { item, healed })
+    }
+
+    fn give(&mut self, item: ItemId, to: CharacterId) -> Result<(), DomainError> {
+        self.carried(item)?;
+        let c = self
+            .world
+            .character(to)
+            .ok_or(DomainError::UnknownCharacter(to))?;
+        if !c.is_alive() {
+            return Err(DomainError::NotAlive(to));
+        }
+        if c.is_hostile() {
+            return Err(DomainError::Hostile(to));
+        }
+        if !c.position.is_adjacent(self.world.player.position) {
+            return Err(DomainError::NotAdjacent(to));
+        }
+        self.emit(DomainEvent::ItemGiven { item, to })?;
+        let completed: Vec<(QuestId, u32)> = self
+            .world
+            .quests
+            .values()
+            .filter(|q| q.status == QuestStatus::Active && q.giver == to)
+            .filter(
+                |q| matches!(q.primitive, QuestPrimitive::Retrieve { item: i, .. } if i == item),
+            )
+            .map(|q| (q.id, q.reward.xp()))
+            .collect();
+        for (quest, xp) in completed {
+            self.emit(DomainEvent::QuestCompleted { quest })?;
+            self.gain_xp(xp)?;
+        }
+        Ok(())
+    }
+
+    fn gain_xp(&mut self, amount: u32) -> Result<(), DomainError> {
+        let total = self
+            .world
+            .player
+            .xp
+            .checked_add(amount)
+            .ok_or(DomainError::Overflow("xp"))?;
+        self.emit(DomainEvent::XpGained { amount, total })
+    }
+
+    fn descend(&mut self) -> Result<(), DomainError> {
+        if self.world.map.tile(self.world.player.position) != Tile::Exit {
+            return Err(DomainError::NotOnExit);
+        }
+        if !self.world.exit_unlocked() {
+            let pass = content::item_template(&self.world.exit_pass).map_or("a pass", |t| t.name);
+            return Err(DomainError::ExitLocked(format!("{pass} required")));
+        }
+        self.emit(DomainEvent::FloorCompleted)
     }
 
     fn talk(&mut self, target: CharacterId) -> Result<(), DomainError> {
@@ -570,7 +820,16 @@ impl Tx<'_> {
                     .character(id)
                     .is_some_and(|c| c.mechanics.hp == 0) =>
             {
-                self.emit(DomainEvent::CharacterDied { id })
+                self.emit(DomainEvent::CharacterDied { id })?;
+                if attacker == Party::Player {
+                    let xp = self
+                        .world
+                        .character(id)
+                        .and_then(|c| content::archetype(c.archetype.as_str()))
+                        .map_or(0, |a| a.xp);
+                    self.gain_xp(xp)?;
+                }
+                Ok(())
             }
             _ => Ok(()),
         }
@@ -616,8 +875,12 @@ impl Tx<'_> {
             from,
             |p| p == target,
             |p| {
+                // Other characters block only the immediate step (see
+                // `World::is_free_for_walking`).
                 let t = map.tile(p);
-                t.is_walkable() && t != Tile::Hazard && self.world.living_character_at(p).is_none()
+                t.is_walkable()
+                    && t != Tile::Hazard
+                    && !(p.is_adjacent(from) && self.world.living_character_at(p).is_some())
             },
         )?;
         let to = from.step(dir)?;
@@ -848,7 +1111,122 @@ impl Tx<'_> {
                     line: line.clone(),
                 })
             }
+            NarrativeCommand::OfferQuest {
+                temp,
+                giver,
+                item_template,
+                location,
+                reward,
+            } => {
+                if let Some(t) = temp {
+                    self.claim_temp(t)?;
+                }
+                self.offer_quest(giver, item_template, *location, *reward, provenance)?;
+                if let Some(t) = temp {
+                    self.temps.insert(t.clone(), Resolved::Quest);
+                }
+                Ok(())
+            }
         }
+    }
+
+    fn offer_quest(
+        &mut self,
+        giver: &CharRef,
+        item_template: &str,
+        location: crate::ids::LocationId,
+        reward: crate::quest::RewardTier,
+        provenance: &Provenance,
+    ) -> Result<(), DomainError> {
+        let giver = self.resolve_char(giver, true)?;
+        let g = self
+            .world
+            .character(giver)
+            .ok_or(DomainError::UnknownCharacter(giver))?;
+        if g.is_hostile() || g.tier == Tier::Generic {
+            return Err(invalid(format!("{giver} cannot give quests")));
+        }
+        let giver_pos = g.position;
+        if !content::item_template(item_template).is_some_and(|t| t.quest_target) {
+            return Err(invalid(format!("{item_template:?} is not a quest item")));
+        }
+        let active = |q: &&Quest| q.status == QuestStatus::Active;
+        if self.world.quests.values().filter(active).count() >= content::MAX_ACTIVE_QUESTS {
+            return Err(invalid("too many active quests"));
+        }
+        if self
+            .world
+            .quests
+            .values()
+            .filter(active)
+            .any(|q| q.giver == giver)
+        {
+            return Err(invalid(format!("{giver} already has an active quest")));
+        }
+        let committed: u32 = self
+            .world
+            .quests
+            .values()
+            .filter(|q| q.status != QuestStatus::Failed)
+            .map(|q| q.reward.xp())
+            .sum();
+        if committed.saturating_add(reward.xp()) > content::FLOOR_REWARD_BUDGET {
+            return Err(invalid("floor reward budget exceeded"));
+        }
+        // Placement: a free floor cell of the location, chosen by the map stream.
+        let world = &*self.world;
+        let cells: Vec<Pos> = world
+            .map
+            .floor_cells(location)
+            .into_iter()
+            .filter(|p| {
+                *p != world.player.position
+                    && world.living_character_at(*p).is_none()
+                    && world.items_at(*p).next().is_none()
+            })
+            .collect();
+        let len = u32::try_from(cells.len()).map_err(|_| DomainError::Overflow("cells"))?;
+        if len == 0 {
+            return Err(invalid(format!("no free space for the item in {location}")));
+        }
+        let pick = usize::try_from(self.world.rng_map.below(len)).unwrap_or(0);
+        let at = *cells
+            .get(pick)
+            .ok_or_else(|| DomainError::Corrupt("placement".into()))?;
+        // Solvability: the item and a cell next to the giver are reachable.
+        let map = &self.world.map;
+        let dist = map.distances(self.world.player.position, |p| map.tile(p).is_traversable());
+        let giver_reachable = Direction::ALL
+            .into_iter()
+            .filter_map(|d| giver_pos.step(d))
+            .any(|p| map.distance_at(&dist, p).is_some());
+        if map.distance_at(&dist, at).is_none() || !giver_reachable {
+            return Err(invalid("quest would be unsolvable"));
+        }
+        let item_id = next_key(&self.world.items, ItemId::get)
+            .map(ItemId::new)
+            .ok_or(DomainError::Overflow("item id"))?;
+        let quest_id = next_key(&self.world.quests, QuestId::get)
+            .map(QuestId::new)
+            .ok_or(DomainError::Overflow("quest id"))?;
+        self.emit(DomainEvent::QuestOffered {
+            quest: Quest {
+                id: quest_id,
+                giver,
+                primitive: QuestPrimitive::Retrieve {
+                    item: item_id,
+                    location,
+                },
+                reward,
+                status: QuestStatus::Active,
+                provenance: provenance.clone(),
+            },
+            item: Item {
+                id: item_id,
+                template: item_template.to_owned(),
+                location: ItemLocation::Floor { at },
+            },
+        })
     }
 
     fn claim_temp(&self, temp: &TempRef) -> Result<(), DomainError> {

@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 use crate::character::Character;
 use crate::command::TempRef;
 use crate::geometry::Pos;
-use crate::ids::{CharacterId, FactId, RequestId, Turn};
+use crate::ids::{CharacterId, FactId, ItemId, QuestId, RequestId, Turn};
+use crate::item::Item;
 use crate::knowledge::{Belief, Fact, Party, Thread};
+use crate::quest::Quest;
 
 /// Bump when an event's serialized shape changes; old journals then need a migration.
 pub const EVENT_SCHEMA_VERSION: u32 = 1;
@@ -78,6 +80,34 @@ pub enum DomainEvent {
         request: RequestId,
         text: String,
     },
+    ItemPickedUp {
+        item: ItemId,
+        at: Pos,
+    },
+    ItemDropped {
+        item: ItemId,
+        at: Pos,
+    },
+    ItemUsed {
+        item: ItemId,
+        healed: u16,
+    },
+    ItemGiven {
+        item: ItemId,
+        to: CharacterId,
+    },
+    XpGained {
+        amount: u32,
+        total: u32,
+    },
+    QuestOffered {
+        quest: Quest,
+        item: Item,
+    },
+    QuestCompleted {
+        quest: QuestId,
+    },
+    FloorCompleted,
 }
 
 impl DomainEvent {
@@ -102,6 +132,14 @@ impl DomainEvent {
             Self::ThreadOpened { .. } => "thread_opened",
             Self::DialogueSpoken { .. } => "dialogue_spoken",
             Self::NarrativePresented { .. } => "narrative_presented",
+            Self::ItemPickedUp { .. } => "item_picked_up",
+            Self::ItemDropped { .. } => "item_dropped",
+            Self::ItemUsed { .. } => "item_used",
+            Self::ItemGiven { .. } => "item_given",
+            Self::XpGained { .. } => "xp_gained",
+            Self::QuestOffered { .. } => "quest_offered",
+            Self::QuestCompleted { .. } => "quest_completed",
+            Self::FloorCompleted => "floor_completed",
         }
     }
 }

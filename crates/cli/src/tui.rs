@@ -32,11 +32,20 @@ pub fn outcome_note(outcome: &NarrativeOutcome) -> String {
     }
 }
 
+/// An item action waiting for an inventory slot number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pending {
+    Use,
+    Drop,
+    Give,
+}
+
 struct App<'p> {
     session: GameSession<SqliteJournal>,
     provider: &'p dyn NarrativeProvider,
     log: Vec<String>,
     status: String,
+    pending: Option<Pending>,
     quit: bool,
 }
 
@@ -49,6 +58,7 @@ pub fn run(
         provider,
         log: Vec::new(),
         status: String::new(),
+        pending: None,
         quit: false,
     };
     // History from the journal, so a reloaded game shows the same story.
@@ -94,6 +104,12 @@ impl App<'_> {
 
     fn on_key(&mut self, code: KeyCode) {
         self.status.clear();
+        if let Some(pending) = self.pending.take() {
+            if let Some(command) = self.item_command(pending, code) {
+                self.execute(command);
+            }
+            return;
+        }
         let command = match code {
             KeyCode::Char('q') | KeyCode::Esc => {
                 self.quit = true;
@@ -119,8 +135,52 @@ impl App<'_> {
                     return;
                 }
             },
+            KeyCode::Char('g') | KeyCode::Char(',') => PlayerCommand::PickUp,
+            KeyCode::Char('>') => PlayerCommand::Descend,
+            KeyCode::Char(c @ ('u' | 'd' | 'v')) => {
+                let pending = match c {
+                    'u' => Pending::Use,
+                    'd' => Pending::Drop,
+                    _ => Pending::Give,
+                };
+                self.status = format!("{pending:?} which item? (1-8, Esc cancels)");
+                self.pending = Some(pending);
+                return;
+            }
             _ => return,
         };
+        self.execute(command);
+    }
+
+    fn item_command(&mut self, pending: Pending, code: KeyCode) -> Option<PlayerCommand> {
+        let KeyCode::Char(c) = code else {
+            return None;
+        };
+        let slot = c.to_digit(10)?.checked_sub(1)?;
+        let item = self
+            .session
+            .world()
+            .inventory()
+            .nth(usize::try_from(slot).ok()?)
+            .map(|i| i.id);
+        let Some(item) = item else {
+            self.status = "No such item.".into();
+            return None;
+        };
+        Some(match pending {
+            Pending::Use => PlayerCommand::Use { item },
+            Pending::Drop => PlayerCommand::Drop { item },
+            Pending::Give => match self.talk_target() {
+                Some(to) => PlayerCommand::Give { item, to },
+                None => {
+                    self.status = "Nobody here to give it to.".into();
+                    return None;
+                }
+            },
+        })
+    }
+
+    fn execute(&mut self, command: PlayerCommand) {
         match self.session.execute_player(command) {
             Ok(outcome) => {
                 let lines = describe_all(self.session.world(), &outcome.committed.events);
@@ -178,10 +238,15 @@ impl App<'_> {
                 .wrap(Wrap { trim: false }),
             log_area,
         );
-        let help = if self.status.is_empty() {
-            "arrows/hjkl move · t talk · . wait · q quit (every action is saved)".to_owned()
-        } else {
+        let help = if !self.status.is_empty() {
             self.status.clone()
+        } else if self.session.world().is_floor_completed() {
+            "Floor complete. Press q to quit (the journal is saved).".to_owned()
+        } else if self.session.world().player().is_defeated() {
+            "You were defeated. Press q to quit.".to_owned()
+        } else {
+            "move hjkl/arrows · t talk · g pick up · u/d/v use/drop/give · > exit · . wait · q quit"
+                .to_owned()
         };
         frame.render_widget(
             Paragraph::new(help).style(Style::new().fg(Color::Yellow)),
@@ -203,9 +268,40 @@ impl App<'_> {
                 world.turn().get(),
                 world.revision()
             )),
+            Line::from(format!("XP {}", p.xp)),
             Line::from(location),
             Line::from(""),
         ];
+        let inventory: Vec<_> = world.inventory().collect();
+        if !inventory.is_empty() {
+            lines.push(Line::styled(
+                "Carrying",
+                Style::new().add_modifier(Modifier::BOLD),
+            ));
+            for (n, item) in (1..).zip(inventory) {
+                let name = content::item_template(&item.template).map_or("?", |t| t.name);
+                lines.push(Line::from(format!("{n} {name}")));
+            }
+            lines.push(Line::from(""));
+        }
+        for q in world
+            .quests()
+            .filter(|q| q.status == dungeon404_domain::QuestStatus::Active)
+        {
+            let dungeon404_domain::QuestPrimitive::Retrieve { item, location } = q.primitive;
+            let what = world
+                .item(item)
+                .and_then(|i| content::item_template(&i.template))
+                .map_or("?", |t| t.name);
+            let giver = world
+                .character(q.giver)
+                .map_or("?", |c| c.identity.name.as_str());
+            let place = world
+                .map()
+                .location(location)
+                .map_or("?", |l| l.name.as_str());
+            lines.push(Line::from(format!("Task: {what} ({place}) -> {giver}")));
+        }
         for c in world.characters().filter(|c| c.tier != Tier::Generic) {
             let status = if c.is_alive() { "" } else { " (dead)" };
             lines.push(Line::from(format!(
@@ -272,6 +368,10 @@ fn map_lines(world: &World) -> Vec<Line<'static>> {
                             Color::Cyan
                         };
                         return Span::styled(glyph(c).to_string(), Style::new().fg(color));
+                    }
+                    if let Some(item) = world.items_at(p).next() {
+                        let g = content::item_template(&item.template).map_or('*', |t| t.glyph);
+                        return Span::styled(g.to_string(), Style::new().fg(Color::LightBlue));
                     }
                     let tile = map.tile(p);
                     let color = match tile {
