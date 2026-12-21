@@ -29,12 +29,11 @@ Details per slice: docs/M2_PLAN.md "Progress".
 - **Tests lost in slice 5** (by decision): narrative validator tests, OpenAI wire tests, stale, duplicate, repair and terminal-injection journal tests over a real proposal, and the paid scripted playthrough. M3 rebuilds them for `floor_adjustment`.
 
 ## Checks (end of slice 6)
-`cargo fmt --all -- --check`: clean. `cargo clippy --workspace --all-targets --all-features -- -D warnings`: clean. `cargo test --workspace --all-features`: 106 passed, 1 ignored (the opt-in provider smoke test). `cargo build --release`: OK.
+`cargo fmt --all -- --check`: clean. `cargo clippy --workspace --all-targets --all-features -- -D warnings`: clean. `cargo test --workspace --all-features`: 106 passed, 1 ignored (the opt-in provider smoke test). `cargo build --release`: OK. GitHub CI (same four checks) passed on 7297bf9 (run 50806898695).
 
 ## Not yet run
 - **Manual TUI playthrough with the network off.** An offline smoke session was run instead: TUI started under tmux with the mock provider, no API key and every proxy variable pointed at a dead port (user namespaces were not available to cut the network properly). It covered talking to Felix, choosing, receiving the sponsor gift, the exit status line, quitting, and `replay` of the saved file. Walking the floor, the quests and the boss fight by hand are still open.
 - **`openai_live`** (now an unbilled key-and-model check) was not run.
-- **CI** on slices 3–6 has not been observed; those commits were not pushed when this was written.
 
 ## Carried into M3
 - Journal the floor adjustment (or knob set) so replay can rebuild a non-default genesis; then measure boss balance per modifier.
