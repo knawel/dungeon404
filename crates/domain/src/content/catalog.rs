@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 use thiserror::Error;
 
+use super::dialogue::{DialogueFile, DialogueIndex, DialogueTree, NodeDef};
 use crate::character::{ActionPolicy, Identity, Psychology, Tier};
 use crate::item::{ItemKind, ItemTemplate};
 use crate::map::Affordance;
@@ -26,6 +27,7 @@ pub struct Sources<'a> {
     pub archetypes: &'a str,
     pub items: &'a str,
     pub floor: &'a str,
+    pub dialogue: &'a str,
 }
 
 /// The content compiled into this binary.
@@ -35,17 +37,19 @@ pub const EMBEDDED: Sources<'static> = Sources {
     archetypes: include_str!("../../../../content/mechanics/archetypes.toml"),
     items: include_str!("../../../../content/mechanics/items.toml"),
     floor: include_str!("../../../../content/floors/intake/floor.toml"),
+    dialogue: include_str!("../../../../content/floors/intake/dialogue.toml"),
 };
 
 impl<'a> Sources<'a> {
     /// Every file with its path, in manifest order.
-    pub fn files(&self) -> [(&'static str, &'a str); 5] {
+    pub fn files(&self) -> [(&'static str, &'a str); 6] {
         [
             ("world/factions.toml", self.factions),
             ("mechanics/rules.toml", self.rules),
             ("mechanics/archetypes.toml", self.archetypes),
             ("mechanics/items.toml", self.items),
             ("floors/intake/floor.toml", self.floor),
+            ("floors/intake/dialogue.toml", self.dialogue),
         ]
     }
 }
@@ -275,6 +279,9 @@ pub struct Catalog {
     pub items: Vec<ItemTemplate>,
     pub rules: Rules,
     pub floor: FloorDef,
+    /// The floor's dialogue trees, one per cast member.
+    pub dialogue: Vec<DialogueTree>,
+    pub(super) dialogue_index: DialogueIndex,
 }
 
 fn parse<T: for<'de> Deserialize<'de>>(file: &'static str, text: &str) -> Result<T, ContentError> {
@@ -321,12 +328,16 @@ impl Catalog {
             })
             .collect();
         let floor = parse::<FloorDef>("floors/intake/floor.toml", src.floor)?;
+        let dialogue = parse::<DialogueFile>("floors/intake/dialogue.toml", src.dialogue)?.tree;
+        let dialogue_index = DialogueIndex::build(&dialogue)?;
         let catalog = Self {
             factions,
             archetypes,
             items,
             rules,
             floor,
+            dialogue,
+            dialogue_index,
         };
         catalog.validate()?;
         Ok(catalog)
@@ -342,6 +353,20 @@ impl Catalog {
 
     pub fn faction(&self, key: &str) -> Option<&FactionDef> {
         self.factions.iter().find(|f| f.key == key)
+    }
+
+    /// The dialogue tree of a cast member.
+    pub fn dialogue_tree(&self, character: &str) -> Option<&DialogueTree> {
+        self.dialogue_index
+            .tree_index(character)
+            .and_then(|i| self.dialogue.get(i))
+    }
+
+    /// A dialogue node and the tree it belongs to, by node key.
+    pub fn dialogue_node(&self, key: &str) -> Option<(&DialogueTree, &NodeDef)> {
+        let (t, n) = self.dialogue_index.node_index(key)?;
+        let tree = self.dialogue.get(t)?;
+        Some((tree, tree.nodes.get(n)?))
     }
 
     fn validate(&self) -> Result<(), ContentError> {
@@ -377,7 +402,8 @@ impl Catalog {
         if self.rules.limits.inventory_capacity == 0 || self.rules.limits.max_active_quests == 0 {
             return Err(ContentError::Invalid("limits must be positive".into()));
         }
-        self.validate_floor()
+        self.validate_floor()?;
+        self.validate_dialogue()
     }
 
     fn validate_floor(&self) -> Result<(), ContentError> {
@@ -514,7 +540,11 @@ impl Catalog {
             })
     }
 
-    fn require_item(&self, owner: &str, key: &str) -> Result<&ItemTemplate, ContentError> {
+    pub(super) fn require_item(
+        &self,
+        owner: &str,
+        key: &str,
+    ) -> Result<&ItemTemplate, ContentError> {
         self.item(key).ok_or_else(|| ContentError::UnknownRef {
             owner: owner.to_owned(),
             kind: "item",
@@ -703,6 +733,78 @@ mod tests {
             "short_goal = \"Recover her audit ledger before anyone else reads it.\"\n",
             "",
         );
+        assert!(is_invalid(&r), "{r:?}");
+    }
+
+    /// The embedded dialogue with one text replacement (which must apply).
+    fn dialogue_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
+        assert!(EMBEDDED.dialogue.contains(from), "{from}");
+        with(|s| s.dialogue = leak(EMBEDDED.dialogue.replacen(from, to, 1)))
+    }
+
+    #[test]
+    fn dialogue_references_are_checked() {
+        let r = dialogue_with(r#"next = "clerk_favour""#, r#"next = "clerk_nowhere""#);
+        assert!(unknown(&r, "dialogue node"), "{r:?}");
+        let r = dialogue_with(r#"start_quest = "ledger""#, r#"start_quest = "heist""#);
+        assert!(unknown(&r, "quest"), "{r:?}");
+        let r = dialogue_with(r#"{ knows = "prisk_quota" }"#, r#"{ knows = "nothing" }"#);
+        assert!(unknown(&r, "secret"), "{r:?}");
+        let r = dialogue_with(r#"character = "broker""#, r#"character = "stranger""#);
+        assert!(unknown(&r, "cast member"), "{r:?}");
+    }
+
+    #[test]
+    fn dialogue_rules_are_checked() {
+        // Every cast member needs a tree.
+        let r = dialogue_with(r#"character = "broker""#, r#"character = "clerk""#);
+        assert!(matches!(r, Err(ContentError::Duplicate { .. })), "{r:?}");
+        // The fallback entry must be unconditional.
+        let r = dialogue_with(
+            r#"start = ["dani_scoop", "dani_hello", "dani_again"]"#,
+            r#"start = ["dani_scoop", "dani_again", "dani_hello"]"#,
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // Giving items is once only.
+        let r = dialogue_with(
+            "once = true\neffects = [{ give_item = \"ration_bar\" }]",
+            "effects = [{ give_item = \"ration_bar\" }]",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // Only the giver hands out a quest.
+        let r = dialogue_with(
+            r#"effects = [{ start_quest = "keycard" }]"#,
+            r#"effects = [{ start_quest = "ledger" }]"#,
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // A quest nobody hands out is unsolvable.
+        let r = dialogue_with(
+            r#"effects = [{ start_quest = "keycard" }]"#,
+            r#"effects = [{ relationship = 1 }]"#,
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // Flags and memories must be set somewhere to be read.
+        let r = dialogue_with(
+            r#"{ flag = "glimmer_sponsored" }"#,
+            r#"{ flag = "glimmer_typo" }"#,
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = dialogue_with(
+            r#"{ remembers = "mocked" }"#,
+            r#"{ remembers = "mocked_twice" }"#,
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // Unreachable nodes are authoring mistakes.
+        let r = dialogue_with(
+            "\n[[tree.node]]\nkey = \"guard_thanks\"",
+            "\n[[tree.node]]\nkey = \"guard_orphan\"\nline = \"Nobody hears this.\"\n\n[[tree.node]]\nkey = \"guard_thanks\"",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // Relationship deltas are bounded.
+        let r = dialogue_with("{ relationship = -3 }", "{ relationship = -9 }");
+        assert!(is_invalid(&r), "{r:?}");
+        // Text is printable.
+        let r = dialogue_with("text = \"Still no.\"", "text = \"Still \\u001b[2Jno.\"");
         assert!(is_invalid(&r), "{r:?}");
     }
 }

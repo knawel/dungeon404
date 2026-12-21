@@ -2,9 +2,12 @@
 //! test campaigns. It only issues ordinary player commands and narrative
 //! beats through the session; it has no privileged access.
 
+use std::collections::BTreeSet;
+
+use dungeon404_domain::content::Effect;
 use dungeon404_domain::{
-    CharacterId, Direction, ItemLocation, PlayerCommand, Pos, QuestPrimitive, QuestStatus, World,
-    map::Tile,
+    CharacterId, Direction, ItemId, ItemLocation, PlayerCommand, Pos, QuestPrimitive, QuestStatus,
+    World, map::Tile,
 };
 use dungeon404_narrative::NarrativePurpose;
 
@@ -14,6 +17,8 @@ use crate::presentation::describe_all;
 use crate::session::{GameSession, NarrativeOutcome};
 
 const MAX_STEPS: usize = 600;
+/// Choices per conversation before the pilot walks away.
+const MAX_CHOICES: usize = 8;
 
 /// Step budget exceeded or the player died; the journal is still valid.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,8 +35,9 @@ struct Pilot<'a, S: JournalStore> {
     steps: usize,
 }
 
-/// Opening, four conversations with the first friendly character, the
-/// offered retrieve quest, the exit pass, and the exit.
+/// One conversation with each authored character, the floor's clues, the
+/// quests handed out in conversation, the exit pass, and the exit (past the
+/// boss).
 pub fn run<S: JournalStore>(
     session: &mut GameSession<S>,
     provider: &dyn NarrativeProvider,
@@ -134,42 +140,135 @@ impl<S: JournalStore> Pilot<'_, S> {
         }
     }
 
-    fn run(&mut self) -> Result<AutopilotEnd, AppError> {
-        let friend: Option<CharacterId> = self
-            .world()
-            .characters()
-            .find(|c| c.is_alive() && !c.is_hostile())
-            .map(|c| c.id);
-        if let Some(friend) = friend {
-            let pos = move |w: &World| w.character(friend).map(|c| c.position);
-            if let Some(end) = self.go(pos, true)? {
-                return Ok(end);
-            }
-            for _ in 0..4 {
-                self.act(PlayerCommand::Talk { target: friend })?;
+    /// Hold one conversation: prefer choices that start or complete a
+    /// quest, then gifts, then unseen nodes; never provoke or betray.
+    fn converse(&mut self, with: CharacterId) -> Result<(), AppError> {
+        self.act(PlayerCommand::Talk { target: with })?;
+        let mut seen = BTreeSet::new();
+        for _ in 0..MAX_CHOICES {
+            let Some(node) = self.world().current_node() else {
+                return Ok(());
+            };
+            seen.insert(node.key.as_str());
+            let best = self
+                .world()
+                .dialogue_options()
+                .into_iter()
+                .filter_map(|o| {
+                    let def = node.choices.get(usize::try_from(o.choice).ok()?)?;
+                    let effects = &def.effects;
+                    if effects
+                        .iter()
+                        .any(|e| matches!(e, Effect::TurnHostile | Effect::FailQuest(_)))
+                    {
+                        return None;
+                    }
+                    let score = if effects
+                        .iter()
+                        .any(|e| matches!(e, Effect::StartQuest(_) | Effect::CompleteQuest(_)))
+                    {
+                        3
+                    } else if effects.iter().any(|e| matches!(e, Effect::GiveItem(_))) {
+                        2
+                    } else if def.next.as_deref().is_some_and(|n| !seen.contains(n)) {
+                        1
+                    } else {
+                        0
+                    };
+                    Some((score, o.option))
+                })
+                // Highest score; the first such option on ties.
+                .min_by_key(|(score, option)| (std::cmp::Reverse(*score), *option));
+            match best {
+                Some((score, option)) if score > 0 => {
+                    self.act(PlayerCommand::Choose { option })?;
+                }
+                _ => return self.act(PlayerCommand::Leave),
             }
         }
-        // Active retrieve quests: fetch the item and deliver it.
+        if self.world().conversation().is_some() {
+            self.act(PlayerCommand::Leave)?;
+        }
+        Ok(())
+    }
+
+    /// Walk to an item on the floor and pick it up.
+    fn fetch(&mut self, item: ItemId) -> Result<Option<AutopilotEnd>, AppError> {
+        let at = move |w: &World| match w.item(item)?.location {
+            ItemLocation::Floor { at } => Some(at),
+            _ => None,
+        };
+        if at(self.world()).is_none() {
+            return Ok(None);
+        }
+        if let Some(end) = self.go(at, false)? {
+            return Ok(Some(end));
+        }
+        self.act(PlayerCommand::PickUp)?;
+        Ok(None)
+    }
+
+    fn visit(&mut self, who: CharacterId) -> Result<Option<AutopilotEnd>, AppError> {
+        let pos = move |w: &World| {
+            w.character(who)
+                .filter(|c| c.is_alive() && !c.is_hostile())
+                .map(|c| c.position)
+        };
+        if let Some(end) = self.go(pos, true)? {
+            return Ok(Some(end));
+        }
+        self.converse(who)?;
+        Ok(self.over())
+    }
+
+    fn run(&mut self) -> Result<AutopilotEnd, AppError> {
+        // Talk to every authored character once.
+        let cast: Vec<CharacterId> = self
+            .world()
+            .characters()
+            .filter(|c| c.is_alive() && !c.is_hostile() && c.key.is_some())
+            .map(|c| c.id)
+            .collect();
+        for who in &cast {
+            if let Some(end) = self.visit(*who)? {
+                return Ok(end);
+            }
+        }
+        // Read the floor's clues.
+        let clues: Vec<ItemId> = self
+            .world()
+            .items()
+            .filter(|i| i.inscription.is_some())
+            .map(|i| i.id)
+            .collect();
+        for clue in clues {
+            if let Some(end) = self.fetch(clue)? {
+                return Ok(end);
+            }
+            self.act(PlayerCommand::Use { item: clue })?;
+        }
+        // Active retrieve quests: fetch the item, then talk to the giver.
         let quests: Vec<_> = self
             .world()
             .quests()
             .filter(|q| q.status == QuestStatus::Active)
-            .map(|q| (q.giver, q.primitive.clone()))
+            .map(|q| (q.id, q.giver, q.primitive.clone()))
             .collect();
-        for (giver, QuestPrimitive::Retrieve { item, .. }) in quests {
-            let item_pos = move |w: &World| match w.item(item)?.location {
-                ItemLocation::Floor { at } => Some(at),
-                _ => None,
-            };
-            if let Some(end) = self.go(item_pos, false)? {
+        for (quest, giver, QuestPrimitive::Retrieve { item, .. }) in quests {
+            if let Some(end) = self.fetch(item)? {
                 return Ok(end);
             }
-            self.act(PlayerCommand::PickUp)?;
-            let giver_pos = move |w: &World| w.character(giver).map(|c| c.position);
-            if let Some(end) = self.go(giver_pos, true)? {
+            if let Some(end) = self.visit(giver)? {
                 return Ok(end);
             }
-            self.act(PlayerCommand::Give { item, to: giver })?;
+            let open = self
+                .world()
+                .quest(quest)
+                .is_some_and(|q| q.status == QuestStatus::Active);
+            if open {
+                (self.log)("[autopilot: no hand-over in dialogue; giving directly]".into());
+                self.act(PlayerCommand::Give { item, to: giver })?;
+            }
         }
         // The exit pass, then the exit.
         let pass = self

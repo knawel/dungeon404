@@ -159,19 +159,11 @@ impl<S: JournalStore> GameSession<S> {
     /// Resolve a player command and commit its events atomically.
     pub fn execute_player(&mut self, command: PlayerCommand) -> Result<PlayerOutcome, AppError> {
         let committed = self.commit(Command::Player(command), None)?;
-        let triggers = committed
-            .events
-            .iter()
-            .filter_map(|e| match e {
-                DomainEvent::ConversationStarted { with } => {
-                    Some(NarrativePurpose::Dialogue { speaker: *with })
-                }
-                _ => None,
-            })
-            .collect();
+        // Dialogue is authored (ADR 0005), so no player command triggers a
+        // model beat any more; the floor transition (M3) will.
         Ok(PlayerOutcome {
             committed,
-            triggers,
+            triggers: Vec::new(),
         })
     }
 

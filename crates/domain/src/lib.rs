@@ -11,6 +11,7 @@
 pub mod character;
 pub mod command;
 pub mod content;
+pub mod dialogue;
 pub mod error;
 pub mod event;
 pub mod geometry;
@@ -32,6 +33,7 @@ pub use command::{
     CharRef, Command, FactRef, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef,
     PlayerCommand, TempRef,
 };
+pub use dialogue::{Conversation, DialogueOption};
 pub use error::DomainError;
 pub use event::{DomainEvent, EVENT_SCHEMA_VERSION};
 pub use geometry::{Direction, Pos};

@@ -36,6 +36,8 @@ impl RewardTier {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QuestStatus {
+    /// Placed and waiting for its giver to hand it out in conversation.
+    Available,
     Active,
     Completed,
     Failed,

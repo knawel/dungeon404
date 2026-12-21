@@ -1,7 +1,7 @@
 //! Player-facing text derived only from committed events.
 
 use dungeon404_domain::content;
-use dungeon404_domain::{DomainEvent, ItemId, Party, QuestPrimitive, World};
+use dungeon404_domain::{DomainEvent, ItemId, Party, Quest, QuestId, QuestPrimitive, World};
 
 fn item_name(world: &World, id: ItemId) -> String {
     world
@@ -17,6 +17,28 @@ fn party_name(world: &World, party: Party) -> String {
             .character(id)
             .map_or_else(|| id.to_string(), |c| c.identity.name.clone()),
     }
+}
+
+fn task_line(world: &World, quest: &Quest, template: &str) -> String {
+    let QuestPrimitive::Retrieve { location, .. } = quest.primitive;
+    let place = world
+        .map()
+        .location(location)
+        .map_or("somewhere", |l| l.name.as_str());
+    let what = content::item_template(template).map_or("an item", |t| t.name.as_str());
+    format!(
+        "Task from {}: bring the {} from the {} ({:?} reward).",
+        party_name(world, Party::Character(quest.giver)),
+        what.to_lowercase(),
+        place,
+        quest.reward
+    )
+}
+
+fn started_task(world: &World, id: QuestId) -> Option<String> {
+    let quest = world.quest(id)?;
+    let QuestPrimitive::Retrieve { item, .. } = quest.primitive;
+    Some(task_line(world, quest, &world.item(item)?.template))
 }
 
 fn capitalize(s: &str) -> String {
@@ -95,23 +117,20 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             party_name(world, Party::Character(*to))
         ),
         DomainEvent::XpGained { amount, .. } => format!("+{amount} XP."),
-        DomainEvent::QuestOffered { quest, item } => {
-            let QuestPrimitive::Retrieve { location, .. } = quest.primitive;
-            let place = world
-                .map()
-                .location(location)
-                .map_or("somewhere", |l| l.name.as_str());
-            let what =
-                content::item_template(&item.template).map_or("an item", |t| t.name.as_str());
-            format!(
-                "Task from {}: bring the {} from the {} ({:?} reward).",
-                party_name(world, Party::Character(quest.giver)),
-                what.to_lowercase(),
-                place,
-                quest.reward
-            )
-        }
+        DomainEvent::QuestOffered { quest, item } => task_line(world, quest, &item.template),
+        DomainEvent::QuestStarted { quest } => started_task(world, *quest)?,
         DomainEvent::QuestCompleted { .. } => "Task complete.".to_owned(),
+        DomainEvent::QuestFailed { .. } => "Task failed.".to_owned(),
+        DomainEvent::DialogueChoiceMade { text, .. } => format!("You: \"{text}\""),
+        DomainEvent::ItemReceived { item, from } => format!(
+            "{} gives you the {}.",
+            party_name(world, Party::Character(*from)),
+            content::item_template(&item.template)
+                .map_or_else(|| "something".to_owned(), |t| t.name.to_lowercase())
+        ),
+        DomainEvent::CharacterTurnedHostile { id } => {
+            format!("{} turns on you!", party_name(world, Party::Character(*id)))
+        }
         DomainEvent::ClueRead { item } => {
             let text = world.item(*item)?.inscription.as_ref()?.text.clone();
             format!("You read the {}: \"{text}\"", item_name(world, *item))
@@ -127,7 +146,11 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
         | DomainEvent::FactCommitted { .. }
         | DomainEvent::BeliefRecorded { .. }
         | DomainEvent::RelationshipChanged { .. }
-        | DomainEvent::CluePlaced { .. } => return None,
+        | DomainEvent::CluePlaced { .. }
+        | DomainEvent::DialogueNodeEntered { .. }
+        | DomainEvent::ConversationEnded { .. }
+        | DomainEvent::FlagSet { .. }
+        | DomainEvent::MemoryRecorded { .. } => return None,
     })
 }
 

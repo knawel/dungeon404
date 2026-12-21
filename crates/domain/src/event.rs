@@ -115,6 +115,43 @@ pub enum DomainEvent {
     ClueRead {
         item: ItemId,
     },
+    /// The conversation moved to an authored node; its line follows as
+    /// `DialogueSpoken`.
+    DialogueNodeEntered {
+        with: CharacterId,
+        node: String,
+    },
+    /// The player took authored choice `choice` of `node` and said `text`.
+    DialogueChoiceMade {
+        with: CharacterId,
+        node: String,
+        choice: u32,
+        text: String,
+    },
+    ConversationEnded {
+        with: CharacterId,
+    },
+    FlagSet {
+        flag: String,
+    },
+    MemoryRecorded {
+        character: CharacterId,
+        memory: String,
+    },
+    QuestStarted {
+        quest: QuestId,
+    },
+    QuestFailed {
+        quest: QuestId,
+    },
+    /// A character handed the player a new item.
+    ItemReceived {
+        item: Item,
+        from: CharacterId,
+    },
+    CharacterTurnedHostile {
+        id: CharacterId,
+    },
 }
 
 impl DomainEvent {
@@ -149,6 +186,15 @@ impl DomainEvent {
             Self::FloorCompleted => "floor_completed",
             Self::CluePlaced { .. } => "clue_placed",
             Self::ClueRead { .. } => "clue_read",
+            Self::DialogueNodeEntered { .. } => "dialogue_node_entered",
+            Self::DialogueChoiceMade { .. } => "dialogue_choice_made",
+            Self::ConversationEnded { .. } => "conversation_ended",
+            Self::FlagSet { .. } => "flag_set",
+            Self::MemoryRecorded { .. } => "memory_recorded",
+            Self::QuestStarted { .. } => "quest_started",
+            Self::QuestFailed { .. } => "quest_failed",
+            Self::ItemReceived { .. } => "item_received",
+            Self::CharacterTurnedHostile { .. } => "character_turned_hostile",
         }
     }
 }

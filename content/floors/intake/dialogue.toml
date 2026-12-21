@@ -1,0 +1,462 @@
+# Dialogue trees for the Department of Intake (docs/NARRATIVE.md).
+#
+# One tree per cast member. A conversation opens at the first `start` node
+# whose `when` conditions all hold (the last start node must have none).
+# A choice is offered when its `when` conditions hold, it is not a spent
+# `once` choice, and every effect can apply right now (for example
+# `complete_quest` needs the quest item in hand). A choice without `next`
+# ends the conversation; so does a node without available choices.
+#
+# Conditions (speaker = the character being talked to):
+#   met = bool                  talked to the speaker before this conversation
+#   flag / not_flag = "f"       floor-wide flags set by `set_flag`
+#   remembers / not_remembers   the speaker's memories (`remember`, and
+#                               "received:<item>" when handed an item)
+#   quest_available / quest_active / quest_completed / quest_failed = "quest"
+#   has_item / lacks_item = "item template"
+#   alive / dead = "character key"
+#   knows / not_knows = "secret key"   the player knows the secret
+#   trust_at_least / trust_below = N   the speaker's regard for the player
+# Effects:
+#   set_flag, remember, relationship = N (-3..3, speaker towards player),
+#   start_quest, complete_quest, fail_quest, give_item (needs once = true),
+#   take_item, reveal = "secret key", "turn_hostile" (ends the conversation)
+
+# ---------------------------------------------------------------- clerk ---
+
+[[tree]]
+character = "clerk"
+start = ["clerk_betrayed", "clerk_after", "clerk_cornered", "clerk_waiting", "clerk_hello", "clerk_again"]
+
+[[tree.node]]
+key = "clerk_hello"
+when = [{ met = false }]
+line = "Welcome to Intake! I'm Wendeline Prisk, your processing liaison. You're contestant... let's say lucky. Before you rush off to die heroically, could you do me the teensiest favour?"
+
+[[tree.node.choice]]
+text = "What kind of favour?"
+next = "clerk_favour"
+
+[[tree.node.choice]]
+text = "I don't do favours for people with three pens."
+effects = [{ relationship = -1 }, { remember = "rude" }]
+next = "clerk_rude"
+
+[[tree.node]]
+key = "clerk_rude"
+line = "Four pens, actually. One is for emergencies. Have a productive day."
+
+[[tree.node]]
+key = "clerk_favour"
+line = "My audit ledger has been... misfiled. Probably in the archive. It's just numbers. Boring numbers. Bring it to me, unread, and I'll flag your file as 'promising'. That's a real flag. We have flags."
+
+[[tree.node.choice]]
+text = "Fine. One boring ledger, unread."
+effects = [{ start_quest = "ledger" }, { relationship = 1 }]
+next = "clerk_thanks"
+
+[[tree.node.choice]]
+text = "What's actually in it?"
+effects = [{ remember = "curious" }]
+next = "clerk_deflect"
+
+[[tree.node.choice]]
+text = "Not today."
+
+[[tree.node]]
+key = "clerk_deflect"
+line = "Columns! Lovely columns. Contestants in, contestants out. Nobody needs to look at the 'out' column. Will you fetch it or not?"
+
+[[tree.node.choice]]
+text = "Alright, I'll look for it."
+effects = [{ start_quest = "ledger" }]
+next = "clerk_thanks"
+
+[[tree.node.choice]]
+text = "I'll think about it."
+
+[[tree.node]]
+key = "clerk_thanks"
+line = "Wonderful! The archive is the room that smells like regret and toner. Mind the drone, it's on commission."
+
+[[tree.node]]
+key = "clerk_again"
+line = "Oh. You again. Still alive? The paperwork for that is so much longer."
+
+[[tree.node.choice]]
+text = "About that favour..."
+when = [{ quest_available = "ledger" }]
+next = "clerk_favour"
+
+[[tree.node.choice]]
+text = "Just passing through."
+
+[[tree.node]]
+key = "clerk_waiting"
+when = [{ quest_active = "ledger" }]
+line = "Any luck with my ledger? The audit is next cycle. Not that it matters. It matters a normal amount."
+
+[[tree.node.choice]]
+text = "Here it is. I didn't read it."
+when = [{ not_knows = "prisk_quota" }]
+effects = [{ complete_quest = "ledger" }, { relationship = 2 }, { remember = "returned_ledger" }]
+next = "clerk_grateful"
+
+[[tree.node.choice]]
+text = "Still looking."
+
+[[tree.node]]
+key = "clerk_grateful"
+line = "You absolute treasure. Your file now says 'promising' in green ink. Green is the good ink. Have a VERY productive day."
+
+[[tree.node]]
+key = "clerk_cornered"
+when = [{ quest_active = "ledger" }, { knows = "prisk_quota" }]
+line = "You've got that look. The 'I read a memo' look. Whatever you think you know, I assure you it's been processed."
+
+[[tree.node.choice]]
+text = "You've been processing people who were still alive."
+effects = [{ relationship = -1 }, { remember = "accused" }]
+next = "clerk_plea"
+
+[[tree.node.choice]]
+text = "Here's your ledger. Your secret stays with me."
+when = [{ has_item = "audit_ledger" }]
+effects = [{ complete_quest = "ledger" }, { relationship = 3 }, { set_flag = "kept_prisk_secret" }, { remember = "kept_secret" }]
+next = "clerk_grateful"
+
+[[tree.node.choice]]
+text = "Never mind."
+
+[[tree.node]]
+key = "clerk_plea"
+line = "Quotas, contestant! Do you know what they do to clerks who miss quota? They make them contestants. Give me the ledger and I'll make it worth your while."
+
+[[tree.node.choice]]
+text = "Make it worth my while, then."
+when = [{ has_item = "audit_ledger" }]
+once = true
+effects = [{ complete_quest = "ledger" }, { give_item = "first_aid_kit" }, { relationship = -2 }, { set_flag = "took_prisk_bribe" }, { remember = "bribed" }]
+next = "clerk_bribe"
+
+[[tree.node.choice]]
+text = "I'll keep quiet. Here's the ledger."
+when = [{ has_item = "audit_ledger" }]
+effects = [{ complete_quest = "ledger" }, { relationship = 3 }, { set_flag = "kept_prisk_secret" }, { remember = "kept_secret" }]
+next = "clerk_grateful"
+
+[[tree.node.choice]]
+text = "Someone should hear about this."
+effects = [{ remember = "threatened" }]
+
+[[tree.node]]
+key = "clerk_bribe"
+line = "One first-aid kit, sponsor-grade, slightly embezzled. We never spoke. I'll deny the pens."
+
+[[tree.node]]
+key = "clerk_after"
+when = [{ quest_completed = "ledger" }]
+line = "Ah, my favourite contestant. Your file is green. Please keep being alive somewhere else."
+
+[[tree.node.choice]]
+text = "Good luck with the audit."
+when = [{ flag = "kept_prisk_secret" }]
+effects = [{ relationship = 1 }]
+
+[[tree.node.choice]]
+text = "Bye, Wendeline."
+
+[[tree.node]]
+key = "clerk_betrayed"
+when = [{ quest_failed = "ledger" }]
+line = "Security has my ledger. Security! I had a pension plan, contestant. It was mostly hope, but it was mine. Have a... day."
+
+# ----------------------------------------------------------- technician ---
+
+[[tree]]
+character = "technician"
+start = ["tech_done", "tech_waiting", "tech_hello"]
+
+[[tree.node]]
+key = "tech_hello"
+line = "Mind the pipes. Everything on this floor is like a pipe, you know. Pressure builds up, somebody upstairs ignores it, and then it's everybody's problem but theirs."
+
+[[tree.node.choice]]
+text = "You look like you've lost something."
+when = [{ quest_available = "keycard" }]
+next = "tech_ask"
+
+[[tree.node.choice]]
+text = "Who actually runs this place?"
+next = "tech_politics"
+
+[[tree.node.choice]]
+text = "I'll leave you to your pipes."
+
+[[tree.node]]
+key = "tech_politics"
+line = "Broadcast Office runs the cameras. We run the lights, the doors, the air. Guess which one gets the credit. Guess which one gets blamed when a door eats a contestant."
+
+[[tree.node.choice]]
+text = "Sounds like the Collective should run things."
+effects = [{ relationship = 1 }, { remember = "sympathetic" }]
+
+[[tree.node.choice]]
+text = "Sounds like you should fix the doors."
+effects = [{ relationship = -1 }]
+
+[[tree.node]]
+key = "tech_ask"
+line = "My maintenance keycard. Lent it to Pike for one inspection and now it's 'in the office'. Without it I can't reach the checkpoint wiring. Fetch it and I'll owe you."
+
+[[tree.node.choice]]
+text = "I'll get it."
+effects = [{ start_quest = "keycard" }]
+
+[[tree.node.choice]]
+text = "Fetch it yourself."
+effects = [{ relationship = -1 }]
+
+[[tree.node]]
+key = "tech_waiting"
+when = [{ quest_active = "keycard" }]
+line = "Found my keycard? It's yellow. Well, it was yellow. Now it's sort of the colour of the office."
+
+[[tree.node.choice]]
+text = "Here you go."
+effects = [{ complete_quest = "keycard" }, { relationship = 2 }]
+next = "tech_tip"
+
+[[tree.node.choice]]
+text = "Not yet."
+
+[[tree.node]]
+key = "tech_tip"
+line = "Much obliged. Free advice: that Supervisor Unit at the checkpoint is a filing cabinet with opinions. Hits hard, turns slow. Go in healed or don't go in."
+
+[[tree.node.choice]]
+text = "Thanks, Oskar."
+effects = [{ set_flag = "warned_about_supervisor" }]
+
+[[tree.node]]
+key = "tech_done"
+when = [{ quest_completed = "keycard" }]
+line = "The checkpoint wiring hums again. Like a pipe that's stopped knocking. You did that."
+
+[[tree.node.choice]]
+text = "Any spare supplies?"
+when = [{ trust_at_least = 2 }]
+once = true
+effects = [{ give_item = "ration_bar" }]
+next = "tech_ration"
+
+[[tree.node.choice]]
+text = "See you around."
+
+[[tree.node]]
+key = "tech_ration"
+line = "Ration bar. Tastes like a gasket. Keeps you upright, which is more than the gasket does."
+
+# ----------------------------------------------------------- competitor ---
+
+[[tree]]
+character = "competitor"
+start = ["dani_scoop", "dani_hello", "dani_again"]
+
+[[tree.node]]
+key = "dani_hello"
+when = [{ met = false }]
+line = "Hi! Dani Ferreira, season favourite, probably. Quick question for the audience: are you here to win, or here to be a heartwarming early exit?"
+
+[[tree.node.choice]]
+text = "Here to win."
+effects = [{ remember = "rival" }]
+next = "dani_rival"
+
+[[tree.node.choice]]
+text = "Here to survive, mostly."
+effects = [{ relationship = 1 }, { remember = "honest" }]
+next = "dani_honest"
+
+[[tree.node]]
+key = "dani_rival"
+line = "Ooh, a rival arc! The sponsors love a rival arc. Don't die before episode three, it'd waste the setup."
+
+[[tree.node]]
+key = "dani_honest"
+line = "Relatable! Viewers eat relatable. Tip: the clerk in the office is nervous about something. Nervous people make great content."
+
+[[tree.node.choice]]
+text = "Thanks for the tip."
+effects = [{ set_flag = "dani_tipped_clerk" }]
+
+[[tree.node]]
+key = "dani_again"
+line = "Back for more screen time? I respect it."
+
+[[tree.node.choice]]
+text = "Want to team up?"
+when = [{ trust_at_least = 1 }]
+once = true
+effects = [{ give_item = "ration_bar" }, { remember = "ally" }]
+next = "dani_team"
+
+[[tree.node.choice]]
+text = "Just checking you're still alive."
+
+[[tree.node]]
+key = "dani_team"
+line = "Collab! Here, a ration bar, product placement included. If anyone asks, we were always friends."
+
+[[tree.node]]
+key = "dani_scoop"
+when = [{ knows = "prisk_quota" }, { not_flag = "prisk_exposed" }]
+line = "You've got a scoop face. I know a scoop face. What did you find out?"
+
+[[tree.node.choice]]
+text = "Prisk has been processing living contestants."
+effects = [{ set_flag = "prisk_exposed" }, { relationship = 2 }, { remember = "gave_scoop" }]
+next = "dani_broadcast"
+
+[[tree.node.choice]]
+text = "Nothing worth airing."
+next = "dani_again"
+
+[[tree.node]]
+key = "dani_broadcast"
+line = "That is PRIME time. I'm putting it on my confessional cam tonight. The audit is going to be the most-watched episode of the season."
+
+# --------------------------------------------------------------- guard ---
+
+[[tree]]
+character = "guard"
+start = ["guard_report", "guard_hello"]
+
+[[tree.node]]
+key = "guard_hello"
+line = "Regulation four: no contestant passes the checkpoint without a valid pass. Regulation five: the Supervisor Unit enforces regulation four. Unofficially: it enforces it very hard."
+
+[[tree.node.choice]]
+text = "Where do I get a checkpoint pass?"
+next = "guard_pass"
+
+[[tree.node.choice]]
+text = "You look tired."
+next = "guard_tired"
+
+[[tree.node.choice]]
+text = "Nice whistle. Did it come free with the uniform?"
+effects = [{ relationship = -2 }, { remember = "mocked" }]
+next = "guard_warning"
+
+[[tree.node.choice]]
+text = "Carry on."
+
+[[tree.node]]
+key = "guard_pass"
+line = "Regulation says passes are issued at the front desk. There is no front desk. Unofficially: somebody always drops one. Check the rooms."
+
+[[tree.node]]
+key = "guard_tired"
+line = "Transfer request number nine. They lost the first eight. One day I'll guard something quiet, like a library, or a grave."
+
+[[tree.node.choice]]
+text = "I hope it comes through."
+effects = [{ relationship = 1 }, { remember = "kind" }]
+
+[[tree.node]]
+key = "guard_warning"
+line = "Regulation eleven: mocking an officer is a citation. Unofficially: do it again and I stop being unofficial."
+
+[[tree.node.choice]]
+text = "Do it again? Toot toot."
+when = [{ remembers = "mocked" }]
+effects = [{ relationship = -3 }, "turn_hostile"]
+
+[[tree.node.choice]]
+text = "Sorry. Long day."
+effects = [{ relationship = 1 }]
+
+[[tree.node]]
+key = "guard_report"
+when = [{ knows = "prisk_quota" }, { has_item = "audit_ledger" }]
+line = "That's an audit ledger. Regulation thirty: evidence goes to security. Unofficially: I've been waiting years for someone to bring me that."
+
+[[tree.node.choice]]
+text = "Prisk marked living contestants as processed. It's all in here."
+effects = [{ take_item = "audit_ledger" }, { fail_quest = "ledger" }, { set_flag = "prisk_reported" }, { relationship = 3 }, { remember = "reported_prisk" }]
+next = "guard_thanks"
+
+[[tree.node.choice]]
+text = "Never mind, it's nothing."
+next = "guard_hello"
+
+[[tree.node]]
+key = "guard_thanks"
+line = "Filed. Properly, for once. That's the most useful thing anyone has done on this floor. My transfer can wait; this can't."
+
+# -------------------------------------------------------------- broker ---
+
+[[tree]]
+character = "broker"
+start = ["felix_client", "felix_declined", "felix_hello"]
+
+[[tree.node]]
+key = "felix_hello"
+line = "Felix Arbogast, talent relations, brought to you by Glimmer Cola, the drink that sparkles back. You have a face that sponsors could love. With lighting."
+
+[[tree.node.choice]]
+text = "What's the deal?"
+next = "felix_offer"
+
+[[tree.node.choice]]
+text = "I'm not for sale."
+effects = [{ remember = "declined" }]
+next = "felix_card"
+
+[[tree.node]]
+key = "felix_offer"
+line = "Simple! You say 'Glimmer Cola' once per floor with feeling, and Glimmer sends care packages. Standard contract. The small print is merely shy."
+
+[[tree.node.choice]]
+text = "Sign me up."
+once = true
+effects = [{ set_flag = "glimmer_sponsored" }, { give_item = "first_aid_kit" }, { relationship = 1 }, { remember = "client" }]
+next = "felix_signed"
+
+[[tree.node.choice]]
+text = "I'll pass."
+effects = [{ remember = "declined" }]
+next = "felix_card"
+
+[[tree.node]]
+key = "felix_signed"
+line = "Welcome to the Glimmer family! Your first care package: one first-aid kit, bottle-cap shaped where it counts. Sparkle back, champion."
+
+[[tree.node]]
+key = "felix_card"
+line = "Of course, of course. My card. It's laminated, it'll outlive you. No offence. Partly offence."
+
+[[tree.node]]
+key = "felix_client"
+when = [{ flag = "glimmer_sponsored" }]
+line = "My favourite client! Remember: 'Glimmer Cola' with feeling. The viewers can tell when you don't mean it. So can Legal."
+
+[[tree.node.choice]]
+text = "Glimmer Cola. With feeling."
+effects = [{ relationship = 1 }]
+
+[[tree.node.choice]]
+text = "Bye, Felix."
+
+[[tree.node]]
+key = "felix_declined"
+when = [{ remembers = "declined" }]
+line = "Changed your mind? The offer stands. The offer always stands. It's contractually unable to sit."
+
+[[tree.node.choice]]
+text = "Tell me the deal again."
+next = "felix_offer"
+
+[[tree.node.choice]]
+text = "Still no."

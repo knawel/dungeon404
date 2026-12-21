@@ -64,7 +64,8 @@ fn genesis_commits_secrets_clues_and_quests() {
 
     let ledger = w.quest_by_key("ledger").expect("main quest");
     assert_eq!(ledger.giver, cast(&w, "clerk"));
-    assert_eq!(ledger.status, QuestStatus::Active);
+    // Authored quests wait for their giver to hand them out in conversation.
+    assert_eq!(ledger.status, QuestStatus::Available);
     let keycard = w.quest_by_key("keycard").expect("side quest");
     assert_eq!(keycard.giver, cast(&w, "technician"));
 }

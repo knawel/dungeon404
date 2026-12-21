@@ -1,5 +1,7 @@
 //! Character identity contract (minimal typed subset of docs/CHARACTERS.md).
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::geometry::Pos;
@@ -86,6 +88,10 @@ pub struct Character {
     pub position: Pos,
     /// Meaningful interaction counter; one of the promotion triggers.
     pub interactions: u32,
+    /// What this character remembers about the player (journaled tags read
+    /// by dialogue conditions).
+    #[serde(default)]
+    pub memories: BTreeSet<String>,
 }
 
 impl Character {

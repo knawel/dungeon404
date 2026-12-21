@@ -11,7 +11,7 @@ A floor contains:
 - announcer lines, achievements and loot tables;
 - a knob declaration (see below).
 
-Dialogue is a tree of nodes with conditions (flags, relationships, quest state, items carried, knob values) and effects (typed commands such as give item, start quest, change relationship). Lines can have alternative variants and rewritable slots. Effects are validated on content load, and they run through the same domain commands as everything else.
+Dialogue is a tree of nodes with conditions (flags, relationships, quest state, items carried, knob values) and effects (typed commands such as give item, start quest, change relationship). Lines can have alternative variants and rewritable slots. Effects are validated on content load, and they run through the same domain commands as everything else. The format is documented at the top of `content/floors/intake/dialogue.toml`. A choice is offered only when its conditions hold and every effect can apply, so a committed choice never half-applies. Choosing takes no game time; the open conversation is part of the saved state. Characters remember what the player did to them as journaled memory tags (set by dialogue, and `received:<item>` on a hand-over), and conditions read them. Load-time validation also checks that every node is reachable, every flag and memory read is set somewhere, item gifts are `once`, and every authored quest can be started in conversation.
 
 ## Knobs
 A knob is a named, typed parameter that an authored floor exposes to adaptation. Every knob has a finite domain and a default, and defaults alone must produce a good floor. Initial kinds:

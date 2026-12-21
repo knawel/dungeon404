@@ -1,0 +1,388 @@
+//! Authored dialogue trees (`content/floors/<floor>/dialogue.toml`).
+//!
+//! A tree belongs to one cast member. Conditions read world state and the
+//! speaker's memories; effects are typed and run inside the domain
+//! transaction like any other command. The file header documents the format.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Deserialize;
+
+use super::catalog::{Catalog, ContentError};
+use crate::world::limits;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DialogueTree {
+    /// Cast key of the speaker.
+    pub character: String,
+    /// Entry nodes, tried in order; the last one must have no conditions.
+    pub start: Vec<String>,
+    #[serde(rename = "node")]
+    pub nodes: Vec<NodeDef>,
+}
+
+impl DialogueTree {
+    pub fn node(&self, key: &str) -> Option<&NodeDef> {
+        self.nodes.iter().find(|n| n.key == key)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeDef {
+    /// Unique within the floor.
+    pub key: String,
+    /// Only read when the node is an entry node.
+    #[serde(default)]
+    pub when: Vec<Condition>,
+    /// What the speaker says.
+    pub line: String,
+    #[serde(default, rename = "choice")]
+    pub choices: Vec<ChoiceDef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChoiceDef {
+    /// What the player says.
+    pub text: String,
+    #[serde(default)]
+    pub when: Vec<Condition>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    /// Node to continue at; `None` ends the conversation.
+    #[serde(default)]
+    pub next: Option<String>,
+    /// Offered at most once per campaign.
+    #[serde(default)]
+    pub once: bool,
+}
+
+/// A test over committed state. "Speaker" is the character being talked to.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Condition {
+    /// The player talked to the speaker before this conversation.
+    Met(bool),
+    Flag(String),
+    NotFlag(String),
+    /// A memory the speaker holds about the player.
+    Remembers(String),
+    NotRemembers(String),
+    QuestAvailable(String),
+    QuestActive(String),
+    QuestCompleted(String),
+    QuestFailed(String),
+    /// The player carries an item of this template.
+    HasItem(String),
+    LacksItem(String),
+    /// A cast member or the boss, by key.
+    Alive(String),
+    Dead(String),
+    /// The player knows this authored secret.
+    Knows(String),
+    NotKnows(String),
+    /// The speaker's regard for the player is at least / below this.
+    TrustAtLeast(i8),
+    TrustBelow(i8),
+}
+
+/// A typed consequence of a choice. Each runs as a domain operation.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Effect {
+    SetFlag(String),
+    /// The speaker remembers this about the player.
+    Remember(String),
+    /// Change the speaker's regard for the player.
+    Relationship(i8),
+    /// Activate an available quest the speaker gives.
+    StartQuest(String),
+    /// Hand the speaker's active quest item over and complete the quest.
+    CompleteQuest(String),
+    /// Fail an available or active quest.
+    FailQuest(String),
+    /// The speaker hands the player a new item of this template.
+    GiveItem(String),
+    /// The player hands the speaker an item of this template.
+    TakeItem(String),
+    /// The player learns this authored secret.
+    Reveal(String),
+    /// The speaker becomes hostile; the conversation ends.
+    TurnHostile,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DialogueFile {
+    pub tree: Vec<DialogueTree>,
+}
+
+/// Index of a floor's trees and nodes, built once with the catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DialogueIndex {
+    /// Cast key → index into the trees.
+    by_character: BTreeMap<String, usize>,
+    /// Node key → (tree, node) indices.
+    by_node: BTreeMap<String, (usize, usize)>,
+}
+
+impl DialogueIndex {
+    pub(super) fn build(trees: &[DialogueTree]) -> Result<Self, ContentError> {
+        let mut index = Self::default();
+        for (t, tree) in trees.iter().enumerate() {
+            if index
+                .by_character
+                .insert(tree.character.clone(), t)
+                .is_some()
+            {
+                return Err(ContentError::Duplicate {
+                    kind: "dialogue tree",
+                    key: tree.character.clone(),
+                });
+            }
+            for (n, node) in tree.nodes.iter().enumerate() {
+                if node.key.is_empty() {
+                    return Err(ContentError::Invalid("empty dialogue node key".into()));
+                }
+                if index.by_node.insert(node.key.clone(), (t, n)).is_some() {
+                    return Err(ContentError::Duplicate {
+                        kind: "dialogue node",
+                        key: node.key.clone(),
+                    });
+                }
+            }
+        }
+        Ok(index)
+    }
+
+    pub fn tree_index(&self, character: &str) -> Option<usize> {
+        self.by_character.get(character).copied()
+    }
+
+    pub fn node_index(&self, key: &str) -> Option<(usize, usize)> {
+        self.by_node.get(key).copied()
+    }
+}
+
+/// Text shown to the player must fit and be printable.
+fn check_text(owner: &str, text: &str) -> Result<(), ContentError> {
+    if text.trim().is_empty() || text.chars().count() > limits::MAX_LINE {
+        return Err(ContentError::Invalid(format!(
+            "{owner}: text must be 1..={} characters",
+            limits::MAX_LINE
+        )));
+    }
+    if text.chars().any(crate::world::is_forbidden_char) {
+        return Err(ContentError::Invalid(format!(
+            "{owner}: control characters in text"
+        )));
+    }
+    Ok(())
+}
+
+impl Catalog {
+    pub(super) fn validate_dialogue(&self) -> Result<(), ContentError> {
+        let f = &self.floor;
+        let unknown = |owner: &str, kind: &'static str, key: &str| ContentError::UnknownRef {
+            owner: owner.to_owned(),
+            kind,
+            key: key.to_owned(),
+        };
+        let bad = |msg: String| Err(ContentError::Invalid(msg));
+
+        let mut flags_set = BTreeSet::new();
+        let mut flags_read = Vec::new();
+        let mut started = BTreeSet::new();
+        for tree in &self.dialogue {
+            let speaker = &tree.character;
+            let owner = format!("dialogue {speaker}");
+            if f.cast_member(speaker).is_none() {
+                return Err(unknown(&owner, "cast member", speaker));
+            }
+            let in_tree = |key: &str| tree.node(key).is_some();
+            let Some((last, rest)) = tree.start.split_last() else {
+                return bad(format!("{owner}: no start nodes"));
+            };
+            for key in &tree.start {
+                if !in_tree(key) {
+                    return Err(unknown(&owner, "dialogue node", key));
+                }
+            }
+            if tree.node(last).is_some_and(|n| !n.when.is_empty()) {
+                return bad(format!(
+                    "{owner}: the last start node {last} must have no conditions"
+                ));
+            }
+            let entries: BTreeSet<&str> = tree.start.iter().map(String::as_str).collect();
+            if entries.len() != rest.len() + 1 {
+                return bad(format!("{owner}: duplicate start node"));
+            }
+
+            let mut memories_set = BTreeSet::new();
+            let mut memories_read = Vec::new();
+            for node in &tree.nodes {
+                let at = format!("{owner}/{}", node.key);
+                check_text(&at, &node.line)?;
+                if !node.when.is_empty() && !entries.contains(node.key.as_str()) {
+                    return bad(format!(
+                        "{at}: conditions on a node that is not a start node"
+                    ));
+                }
+                for (i, choice) in node.choices.iter().enumerate() {
+                    let at = format!("{at}#{i}");
+                    check_text(&at, &choice.text)?;
+                    if let Some(next) = &choice.next
+                        && !in_tree(next)
+                    {
+                        return Err(unknown(&at, "dialogue node", next));
+                    }
+                    for c in node.when.iter().chain(&choice.when) {
+                        self.check_condition(&at, c, &mut flags_read, &mut memories_read)?;
+                    }
+                    let mut hostile = false;
+                    for e in &choice.effects {
+                        match e {
+                            Effect::SetFlag(k) => {
+                                flags_set.insert(k.as_str());
+                            }
+                            Effect::Remember(k) => {
+                                memories_set.insert(k.as_str());
+                            }
+                            Effect::Relationship(d) => {
+                                if *d == 0
+                                    || d.unsigned_abs()
+                                        > limits::MAX_RELATIONSHIP_DELTA.unsigned_abs()
+                                {
+                                    return bad(format!("{at}: relationship delta {d}"));
+                                }
+                            }
+                            Effect::StartQuest(k)
+                            | Effect::CompleteQuest(k)
+                            | Effect::FailQuest(k) => {
+                                let q = f
+                                    .quests
+                                    .iter()
+                                    .find(|q| &q.key == k)
+                                    .ok_or_else(|| unknown(&at, "quest", k))?;
+                                let gives = q.giver == *speaker;
+                                if !gives && !matches!(e, Effect::FailQuest(_)) {
+                                    return bad(format!(
+                                        "{at}: only the giver {} can start or complete {k}",
+                                        q.giver
+                                    ));
+                                }
+                                if matches!(e, Effect::StartQuest(_)) {
+                                    started.insert(k.as_str());
+                                }
+                            }
+                            Effect::GiveItem(t) => {
+                                let item = self.require_item(&at, t)?;
+                                if item.quest_target {
+                                    return bad(format!("{at}: cannot give quest item {t}"));
+                                }
+                                if !choice.once {
+                                    return bad(format!(
+                                        "{at}: a choice that gives an item must be once"
+                                    ));
+                                }
+                            }
+                            Effect::TakeItem(t) => {
+                                self.require_item(&at, t)?;
+                            }
+                            Effect::Reveal(k) => {
+                                if !f.secrets.iter().any(|s| &s.key == k) {
+                                    return Err(unknown(&at, "secret", k));
+                                }
+                            }
+                            Effect::TurnHostile => hostile = true,
+                        }
+                    }
+                    if hostile && choice.next.is_some() {
+                        return bad(format!("{at}: turn_hostile ends the conversation"));
+                    }
+                }
+            }
+            // Memories the engine records itself on a hand-over.
+            for m in memories_read {
+                if !memories_set.contains(m) && !m.starts_with("received:") {
+                    return bad(format!("{owner}: memory {m:?} is read but never set"));
+                }
+            }
+
+            // Every node can be reached from an entry (conditions ignored).
+            let mut seen: BTreeSet<&str> = BTreeSet::new();
+            let mut todo: Vec<&str> = tree.start.iter().map(String::as_str).collect();
+            while let Some(key) = todo.pop() {
+                if seen.insert(key)
+                    && let Some(node) = tree.node(key)
+                {
+                    todo.extend(node.choices.iter().filter_map(|c| c.next.as_deref()));
+                }
+            }
+            if let Some(n) = tree.nodes.iter().find(|n| !seen.contains(n.key.as_str())) {
+                return bad(format!("{owner}: node {} is unreachable", n.key));
+            }
+        }
+        for c in &f.cast {
+            if self.dialogue_index.tree_index(&c.key).is_none() {
+                return bad(format!("cast member {} has no dialogue tree", c.key));
+            }
+        }
+        for flag in flags_read {
+            if !flags_set.contains(flag) {
+                return bad(format!("dialogue: flag {flag:?} is read but never set"));
+            }
+        }
+        // Solvability: every authored quest can be started in conversation.
+        for q in &f.quests {
+            if !started.contains(q.key.as_str()) {
+                return bad(format!("quest {} is never started in dialogue", q.key));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_condition<'c>(
+        &self,
+        at: &str,
+        c: &'c Condition,
+        flags: &mut Vec<&'c str>,
+        memories: &mut Vec<&'c str>,
+    ) -> Result<(), ContentError> {
+        let f = &self.floor;
+        let unknown = |kind: &'static str, key: &str| ContentError::UnknownRef {
+            owner: at.to_owned(),
+            kind,
+            key: key.to_owned(),
+        };
+        match c {
+            Condition::Met(_) | Condition::TrustAtLeast(_) | Condition::TrustBelow(_) => {}
+            Condition::Flag(k) | Condition::NotFlag(k) => flags.push(k),
+            Condition::Remembers(k) | Condition::NotRemembers(k) => memories.push(k),
+            Condition::QuestAvailable(k)
+            | Condition::QuestActive(k)
+            | Condition::QuestCompleted(k)
+            | Condition::QuestFailed(k) => {
+                if !f.quests.iter().any(|q| &q.key == k) {
+                    return Err(unknown("quest", k));
+                }
+            }
+            Condition::HasItem(t) | Condition::LacksItem(t) => {
+                self.require_item(at, t)?;
+            }
+            Condition::Alive(k) | Condition::Dead(k) => {
+                if f.cast_member(k).is_none() && f.boss.key != *k {
+                    return Err(unknown("character", k));
+                }
+            }
+            Condition::Knows(k) | Condition::NotKnows(k) => {
+                if !f.secrets.iter().any(|s| &s.key == k) {
+                    return Err(unknown("secret", k));
+                }
+            }
+        }
+        Ok(())
+    }
+}

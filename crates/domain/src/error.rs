@@ -21,6 +21,14 @@ pub enum DomainError {
     NotAdjacent(CharacterId),
     #[error("character {0} is hostile")]
     Hostile(CharacterId),
+    #[error("{0} has nothing to say")]
+    NothingToSay(CharacterId),
+    #[error("finish the conversation first")]
+    InConversation,
+    #[error("you are not in a conversation")]
+    NotInConversation,
+    #[error("there is no option {0}")]
+    NoSuchOption(u8),
     #[error("the player has been defeated")]
     PlayerDefeated,
     #[error("this floor is complete")]

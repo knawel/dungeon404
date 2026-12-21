@@ -4,7 +4,7 @@ use dungeon404_domain::content;
 use dungeon404_domain::*;
 
 mod common;
-use common::{campaign, cast, goto};
+use common::{campaign, cast, goto, say, talk_to};
 
 fn act(w: &mut World, c: PlayerCommand) -> Result<Committed, DomainError> {
     w.execute(&Command::Player(c))
@@ -143,6 +143,16 @@ fn retrieve_quest_completes_and_awards_xp() {
     };
     assert_eq!(w.map().location_at(at).map(|l| l.id), Some(location));
 
+    // Handing over the ledger does nothing until the clerk asks for it.
+    talk_to(&mut w, "clerk");
+    say(&mut w, "What kind of favour?");
+    let c = say(&mut w, "Fine.");
+    assert!(
+        c.events
+            .contains(&DomainEvent::QuestStarted { quest: quest.id })
+    );
+    assert!(w.conversation().is_none());
+
     // A second quest from the same giver is refused.
     let again = offer(&w, "again", "sealed_report", quest.giver, RewardTier::Minor);
     assert!(matches!(
@@ -200,12 +210,12 @@ fn quest_rules_reject_bad_offers() {
         RewardTier::Minor,
     );
     assert!(rejected(&mut w, c));
-    // Budget: the authored quests use 35 of 100 XP; a major quest fits, but
-    // then the active-quest limit (3) is reached.
+    // Budget: the authored quests reserve 35 of 100 XP even before they are
+    // handed out; a major quest fits once, a second does not.
     let c = offer(&w, "d", "sealed_report", broker, RewardTier::Major);
     w.execute(&c).expect("within budget");
     let guard = cast(&w, "guard");
-    let c = offer(&w, "e", "signed_waiver", guard, RewardTier::Minor);
+    let c = offer(&w, "e", "signed_waiver", guard, RewardTier::Major);
     assert!(rejected(&mut w, c));
 }
 

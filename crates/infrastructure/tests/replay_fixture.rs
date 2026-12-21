@@ -43,9 +43,10 @@ fn record_scenario() -> Fixture {
         .entries_after(campaign.id, WorldRevision::GENESIS)
         .expect("entries");
     Fixture {
-        description: "M2 replay fixture (authored floor, seeded layout): four mock \
-                      conversations, both authored quests, pathfinding and combat including \
-                      the boss, with seed 404. Replayed without any provider."
+        description: "M2 replay fixture (authored floor and dialogue, seeded layout): one \
+                      conversation with each cast member, the clue, both quests started and \
+                      handed in through dialogue, a sponsor gift, pathfinding and combat, with \
+                      seed 404. No provider is involved."
             .into(),
         campaign,
         final_hash: s.world().state_hash().expect("hash"),
@@ -78,8 +79,13 @@ fn fixture_replays_without_provider() {
     let (world, report) = replay(&fixture.campaign, &fixture.entries).expect("replay");
     assert_eq!(report.final_hash, fixture.final_hash);
     assert_eq!(report.entries, fixture.entries.len());
-    // Generated identity persisted through replay.
-    assert!(world.characters().any(|c| c.archetype.as_str() == "clerk"));
+    // Authored dialogue left its marks: memories, flags and a gift.
+    assert!(
+        world
+            .character_by_key("clerk")
+            .is_some_and(|c| c.memories.contains("kept_secret"))
+    );
+    assert!(world.has_flag("glimmer_sponsored"));
     assert!(world.facts().any(|f| world.player_knows(f.id)));
     assert!(world.is_floor_completed());
     assert!(world.quests().all(|q| q.status == QuestStatus::Completed));

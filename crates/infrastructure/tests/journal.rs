@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use dungeon404_application::{
     AppError, BeatPolicy, GameSession, JournalStore, NarrativeOutcome, RequestStatus, StoreError,
 };
-use dungeon404_domain::{CharacterId, Direction, DomainEvent, PlayerCommand, RequestId};
+use dungeon404_domain::{
+    CharacterId, Direction, DomainEvent, PlayerCommand, QuestStatus, RequestId,
+};
 use dungeon404_infrastructure::{MockProvider, ScriptedProvider, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError};
 
@@ -98,45 +100,64 @@ fn clerk_id(s: &GameSession<SqliteJournal>) -> CharacterId {
     s.world().character_by_key("clerk").expect("clerk").id
 }
 
+/// Take the available dialogue choice whose text starts with `prefix`.
+fn say(s: &mut GameSession<SqliteJournal>, prefix: &str) {
+    let option = s
+        .world()
+        .dialogue_options()
+        .into_iter()
+        .find(|o| o.text.starts_with(prefix))
+        .unwrap_or_else(|| panic!("no choice {prefix:?}"))
+        .option;
+    let out = s
+        .execute_player(PlayerCommand::Choose { option })
+        .expect("choose");
+    assert!(out.triggers.is_empty(), "authored dialogue needs no model");
+}
+
 #[test]
-fn mock_dialogue_commits_and_reloads() {
+fn authored_dialogue_commits_and_reloads_mid_conversation() {
     let path = temp_db("reload");
     let hash_before = {
         let mut s = file_session(&path, 77);
         let clerk = clerk_id(&s);
         let pos = s.world().character(clerk).expect("clerk").position;
         approach(&mut s, pos);
-        for _ in 0..4 {
-            let outcome = s
-                .execute_player(PlayerCommand::Talk { target: clerk })
-                .expect("talk");
-            assert_eq!(
-                outcome.triggers,
-                vec![NarrativePurpose::Dialogue { speaker: clerk }]
-            );
-            let beat = s
-                .run_beat(&MockProvider, outcome.triggers[0].clone())
-                .expect("beat");
-            assert!(matches!(beat, NarrativeOutcome::Accepted(_)), "{beat:?}");
-        }
-        // The mock's fourth conversation reveals the clerk's authored secret.
-        let secret = s.world().facts().next().expect("secret").id;
-        assert!(s.world().player_knows(secret));
+        let out = s
+            .execute_player(PlayerCommand::Talk { target: clerk })
+            .expect("talk");
+        assert!(out.triggers.is_empty(), "authored dialogue needs no model");
+        say(&mut s, "What kind of favour?");
+        say(&mut s, "Fine.");
+        assert_eq!(
+            s.world().quest_by_key("ledger").map(|q| q.status),
+            Some(QuestStatus::Active)
+        );
+        // Talk again and stop halfway: the save holds the open conversation.
+        s.execute_player(PlayerCommand::Talk { target: clerk })
+            .expect("talk");
+        assert!(s.world().conversation().is_some());
         s.verify_journal().expect("journal replays");
         s.world().state_hash().expect("hash")
     };
-    let reopened = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
+    let mut reopened = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
         .expect("open")
         .expect("campaign exists");
     assert_eq!(reopened.world().state_hash().expect("hash"), hash_before);
-    // Accepted output is stored verbatim for audit.
+    assert!(
+        reopened
+            .world()
+            .current_node()
+            .is_some_and(|n| n.line.starts_with("Any luck with my ledger?"))
+    );
+    say(&mut reopened, "Still looking.");
+    assert!(reopened.world().conversation().is_none());
+    // No model output was needed or stored.
     let outputs = reopened
         .store()
         .accepted_outputs(reopened.campaign().id)
         .expect("outputs");
-    // Four conversations; the authored floor needs no model output.
-    assert_eq!(outputs.len(), 4);
-    assert!(outputs[0].1.contains("dialogue"));
+    assert!(outputs.is_empty());
 }
 
 #[test]

@@ -35,6 +35,13 @@ pub enum PlayerCommand {
     },
     /// Leave the floor through the exit (requires the exit condition).
     Descend,
+    /// Take the `option`-th available choice of the current conversation
+    /// (see `World::dialogue_options`). Takes no game time.
+    Choose {
+        option: u8,
+    },
+    /// End the current conversation. Takes no game time.
+    Leave,
 }
 
 /// Temporary reference scoped to one narrative batch (e.g. `@clerk`).

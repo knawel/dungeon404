@@ -222,6 +222,20 @@ impl App {
             }
             return;
         }
+        if self.session.world().conversation().is_some() {
+            match code {
+                KeyCode::Char('q') => self.quit = true,
+                KeyCode::Esc | KeyCode::Char('0') => self.execute(PlayerCommand::Leave),
+                KeyCode::Char(c @ '1'..='9') => {
+                    let n = c.to_digit(10).and_then(|d| u8::try_from(d).ok());
+                    if let Some(option) = n.and_then(|n| n.checked_sub(1)) {
+                        self.execute(PlayerCommand::Choose { option });
+                    }
+                }
+                _ => self.status = "Choose 1-9, or Esc to walk away.".into(),
+            }
+            return;
+        }
         if let Some(action) = self.item_prompt.take() {
             if let Some(command) = self.item_command(action, code) {
                 self.execute(command);
@@ -362,6 +376,8 @@ impl App {
         } else if self.beat.is_some() {
             let spin = SPINNER[self.tick / 4 % SPINNER.len()];
             format!("{spin} The story is being written... (Esc skips)")
+        } else if self.session.world().conversation().is_some() {
+            "1-9 choose · Esc walk away · q quit".to_owned()
         } else if self.session.world().is_floor_completed() {
             "Floor complete. Press q to quit (the journal is saved).".to_owned()
         } else if self.session.world().player().is_defeated() {
@@ -374,6 +390,7 @@ impl App {
             Paragraph::new(help).style(Style::new().fg(Color::Yellow)),
             footer,
         );
+        draw_conversation(frame, map_area, world);
         if self.approval.is_some()
             && let Some(budget) = &self.budget
         {
@@ -530,6 +547,40 @@ fn draw_dialog(frame: &mut Frame, title: &str, lines: Vec<Line<'static>>) {
     );
 }
 
+/// The open conversation, drawn over the map: the speaker's line and the
+/// numbered choices on offer. The log keeps the transcript.
+fn draw_conversation(frame: &mut Frame, area: ratatui::layout::Rect, world: &World) {
+    let (Some(conv), Some(node)) = (world.conversation(), world.current_node()) else {
+        return;
+    };
+    let speaker = world
+        .character(conv.with)
+        .map_or("Someone", |c| c.identity.name.as_str())
+        .to_owned();
+    let mut lines = vec![Line::from(node.line.clone()), Line::from("")];
+    for o in world.dialogue_options() {
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{}. ", u16::from(o.option) + 1),
+                Style::new().fg(Color::Yellow),
+            ),
+            Span::raw(o.text),
+        ]));
+    }
+    lines.push(Line::styled(
+        "Esc. (walk away)",
+        Style::new().fg(Color::DarkGray),
+    ));
+    let rect = area.inner(ratatui::layout::Margin::new(2, 1));
+    frame.render_widget(Clear, rect);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: true })
+            .block(Block::bordered().title(speaker)),
+        rect,
+    );
+}
+
 fn glyph(c: &Character) -> char {
     if !c.is_alive() {
         return '%';
@@ -581,4 +632,62 @@ fn map_lines(world: &World) -> Vec<Line<'static>> {
             Line::from(spans)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dungeon404_domain::Command;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    fn screen(world: &World) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(70, 20)).expect("terminal");
+        terminal
+            .draw(|f| draw_conversation(f, f.area(), world))
+            .expect("draw");
+        let buffer = terminal.backend().buffer();
+        (0..buffer.area.height)
+            .map(|y| {
+                (0..buffer.area.width)
+                    .map(|x| buffer[(x, y)].symbol())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn conversation_panel_shows_line_and_numbered_choices() {
+        let mut world = World::new_campaign(31).expect("campaign");
+        assert!(
+            screen(&world).trim().is_empty(),
+            "nothing drawn outside talk"
+        );
+        let clerk = world.character_by_key("clerk").expect("clerk").id;
+        for _ in 0..300 {
+            let at = world.character(clerk).expect("clerk").position;
+            let me = world.player().position;
+            let hostile = Direction::ALL.into_iter().find(|d| {
+                me.step(*d)
+                    .and_then(|p| world.living_character_at(p))
+                    .is_some_and(Character::is_hostile)
+            });
+            let Some(dir) = hostile.or_else(|| world.step_toward_adjacent(at)) else {
+                break;
+            };
+            world
+                .execute(&Command::Player(PlayerCommand::Move { dir }))
+                .expect("step");
+        }
+        world
+            .execute(&Command::Player(PlayerCommand::Talk { target: clerk }))
+            .expect("talk");
+        let text = screen(&world);
+        assert!(text.contains("Wendeline Prisk"), "{text}");
+        assert!(text.contains("Welcome to Intake!"), "{text}");
+        assert!(text.contains("1. What kind of favour?"), "{text}");
+        assert!(text.contains("2. I don't do favours"), "{text}");
+        assert!(text.contains("Esc. (walk away)"), "{text}");
+    }
 }

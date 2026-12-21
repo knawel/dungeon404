@@ -51,3 +51,32 @@ pub fn goto(w: &mut World, target: Pos, adjacent: bool) {
     }
     panic!("never arrived");
 }
+
+/// Walk up to the authored character `key` and start a conversation.
+pub fn talk_to(w: &mut World, key: &str) -> Committed {
+    let id = cast(w, key);
+    let at = w.character(id).expect("character").position;
+    goto(w, at, true);
+    w.execute(&Command::Player(PlayerCommand::Talk { target: id }))
+        .unwrap_or_else(|e| panic!("talk to {key}: {e}"))
+}
+
+/// Take the available dialogue choice whose text starts with `prefix`.
+pub fn say(w: &mut World, prefix: &str) -> Committed {
+    let options = w.dialogue_options();
+    let option = options
+        .iter()
+        .find(|o| o.text.starts_with(prefix))
+        .unwrap_or_else(|| {
+            let texts: Vec<_> = options.iter().map(|o| o.text).collect();
+            panic!("no choice {prefix:?} among {texts:?}")
+        })
+        .option;
+    w.execute(&Command::Player(PlayerCommand::Choose { option }))
+        .unwrap_or_else(|e| panic!("choose {prefix:?}: {e}"))
+}
+
+/// The line the speaker says at the current node.
+pub fn line(w: &World) -> &'static str {
+    w.current_node().map_or("", |n| n.line.as_str())
+}

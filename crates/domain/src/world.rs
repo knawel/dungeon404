@@ -10,7 +10,8 @@ use crate::command::{
     CharRef, Command, FactRef, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef,
     PlayerCommand, TempRef,
 };
-use crate::content::{self, Archetype};
+use crate::content::{self, Archetype, Effect};
+use crate::dialogue::{Conversation, choice_key};
 use crate::error::DomainError;
 use crate::event::DomainEvent;
 use crate::geometry::{Direction, Pos};
@@ -105,6 +106,14 @@ pub struct World {
     exit_pass: String,
     floor_completed: bool,
     rng_combat: RngStream,
+    /// Floor-wide story flags set by dialogue effects.
+    #[serde(default)]
+    flags: BTreeSet<String>,
+    /// Authored choices taken so far (`node#index`), for `once` choices.
+    #[serde(default)]
+    taken_choices: BTreeSet<String>,
+    #[serde(default)]
+    conversation: Option<Conversation>,
 }
 
 impl World {
@@ -211,7 +220,8 @@ impl World {
                         mechanics: mechanics_from(drone),
                         faction: None,
                         position,
-                    interactions: 0,
+                        interactions: 0,
+                        memories: BTreeSet::new(),
                     },
                 );
             }
@@ -248,6 +258,9 @@ impl World {
             exit_pass: content::floor().exit_pass.clone(),
             floor_completed: false,
             rng_combat: RngStream::new(seed, StreamKind::Combat),
+            flags: BTreeSet::new(),
+            taken_choices: BTreeSet::new(),
+            conversation: None,
         }
     }
 
@@ -387,6 +400,22 @@ impl World {
     pub fn exit_unlocked(&self) -> bool {
         self.inventory().any(|i| i.template == self.exit_pass)
     }
+    pub fn flags(&self) -> impl Iterator<Item = &str> {
+        self.flags.iter().map(String::as_str)
+    }
+
+    pub fn has_flag(&self, flag: &str) -> bool {
+        self.flags.contains(flag)
+    }
+
+    pub(crate) fn choice_taken(&self, key: &str) -> bool {
+        self.taken_choices.contains(key)
+    }
+
+    pub(crate) fn conversation_state(&self) -> Option<&Conversation> {
+        self.conversation.as_ref()
+    }
+
     pub fn committed_request_count(&self) -> usize {
         self.committed_requests.len()
     }
@@ -579,10 +608,7 @@ impl World {
                 self.quests.insert(quest.id, quest.clone());
             }
             DomainEvent::QuestCompleted { quest } => {
-                self.quests
-                    .get_mut(quest)
-                    .ok_or_else(|| DomainError::Corrupt(format!("unknown quest {quest}")))?
-                    .status = QuestStatus::Completed;
+                self.set_quest_status(*quest, QuestStatus::Completed)?;
             }
             DomainEvent::FloorCompleted => self.floor_completed = true,
             DomainEvent::CluePlaced { item } => {
@@ -592,10 +618,52 @@ impl World {
                 self.items.insert(item.id, item.clone());
             }
             DomainEvent::ClueRead { .. } => {}
+            DomainEvent::DialogueNodeEntered { with, node } => {
+                self.conversation = Some(Conversation {
+                    with: *with,
+                    node: node.clone(),
+                });
+            }
+            DomainEvent::DialogueChoiceMade { node, choice, .. } => {
+                self.taken_choices.insert(choice_key(node, *choice));
+            }
+            DomainEvent::ConversationEnded { .. } => self.conversation = None,
+            DomainEvent::FlagSet { flag } => {
+                self.flags.insert(flag.clone());
+            }
+            DomainEvent::MemoryRecorded { character, memory } => {
+                self.character_mut(*character)?
+                    .memories
+                    .insert(memory.clone());
+            }
+            DomainEvent::QuestStarted { quest } => {
+                self.set_quest_status(*quest, QuestStatus::Active)?
+            }
+            DomainEvent::QuestFailed { quest } => {
+                self.set_quest_status(*quest, QuestStatus::Failed)?
+            }
+            DomainEvent::ItemReceived { item, .. } => {
+                if self.items.contains_key(&item.id) {
+                    return Err(DomainError::Corrupt("duplicate item".into()));
+                }
+                self.items.insert(item.id, item.clone());
+            }
+            DomainEvent::CharacterTurnedHostile { id } => {
+                self.character_mut(*id)?.mechanics.policy =
+                    crate::character::ActionPolicy::HostileMelee;
+            }
             DomainEvent::NarrativePresented { request, .. } => {
                 self.committed_requests.insert(request.clone());
             }
         }
+        Ok(())
+    }
+
+    fn set_quest_status(&mut self, id: QuestId, status: QuestStatus) -> Result<(), DomainError> {
+        self.quests
+            .get_mut(&id)
+            .ok_or_else(|| DomainError::Corrupt(format!("unknown quest {id}")))?
+            .status = status;
         Ok(())
     }
 
@@ -714,7 +782,15 @@ impl Tx<'_> {
         if self.world.floor_completed {
             return Err(DomainError::FloorCompleted);
         }
+        // Conversations take no game time and hold the player until left.
         match command {
+            PlayerCommand::Choose { option } => return self.choose(*option),
+            PlayerCommand::Leave => return self.leave(),
+            _ if self.world.conversation.is_some() => return Err(DomainError::InConversation),
+            _ => {}
+        }
+        match command {
+            PlayerCommand::Choose { .. } | PlayerCommand::Leave => {}
             PlayerCommand::Move { dir } => self.player_move(*dir)?,
             PlayerCommand::Wait => self.emit(DomainEvent::PlayerWaited)?,
             PlayerCommand::Talk { target } => self.talk(*target)?,
@@ -821,7 +897,9 @@ impl Tx<'_> {
         if !c.position.is_adjacent(self.world.player.position) {
             return Err(DomainError::NotAdjacent(to));
         }
+        let template = self.carried(item)?.template.clone();
         self.emit(DomainEvent::ItemGiven { item, to })?;
+        self.remember(to, &format!("received:{template}"))?;
         let completed: Vec<(QuestId, u32)> = self
             .world
             .quests
@@ -875,7 +953,197 @@ impl Tx<'_> {
         if !c.position.is_adjacent(self.world.player.position) {
             return Err(DomainError::NotAdjacent(target));
         }
-        self.emit(DomainEvent::ConversationStarted { with: target })
+        let entry = self
+            .world
+            .entry_node(c)
+            .ok_or(DomainError::NothingToSay(target))?;
+        self.emit(DomainEvent::ConversationStarted { with: target })?;
+        self.enter_node(target, &entry.key)
+    }
+
+    /// Move the conversation to `node`: the speaker says its line, and the
+    /// conversation ends there if nothing is left to choose.
+    fn enter_node(&mut self, with: CharacterId, node: &str) -> Result<(), DomainError> {
+        let (_, def) = content::catalog()
+            .dialogue_node(node)
+            .ok_or_else(|| DomainError::Corrupt(format!("unknown dialogue node {node}")))?;
+        self.emit(DomainEvent::DialogueNodeEntered {
+            with,
+            node: def.key.clone(),
+        })?;
+        self.emit(DomainEvent::DialogueSpoken {
+            speaker: with,
+            line: def.line.clone(),
+        })?;
+        let speaker = self
+            .world
+            .character(with)
+            .ok_or(DomainError::UnknownCharacter(with))?;
+        if self.world.available_choices(speaker, def).is_empty() {
+            self.emit(DomainEvent::ConversationEnded { with })?;
+        }
+        Ok(())
+    }
+
+    fn leave(&mut self) -> Result<(), DomainError> {
+        let with = self
+            .world
+            .conversation
+            .as_ref()
+            .ok_or(DomainError::NotInConversation)?
+            .with;
+        self.emit(DomainEvent::ConversationEnded { with })
+    }
+
+    fn choose(&mut self, option: u8) -> Result<(), DomainError> {
+        let conv = self
+            .world
+            .conversation
+            .clone()
+            .ok_or(DomainError::NotInConversation)?;
+        let with = conv.with;
+        let node = self
+            .world
+            .current_node()
+            .ok_or_else(|| DomainError::Corrupt(format!("unknown dialogue node {}", conv.node)))?;
+        let speaker = self
+            .world
+            .character(with)
+            .ok_or(DomainError::UnknownCharacter(with))?;
+        let (choice, def) = self
+            .world
+            .available_choices(speaker, node)
+            .get(usize::from(option))
+            .copied()
+            .ok_or(DomainError::NoSuchOption(option))?;
+        self.emit(DomainEvent::DialogueChoiceMade {
+            with,
+            node: node.key.clone(),
+            choice,
+            text: def.text.clone(),
+        })?;
+        for effect in &def.effects {
+            self.dialogue_effect(with, effect)?;
+        }
+        let still_friendly = self
+            .world
+            .character(with)
+            .is_some_and(|c| c.is_alive() && !c.is_hostile());
+        match &def.next {
+            Some(next) if still_friendly => self.enter_node(with, next),
+            _ => self.emit(DomainEvent::ConversationEnded { with }),
+        }
+    }
+
+    /// Run one authored effect. Availability was checked when the choice was
+    /// offered; it is checked again here so a bug cannot half-apply a choice.
+    fn dialogue_effect(&mut self, with: CharacterId, effect: &Effect) -> Result<(), DomainError> {
+        let speaker = self
+            .world
+            .character(with)
+            .ok_or(DomainError::UnknownCharacter(with))?;
+        if !self.world.effect_applicable(speaker, effect) {
+            return Err(DomainError::Corrupt(format!(
+                "dialogue effect no longer applies: {effect:?}"
+            )));
+        }
+        let quest_id = |w: &World, key: &str| {
+            w.quest_by_key(key)
+                .map(|q| q.id)
+                .ok_or_else(|| DomainError::Corrupt(format!("no quest {key}")))
+        };
+        match effect {
+            Effect::SetFlag(flag) => {
+                if !self.world.has_flag(flag) {
+                    self.emit(DomainEvent::FlagSet { flag: flag.clone() })?;
+                }
+                Ok(())
+            }
+            Effect::Remember(memory) => self.remember(with, memory),
+            Effect::Relationship(delta) => {
+                let from = Party::Character(with);
+                let value = self
+                    .world
+                    .relationship(from, Party::Player)
+                    .saturating_add(*delta)
+                    .clamp(Relationship::MIN, Relationship::MAX);
+                self.emit(DomainEvent::RelationshipChanged {
+                    from,
+                    to: Party::Player,
+                    delta: *delta,
+                    value,
+                })
+            }
+            Effect::StartQuest(key) => {
+                let quest = quest_id(self.world, key)?;
+                self.emit(DomainEvent::QuestStarted { quest })
+            }
+            Effect::CompleteQuest(key) => {
+                let quest = quest_id(self.world, key)?;
+                let item = self
+                    .world
+                    .quest(quest)
+                    .map(|q| match q.primitive {
+                        QuestPrimitive::Retrieve { item, .. } => item,
+                    })
+                    .ok_or_else(|| DomainError::Corrupt(format!("no quest {key}")))?;
+                self.give(item, with)
+            }
+            Effect::FailQuest(key) => {
+                let quest = quest_id(self.world, key)?;
+                self.emit(DomainEvent::QuestFailed { quest })
+            }
+            Effect::GiveItem(template) => {
+                let id = next_key(&self.world.items, ItemId::get)
+                    .map(ItemId::new)
+                    .ok_or(DomainError::Overflow("item id"))?;
+                self.emit(DomainEvent::ItemReceived {
+                    item: Item {
+                        id,
+                        template: template.clone(),
+                        location: ItemLocation::Player,
+                        inscription: None,
+                    },
+                    from: with,
+                })
+            }
+            Effect::TakeItem(template) => {
+                let item = self
+                    .world
+                    .inventory()
+                    .find(|i| i.template == *template)
+                    .map(|i| i.id)
+                    .ok_or_else(|| DomainError::Corrupt(format!("no {template} carried")))?;
+                self.give(item, with)
+            }
+            Effect::Reveal(key) => {
+                let fact = self
+                    .world
+                    .facts()
+                    .find(|f| f.key.as_deref() == Some(key.as_str()))
+                    .map(|f| f.id)
+                    .ok_or_else(|| DomainError::Corrupt(format!("no secret {key}")))?;
+                if !self.world.player_knows(fact) {
+                    self.emit(DomainEvent::FactRevealedToPlayer { fact })?;
+                }
+                Ok(())
+            }
+            Effect::TurnHostile => self.emit(DomainEvent::CharacterTurnedHostile { id: with }),
+        }
+    }
+
+    fn remember(&mut self, character: CharacterId, memory: &str) -> Result<(), DomainError> {
+        let known = self
+            .world
+            .character(character)
+            .is_some_and(|c| c.memories.contains(memory));
+        if known {
+            return Ok(());
+        }
+        self.emit(DomainEvent::MemoryRecorded {
+            character,
+            memory: memory.to_owned(),
+        })
     }
 
     fn stats(&self, party: Party) -> Result<CombatStats, DomainError> {
@@ -1164,7 +1432,15 @@ impl Tx<'_> {
                 }
                 let location = self.resolve_location(location)?;
                 let giver = self.resolve_char(giver, true)?;
-                self.offer_quest(None, giver, item_template, location, *reward, provenance)?;
+                self.offer_quest(
+                    None,
+                    giver,
+                    item_template,
+                    location,
+                    *reward,
+                    QuestStatus::Active,
+                    provenance,
+                )?;
                 if let Some(t) = temp {
                     self.temps.insert(t.clone(), Resolved::Quest);
                 }
@@ -1291,6 +1567,7 @@ impl Tx<'_> {
                 &q.item,
                 location,
                 q.reward,
+                QuestStatus::Available,
                 &provenance,
             )?;
         }
@@ -1347,6 +1624,7 @@ impl Tx<'_> {
             faction,
             position,
             interactions: 0,
+            memories: BTreeSet::new(),
         };
         self.emit(DomainEvent::CharacterIntroduced {
             temp: TempRef(format!("@{}", key.unwrap_or("authored"))),
@@ -1354,6 +1632,8 @@ impl Tx<'_> {
         })
     }
 
+    // Slice 5 retires the narrative caller and with it most of these.
+    #[allow(clippy::too_many_arguments)]
     fn offer_quest(
         &mut self,
         key: Option<&str>,
@@ -1361,6 +1641,7 @@ impl Tx<'_> {
         item_template: &str,
         location: LocationId,
         reward: crate::quest::RewardTier,
+        status: QuestStatus,
         provenance: &Provenance,
     ) -> Result<(), DomainError> {
         let g = self
@@ -1425,7 +1706,7 @@ impl Tx<'_> {
                     location,
                 },
                 reward,
-                status: QuestStatus::Active,
+                status,
                 provenance: provenance.clone(),
             },
             item: Item {
