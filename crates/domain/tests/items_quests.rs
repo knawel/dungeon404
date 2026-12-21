@@ -4,7 +4,7 @@ use dungeon404_domain::content;
 use dungeon404_domain::*;
 
 mod common;
-use common::{campaign, cast, goto, say, talk_to};
+use common::{campaign, goto, say, talk_to};
 
 fn act(w: &mut World, c: PlayerCommand) -> Result<Committed, DomainError> {
     w.execute(&Command::Player(c))
@@ -113,25 +113,6 @@ fn inventory_pickup_drop_use_and_capacity() {
     assert_eq!(w.inventory().count(), 0);
 }
 
-fn offer(w: &World, id: &str, template: &str, giver: CharacterId, reward: RewardTier) -> Command {
-    let archive = w
-        .map()
-        .location_by_affordance(map::Affordance::Archive)
-        .expect("archive")
-        .id;
-    common::batch(
-        w,
-        id,
-        vec![NarrativeCommand::OfferQuest {
-            temp: None,
-            giver: CharRef::Id(giver),
-            item_template: template.into(),
-            location: LocationRef::Id(archive),
-            reward,
-        }],
-    )
-}
-
 #[test]
 fn retrieve_quest_completes_and_awards_xp() {
     let mut w = campaign(4);
@@ -152,13 +133,6 @@ fn retrieve_quest_completes_and_awards_xp() {
             .contains(&DomainEvent::QuestStarted { quest: quest.id })
     );
     assert!(w.conversation().is_none());
-
-    // A second quest from the same giver is refused.
-    let again = offer(&w, "again", "sealed_report", quest.giver, RewardTier::Minor);
-    assert!(matches!(
-        w.execute(&again),
-        Err(DomainError::InvalidNarrative(_))
-    ));
 
     goto(&mut w, at, false);
     act(&mut w, PlayerCommand::PickUp).expect("pick up ledger");
@@ -186,37 +160,6 @@ fn retrieve_quest_completes_and_awards_xp() {
         w.item(item).map(|i| i.location),
         Some(ItemLocation::Character { id: quest.giver })
     );
-}
-
-#[test]
-fn quest_rules_reject_bad_offers() {
-    let mut w = campaign(5);
-    let rejected =
-        |w: &mut World, c: Command| matches!(w.execute(&c), Err(DomainError::InvalidNarrative(_)));
-    // Generic enemies and the boss cannot give quests.
-    let drone = CharacterId::new(1);
-    let c = offer(&w, "a", "sealed_report", drone, RewardTier::Minor);
-    assert!(rejected(&mut w, c));
-    let boss = cast(&w, &content::floor().boss.key);
-    let c = offer(&w, "b", "sealed_report", boss, RewardTier::Minor);
-    assert!(rejected(&mut w, c));
-    // Non-quest items cannot be targets.
-    let broker = cast(&w, "broker");
-    let c = offer(
-        &w,
-        "c",
-        &content::floor().exit_pass,
-        broker,
-        RewardTier::Minor,
-    );
-    assert!(rejected(&mut w, c));
-    // Budget: the authored quests reserve 35 of 100 XP even before they are
-    // handed out; a major quest fits once, a second does not.
-    let c = offer(&w, "d", "sealed_report", broker, RewardTier::Major);
-    w.execute(&c).expect("within budget");
-    let guard = cast(&w, "guard");
-    let c = offer(&w, "e", "signed_waiver", guard, RewardTier::Major);
-    assert!(rejected(&mut w, c));
 }
 
 #[test]

@@ -455,17 +455,6 @@ impl App {
                 status
             )));
         }
-        let threads: Vec<_> = world.threads().collect();
-        if !threads.is_empty() {
-            lines.push(Line::from(""));
-            lines.push(Line::styled(
-                "Concerns",
-                Style::new().add_modifier(Modifier::BOLD),
-            ));
-            for t in threads {
-                lines.push(Line::from(format!("- {}", t.stakes)));
-            }
-        }
         lines.push(Line::from(""));
         lines.push(Line::styled(
             format!("Narrative: {}", self.worker.provider_name()),

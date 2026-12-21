@@ -59,24 +59,9 @@ numeric_id!(
     "k"
 );
 numeric_id!(
-    /// A belief held by a character; may be false.
-    BeliefId,
-    "b"
-);
-numeric_id!(
-    /// Open narrative thread.
-    ThreadId,
-    "t"
-);
-numeric_id!(
     /// Named map region.
     LocationId,
     "l"
-);
-numeric_id!(
-    /// Scheduled NPC intention (contract only in M0).
-    IntentId,
-    "i"
 );
 numeric_id!(
     /// A physical item instance.

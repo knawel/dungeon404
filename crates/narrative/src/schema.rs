@@ -15,73 +15,22 @@ use serde_json::{Value, json};
 
 use crate::purpose::NarrativePurpose;
 
-/// Intent types the schema offers for `purpose`. A subset of what the
-/// validator permits: dialogue does not offer quests in schema v1 because
-/// the actor's context carries no item catalogue.
-pub fn intent_types(purpose: &NarrativePurpose) -> &'static [&'static str] {
-    match purpose {
-        NarrativePurpose::Dialogue { .. } => &[
-            "dialogue",
-            "add_belief",
-            "adjust_relationship",
-            "reveal_fact",
-        ],
-    }
-}
-
 /// Schema name sent with the request (`[A-Za-z0-9_-]`, at most 64 chars).
 pub fn schema_name(purpose: &NarrativePurpose) -> String {
     format!("dungeon404_{}_v{}", purpose.label(), crate::SCHEMA_VERSION)
 }
 
 /// The strict body schema for `purpose`, or `None` if the purpose is not
-/// supported in this milestone.
+/// supported in this milestone. The floor adjustment's schema arrives in
+/// M3, built from the helpers below.
 pub fn body_schema(purpose: &NarrativePurpose) -> Option<Value> {
-    if !purpose.is_supported() {
-        return None;
+    match purpose {
+        NarrativePurpose::FloorAdjustment => None,
     }
-    let intents: Vec<Value> = intent_types(purpose)
-        .iter()
-        .map(|t| intent_schema(t))
-        .collect();
-    let intents = json!({"type": "array", "items": {"anyOf": intents}});
-    Some(object(&[
-        (
-            "presentation",
-            described(
-                string(),
-                "Player-facing narration, shown only after the engine accepts the proposal.",
-            ),
-        ),
-        ("intents", intents),
-    ]))
 }
 
-fn intent_schema(kind: &str) -> Value {
-    let ty = ("type", json!({"type": "string", "enum": [kind]}));
-    let fields: Vec<(&str, Value)> = match kind {
-        "reveal_fact" => vec![("fact", string())],
-        "add_belief" => vec![("holder", string()), ("statement", string())],
-        "adjust_relationship" => vec![
-            ("from", string()),
-            ("to", string()),
-            ("delta", json!({"type": "integer"})),
-        ],
-        "dialogue" => vec![("speaker", string()), ("line", string())],
-        "offer_quest" => vec![
-            ("ref", nullable_string()),
-            ("giver", string()),
-            ("primitive", enumeration(&["retrieve"])),
-            ("item", string()),
-            ("location", string()),
-            ("reward_tier", enumeration(&["minor", "standard", "major"])),
-        ],
-        other => unreachable!("no schema for intent type {other}"),
-    };
-    object(&std::iter::once(ty).chain(fields).collect::<Vec<_>>())
-}
-
-fn object(fields: &[(&str, Value)]) -> Value {
+/// A strict object: every field required, nothing else allowed.
+pub fn object(fields: &[(&str, Value)]) -> Value {
     let properties: serde_json::Map<String, Value> = fields
         .iter()
         .map(|(k, v)| ((*k).to_owned(), v.clone()))
@@ -95,19 +44,19 @@ fn object(fields: &[(&str, Value)]) -> Value {
     })
 }
 
-fn string() -> Value {
+pub fn string() -> Value {
     json!({"type": "string"})
 }
 
-fn nullable_string() -> Value {
+pub fn nullable_string() -> Value {
     json!({"type": ["string", "null"]})
 }
 
-fn enumeration(values: &[&str]) -> Value {
+pub fn enumeration(values: &[&str]) -> Value {
     json!({"type": "string", "enum": values})
 }
 
-fn described(mut schema: Value, text: &str) -> Value {
+pub fn described(mut schema: Value, text: &str) -> Value {
     schema["description"] = Value::String(text.to_owned());
     schema
 }

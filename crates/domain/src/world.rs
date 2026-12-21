@@ -6,10 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::character::{Character, Identity, LifecycleStatus, Mechanics, Tier};
-use crate::command::{
-    CharRef, Command, FactRef, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef,
-    PlayerCommand, TempRef,
-};
+use crate::command::{Command, NarrativeBatch, PlayerCommand};
 use crate::content::{self, Archetype, Disposition, Effect, KnobSet, Presence};
 use crate::dialogue::{Conversation, choice_key};
 use crate::error::DomainError;
@@ -17,13 +14,11 @@ use crate::event::DomainEvent;
 use crate::geometry::{Direction, Pos};
 use crate::hash::StateHash;
 use crate::ids::{
-    ArchetypeId, BeliefId, CharacterId, FactId, FactionId, ItemId, LocationId, QuestId, RequestId,
-    ThreadId, Turn, WorldRevision,
+    ArchetypeId, CharacterId, FactId, FactionId, ItemId, LocationId, QuestId, RequestId, Turn,
+    WorldRevision,
 };
 use crate::item::{Inscription, Item, ItemKind, ItemLocation};
-use crate::knowledge::{
-    Belief, Fact, Party, Provenance, Relationship, Thread, ThreadStatus, Visibility,
-};
+use crate::knowledge::{Fact, Party, Provenance, Relationship, Visibility};
 use crate::map::{Affordance, Map, Tile};
 use crate::quest::{Quest, QuestPrimitive, QuestStatus};
 use crate::rng::{RngStream, StreamKind};
@@ -32,11 +27,6 @@ use crate::rng::{RngStream, StreamKind};
 /// narrative layer already checked.
 pub mod limits {
     pub const MAX_BATCH_COMMANDS: usize = 12;
-    pub const MAX_OPEN_THREADS: usize = 2;
-    pub const MAX_NAME: usize = 40;
-    pub const MAX_SHORT_TEXT: usize = 80;
-    pub const MAX_MOTIVE: usize = 200;
-    pub const MAX_STATEMENT: usize = 280;
     pub const MAX_LINE: usize = 400;
     pub const MAX_PRESENTATION: usize = 800;
     pub const MAX_RELATIONSHIP_DELTA: i8 = 3;
@@ -93,8 +83,6 @@ pub struct World {
     characters: BTreeMap<CharacterId, Character>,
     factions: BTreeMap<FactionId, Faction>,
     facts: BTreeMap<FactId, Fact>,
-    beliefs: BTreeMap<BeliefId, Belief>,
-    threads: BTreeMap<ThreadId, Thread>,
     /// Sorted by `(from, to)`; at most one entry per ordered pair.
     relationships: Vec<Relationship>,
     player_known_facts: BTreeSet<FactId>,
@@ -160,7 +148,6 @@ impl World {
             let mut tx = Tx {
                 world: &mut world,
                 events: Vec::new(),
-                temps: BTreeMap::new(),
             };
             match tx.author_floor(content::floor()) {
                 Ok(()) => return Ok((world, attempt)),
@@ -262,8 +249,6 @@ impl World {
             characters,
             factions,
             facts: BTreeMap::new(),
-            beliefs: BTreeMap::new(),
-            threads: BTreeMap::new(),
             relationships: Vec::new(),
             player_known_facts: BTreeSet::new(),
             committed_requests: BTreeSet::new(),
@@ -286,7 +271,6 @@ impl World {
         let mut tx = Tx {
             world: &mut next,
             events: Vec::new(),
-            temps: BTreeMap::new(),
         };
         match command {
             Command::Player(c) => tx.player(c)?,
@@ -342,18 +326,6 @@ impl World {
     }
     pub fn fact(&self, id: FactId) -> Option<&Fact> {
         self.facts.get(&id)
-    }
-    pub fn beliefs(&self) -> impl DoubleEndedIterator<Item = &Belief> {
-        self.beliefs.values()
-    }
-    pub fn threads(&self) -> impl DoubleEndedIterator<Item = &Thread> {
-        self.threads.values()
-    }
-    pub fn open_thread_count(&self) -> usize {
-        self.threads
-            .values()
-            .filter(|t| t.status == ThreadStatus::Open)
-            .count()
     }
     pub fn relationships(&self) -> &[Relationship] {
         &self.relationships
@@ -574,9 +546,6 @@ impl World {
             DomainEvent::FactRevealedToPlayer { fact } => {
                 self.player_known_facts.insert(*fact);
             }
-            DomainEvent::BeliefRecorded { belief } => {
-                self.beliefs.insert(belief.id, belief.clone());
-            }
             DomainEvent::RelationshipChanged {
                 from, to, value, ..
             } => {
@@ -598,9 +567,6 @@ impl World {
                         },
                     ),
                 }
-            }
-            DomainEvent::ThreadOpened { thread } => {
-                self.threads.insert(thread.id, thread.clone());
             }
             DomainEvent::ItemPickedUp { item, .. } => {
                 self.item_mut(*item)?.location = ItemLocation::Player;
@@ -763,21 +729,10 @@ fn next_key<K: Copy + Ord>(map: &BTreeMap<K, impl Sized>, get: impl Fn(K) -> u32
         .map_or(Some(1), |(k, _)| get(*k).checked_add(1))
 }
 
-#[derive(Debug, Clone, Copy)]
-enum Resolved {
-    Fact(FactId),
-    /// Quests are not referenced by later M1 commands; reserved like threads.
-    Quest,
-    /// Threads are not referenced by any M0 command; the temp is reserved so
-    /// later intents (resolve thread, M2) can target it.
-    Thread,
-}
-
 /// An in-progress transaction over a scratch copy of the world.
 struct Tx<'w> {
     world: &'w mut World,
     events: Vec<DomainEvent>,
-    temps: BTreeMap<TempRef, Resolved>,
 }
 
 struct CombatStats {
@@ -1313,168 +1268,14 @@ impl Tx<'_> {
                 limits::MAX_PRESENTATION,
             )?;
         }
-        let provenance = Provenance {
-            revision: self.world.revision.next()?,
-            request: Some(batch.request_id.clone()),
-        };
-        for command in &batch.commands {
-            self.narrative_command(command, &provenance)?;
+        // No narrative command exists until M3 adds the floor adjustment.
+        if let Some(command) = batch.commands.first() {
+            match *command {}
         }
         self.emit(DomainEvent::NarrativePresented {
             request: batch.request_id.clone(),
             text: batch.presentation.clone(),
         })
-    }
-
-    fn narrative_command(
-        &mut self,
-        command: &NarrativeCommand,
-        provenance: &Provenance,
-    ) -> Result<(), DomainError> {
-        match command {
-            NarrativeCommand::CommitFact {
-                temp,
-                subject,
-                statement,
-                visibility,
-                known_by,
-            } => {
-                if let Some(t) = temp {
-                    self.claim_temp(t)?;
-                }
-                check_text("statement", statement, limits::MAX_STATEMENT)?;
-                let subject = subject
-                    .as_ref()
-                    .map(|s| self.resolve_char(s, false))
-                    .transpose()?;
-                let known_by = known_by
-                    .iter()
-                    .map(|c| self.resolve_char(c, false))
-                    .collect::<Result<BTreeSet<_>, _>>()?;
-                let id = next_key(&self.world.facts, FactId::get)
-                    .map(FactId::new)
-                    .ok_or(DomainError::Overflow("fact id"))?;
-                if let Some(t) = temp {
-                    self.temps.insert(t.clone(), Resolved::Fact(id));
-                }
-                self.emit(DomainEvent::FactCommitted {
-                    fact: Fact {
-                        id,
-                        key: None,
-                        subject,
-                        statement: statement.clone(),
-                        visibility: *visibility,
-                        known_by,
-                        provenance: provenance.clone(),
-                    },
-                })
-            }
-            NarrativeCommand::RevealFactToPlayer { fact } => {
-                let id = self.resolve_fact(fact)?;
-                if self.world.player_knows(id) {
-                    return Err(invalid(format!("player already knows {id}")));
-                }
-                self.emit(DomainEvent::FactRevealedToPlayer { fact: id })
-            }
-            NarrativeCommand::RecordBelief { holder, statement } => {
-                let holder = self.resolve_char(holder, true)?;
-                check_text("belief", statement, limits::MAX_STATEMENT)?;
-                let id = next_key(&self.world.beliefs, BeliefId::get)
-                    .map(BeliefId::new)
-                    .ok_or(DomainError::Overflow("belief id"))?;
-                self.emit(DomainEvent::BeliefRecorded {
-                    belief: Belief {
-                        id,
-                        holder,
-                        statement: statement.clone(),
-                        provenance: provenance.clone(),
-                    },
-                })
-            }
-            NarrativeCommand::AdjustRelationship { from, to, delta } => {
-                let from = self.resolve_party(from)?;
-                let to = self.resolve_party(to)?;
-                if from == to {
-                    return Err(invalid("relationship with oneself"));
-                }
-                if *delta == 0
-                    || delta.unsigned_abs() > limits::MAX_RELATIONSHIP_DELTA.unsigned_abs()
-                {
-                    return Err(invalid(format!("relationship delta {delta} out of bounds")));
-                }
-                let value = self
-                    .world
-                    .relationship(from, to)
-                    .saturating_add(*delta)
-                    .clamp(Relationship::MIN, Relationship::MAX);
-                self.emit(DomainEvent::RelationshipChanged {
-                    from,
-                    to,
-                    delta: *delta,
-                    value,
-                })
-            }
-            NarrativeCommand::OpenThread { temp, stakes } => {
-                if let Some(t) = temp {
-                    self.claim_temp(t)?;
-                }
-                check_text("stakes", stakes, limits::MAX_MOTIVE)?;
-                if self.world.open_thread_count() >= limits::MAX_OPEN_THREADS {
-                    return Err(invalid(format!(
-                        "open thread budget exhausted (at most {} open)",
-                        limits::MAX_OPEN_THREADS
-                    )));
-                }
-                let id = next_key(&self.world.threads, ThreadId::get)
-                    .map(ThreadId::new)
-                    .ok_or(DomainError::Overflow("thread id"))?;
-                if let Some(t) = temp {
-                    self.temps.insert(t.clone(), Resolved::Thread);
-                }
-                self.emit(DomainEvent::ThreadOpened {
-                    thread: Thread {
-                        id,
-                        stakes: stakes.clone(),
-                        status: ThreadStatus::Open,
-                        provenance: provenance.clone(),
-                    },
-                })
-            }
-            NarrativeCommand::Dialogue { speaker, line } => {
-                let speaker = self.resolve_char(speaker, true)?;
-                check_text("line", line, limits::MAX_LINE)?;
-                self.emit(DomainEvent::DialogueSpoken {
-                    speaker,
-                    line: line.clone(),
-                })
-            }
-            NarrativeCommand::OfferQuest {
-                temp,
-                giver,
-                item_template,
-                location,
-                reward,
-            } => {
-                if let Some(t) = temp {
-                    self.claim_temp(t)?;
-                }
-                let location = self.resolve_location(location)?;
-                let giver = self.resolve_char(giver, true)?;
-                self.offer_quest(
-                    None,
-                    giver,
-                    item_template,
-                    location,
-                    *reward,
-                    QuestStatus::Active,
-                    provenance,
-                )?;
-                if let Some(t) = temp {
-                    self.temps.insert(t.clone(), Resolved::Quest);
-                }
-                Ok(())
-            }
-        }
     }
 
     // ----- authored floor (genesis) ----------------------------------------
@@ -1644,7 +1445,6 @@ impl Tx<'_> {
                 &q.item,
                 location,
                 q.reward,
-                QuestStatus::Available,
                 &provenance,
             )?;
         }
@@ -1704,13 +1504,12 @@ impl Tx<'_> {
             memories: BTreeSet::new(),
         };
         self.emit(DomainEvent::CharacterIntroduced {
-            temp: TempRef(format!("@{}", key.unwrap_or("authored"))),
             character: Box::new(character),
         })
     }
 
-    // Slice 5 retires the narrative caller and with it most of these.
-    #[allow(clippy::too_many_arguments)]
+    /// Place an authored quest and its item. Quests start `Available` and
+    /// are handed out in conversation.
     fn offer_quest(
         &mut self,
         key: Option<&str>,
@@ -1718,7 +1517,6 @@ impl Tx<'_> {
         item_template: &str,
         location: LocationId,
         reward: crate::quest::RewardTier,
-        status: QuestStatus,
         provenance: &Provenance,
     ) -> Result<(), DomainError> {
         let g = self
@@ -1783,7 +1581,7 @@ impl Tx<'_> {
                     location,
                 },
                 reward,
-                status,
+                status: QuestStatus::Available,
                 provenance: provenance.clone(),
             },
             item: Item {
@@ -1795,29 +1593,6 @@ impl Tx<'_> {
         })
     }
 
-    fn resolve_location(&self, r: &LocationRef) -> Result<LocationId, DomainError> {
-        let map = &self.world.map;
-        match r {
-            LocationRef::Id(id) => map.location(*id).map(|l| l.id),
-            LocationRef::Key(key) => map.location_by_key(key).map(|l| l.id),
-        }
-        .ok_or_else(|| match r {
-            // Name the current keys: a requested affordance renames the
-            // office it takes over, which a repair needs to know.
-            LocationRef::Key(key) => invalid(format!(
-                "unknown location {key:?}; current locations: {}",
-                map.locations()
-                    .iter()
-                    .map(|l| l.key.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )),
-            LocationRef::Id(id) => invalid(format!("unknown location {id}")),
-        })
-    }
-
-    /// A free floor cell of `location`, chosen by the map stream, that the
-    /// player can reach.
     fn free_item_cell(&mut self, location: LocationId) -> Result<Pos, DomainError> {
         let world = &*self.world;
         let reach = world.reachability(None);
@@ -1841,61 +1616,6 @@ impl Tx<'_> {
             .get(pick)
             .copied()
             .ok_or_else(|| DomainError::Corrupt("placement".into()))
-    }
-
-    fn claim_temp(&self, temp: &TempRef) -> Result<(), DomainError> {
-        let valid = temp.0.len() <= 32
-            && temp.0.strip_prefix('@').is_some_and(|s| {
-                !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-            });
-        if !valid {
-            return Err(invalid(format!(
-                "malformed temporary reference {:?}",
-                temp.0
-            )));
-        }
-        if self.temps.contains_key(temp) {
-            return Err(invalid(format!("temporary reference {} reused", temp.0)));
-        }
-        Ok(())
-    }
-
-    fn resolve_char(&self, r: &CharRef, must_be_alive: bool) -> Result<CharacterId, DomainError> {
-        let id = match r {
-            CharRef::Id(id) => *id,
-            // No command introduces characters any more (ADR 0005).
-            CharRef::Temp(t) => return Err(DomainError::UnresolvedRef(t.0.clone())),
-        };
-        let c = self
-            .world
-            .character(id)
-            .ok_or(DomainError::UnknownCharacter(id))?;
-        if must_be_alive && !c.is_alive() {
-            return Err(DomainError::NotAlive(id));
-        }
-        Ok(id)
-    }
-
-    fn resolve_fact(&self, r: &FactRef) -> Result<FactId, DomainError> {
-        let id = match r {
-            FactRef::Id(id) => *id,
-            FactRef::Temp(t) => match self.temps.get(t) {
-                Some(Resolved::Fact(id)) => *id,
-                _ => return Err(DomainError::UnresolvedRef(t.0.clone())),
-            },
-        };
-        if self.world.facts.contains_key(&id) {
-            Ok(id)
-        } else {
-            Err(DomainError::UnknownFact(id))
-        }
-    }
-
-    fn resolve_party(&self, r: &PartyRef) -> Result<Party, DomainError> {
-        Ok(match r {
-            PartyRef::Player => Party::Player,
-            PartyRef::Character(c) => Party::Character(self.resolve_char(c, true)?),
-        })
     }
 }
 

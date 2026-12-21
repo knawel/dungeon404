@@ -63,36 +63,40 @@ fn session(seed: u64) -> GameSession<SqliteJournal> {
     GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign")
 }
 
-/// A dialogue with the authored clerk.
-fn talk(s: &GameSession<SqliteJournal>) -> NarrativePurpose {
-    let speaker = s.world().character_by_key("clerk").expect("clerk").id;
-    NarrativePurpose::Dialogue { speaker }
+/// The reserved floor adjustment; the worker does not care what it carries.
+fn talk(_s: &GameSession<SqliteJournal>) -> NarrativePurpose {
+    NarrativePurpose::FloorAdjustment
 }
 
 #[test]
-fn beats_complete_through_the_worker() {
+fn beats_round_trip_through_the_worker() {
     let mut s = session(21);
     let mut w = NarrativeWorker::new(
         Arc::new(BlockingProvider::new(MockProvider)),
         WorkerConfig::default(),
     )
     .expect("runtime");
-    for purpose in [talk(&s), talk(&s)] {
-        let mut beat = s.start_beat(purpose, BeatPolicy::default()).expect("start");
-        let outcome = loop {
-            w.submit(beat.request().clone());
-            let d = w.recv_timeout(WAIT).expect("delivered");
-            assert_eq!(&d.request_id, &beat.request().request_id);
-            if let Some(o) = s.advance_beat(&mut beat, d.response).expect("advance") {
-                break o;
-            }
-        };
-        assert!(
-            matches!(outcome, NarrativeOutcome::Accepted(_)),
-            "{outcome:?}"
-        );
-    }
-    assert_eq!(s.world().committed_request_count(), 2);
+    let before = s.world().state_hash().expect("hash");
+    let mut beat = s
+        .start_beat(talk(&s), BeatPolicy::default())
+        .expect("start");
+    let outcome = loop {
+        w.submit(beat.request().clone());
+        let d = w.recv_timeout(WAIT).expect("delivered");
+        assert_eq!(&d.request_id, &beat.request().request_id);
+        if let Some(o) = s.advance_beat(&mut beat, d.response).expect("advance") {
+            break o;
+        }
+    };
+    // Nothing is supported until M3: the mock refuses, canon is unchanged.
+    assert!(
+        matches!(
+            outcome,
+            NarrativeOutcome::Failed(ProviderError::InvalidRequest(_))
+        ),
+        "{outcome:?}"
+    );
+    assert_eq!(s.world().state_hash().expect("hash"), before);
     assert_eq!(w.in_flight(), 0);
     s.verify_journal().expect("replays without a provider");
 }

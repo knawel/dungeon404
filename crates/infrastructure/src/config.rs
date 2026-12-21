@@ -55,7 +55,6 @@ pub struct Config {
     pub pricing: BTreeMap<String, PriceConfig>,
     pub logging: LoggingConfig,
     pub generation: GenerationConfig,
-    pub simulation: SimulationConfig,
 }
 
 impl Default for Config {
@@ -66,7 +65,6 @@ impl Default for Config {
             pricing: default_pricing(),
             logging: LoggingConfig::default(),
             generation: GenerationConfig::default(),
-            simulation: SimulationConfig::default(),
         }
     }
 }
@@ -164,45 +162,48 @@ pub struct LoggingConfig {
     pub raw_prompts: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct GenerationConfig {
-    pub max_initial_npcs: u8,
-    pub max_major_threads: u8,
-    pub floor_max_output_tokens: u32,
-    pub floor_timeout_seconds: u64,
+    /// Request the next floor's adjustment before the floor ends (M3).
     pub prefetch_next_floor: bool,
 }
 
-impl Default for GenerationConfig {
-    fn default() -> Self {
-        Self {
-            max_initial_npcs: 5,
-            max_major_threads: 2,
-            floor_max_output_tokens: 5000,
-            floor_timeout_seconds: 90,
-            prefetch_next_floor: false,
+/// Keys of the v2.0 runtime-generation design (removed in M2). They are
+/// dropped with a warning, so an old `config.toml` still loads.
+const OBSOLETE_KEYS: &[(&str, &[&str])] = &[
+    (
+        "generation",
+        &[
+            "max_initial_npcs",
+            "max_major_threads",
+            "floor_max_output_tokens",
+            "floor_timeout_seconds",
+        ],
+    ),
+    ("simulation", &[]),
+];
+
+/// Remove obsolete keys (a whole table when its list is empty) and name
+/// what was removed.
+fn drop_obsolete(table: &mut toml::Table) -> Vec<String> {
+    let mut dropped = Vec::new();
+    for (section, keys) in OBSOLETE_KEYS {
+        if keys.is_empty() {
+            if table.remove(*section).is_some() {
+                dropped.push(format!("[{section}]"));
+            }
+            continue;
+        }
+        if let Some(toml::Value::Table(t)) = table.get_mut(*section) {
+            for key in *keys {
+                if t.remove(*key).is_some() {
+                    dropped.push(format!("{section}.{key}"));
+                }
+            }
         }
     }
-}
-
-/// Reserved for bounded NPC intentions (M2); validated, not yet used.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct SimulationConfig {
-    pub min_turn_interval: u32,
-    pub max_actors_per_batch: u8,
-    pub max_intents_per_batch: u8,
-}
-
-impl Default for SimulationConfig {
-    fn default() -> Self {
-        Self {
-            min_turn_interval: 20,
-            max_actors_per_batch: 5,
-            max_intents_per_batch: 3,
-        }
-    }
+    dropped
 }
 
 impl Config {
@@ -220,7 +221,18 @@ impl Config {
     }
 
     pub fn parse(text: &str) -> Result<Self, ConfigError> {
-        let config: Self = toml::from_str(text).map_err(|e| ConfigError::Parse(e.to_string()))?;
+        let mut table: toml::Table =
+            toml::from_str(text).map_err(|e| ConfigError::Parse(e.to_string()))?;
+        let dropped = drop_obsolete(&mut table);
+        if !dropped.is_empty() {
+            tracing::warn!(
+                keys = %dropped.join(", "),
+                "config: ignoring settings that no longer exist; remove them from config.toml"
+            );
+        }
+        let config: Self = toml::Value::Table(table)
+            .try_into()
+            .map_err(|e: toml::de::Error| ConfigError::Parse(e.to_string()))?;
         config.validate()?;
         Ok(config)
     }
@@ -292,50 +304,6 @@ impl Config {
                 }
             }
         }
-        let g = &self.generation;
-        check_range(
-            "generation.max_initial_npcs",
-            g.max_initial_npcs.into(),
-            1,
-            12,
-        )?;
-        check_range(
-            "generation.max_major_threads",
-            g.max_major_threads.into(),
-            1,
-            4,
-        )?;
-        check_range(
-            "generation.floor_max_output_tokens",
-            g.floor_max_output_tokens.into(),
-            256,
-            32_000,
-        )?;
-        check_range(
-            "generation.floor_timeout_seconds",
-            g.floor_timeout_seconds,
-            1,
-            600,
-        )?;
-        let s = &self.simulation;
-        check_range(
-            "simulation.min_turn_interval",
-            s.min_turn_interval.into(),
-            1,
-            1000,
-        )?;
-        check_range(
-            "simulation.max_actors_per_batch",
-            s.max_actors_per_batch.into(),
-            1,
-            16,
-        )?;
-        check_range(
-            "simulation.max_intents_per_batch",
-            s.max_intents_per_batch.into(),
-            1,
-            16,
-        )?;
         Ok(())
     }
 
@@ -367,7 +335,6 @@ impl Config {
         WorkerConfig {
             max_concurrent: usize::from(self.openai.max_concurrent),
             timeout: Duration::from_secs(self.openai.timeout_seconds),
-            floor_timeout: Duration::from_secs(self.generation.floor_timeout_seconds),
             transient_retries: self.openai.max_transient_retries,
             ..WorkerConfig::default()
         }
@@ -433,6 +400,25 @@ mod tests {
         let c = Config::parse("[openai]\ntimeout_seconds = 5\n").expect("partial");
         assert_eq!(c.worker().timeout, Duration::from_secs(5));
         assert_eq!(c.openai.max_concurrent, 2);
+    }
+
+    #[test]
+    fn obsolete_v2_settings_are_ignored() {
+        let old = "[generation]\nmax_initial_npcs = 5\nfloor_timeout_seconds = 90\n\
+                   prefetch_next_floor = true\n\n[simulation]\nmin_turn_interval = 20\n";
+        let c = Config::parse(old).expect("old config still loads");
+        assert!(c.generation.prefetch_next_floor);
+        let mut t: toml::Table = toml::from_str(old).expect("toml");
+        assert_eq!(
+            drop_obsolete(&mut t),
+            [
+                "generation.max_initial_npcs",
+                "generation.floor_timeout_seconds",
+                "[simulation]"
+            ]
+        );
+        // Anything else unknown is still an error.
+        assert!(Config::parse("[generation]\nprefetch = true\n").is_err());
     }
 
     #[test]

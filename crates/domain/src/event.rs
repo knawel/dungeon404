@@ -3,11 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::character::Character;
-use crate::command::TempRef;
 use crate::geometry::Pos;
 use crate::ids::{CharacterId, FactId, ItemId, QuestId, RequestId, Turn};
 use crate::item::Item;
-use crate::knowledge::{Belief, Fact, Party, Thread};
+use crate::knowledge::{Fact, Party};
 use crate::quest::Quest;
 
 /// Bump when an event's serialized shape changes; old journals then need a migration.
@@ -51,7 +50,6 @@ pub enum DomainEvent {
         turn: Turn,
     },
     CharacterIntroduced {
-        temp: TempRef,
         character: Box<Character>,
     },
     FactCommitted {
@@ -60,17 +58,11 @@ pub enum DomainEvent {
     FactRevealedToPlayer {
         fact: FactId,
     },
-    BeliefRecorded {
-        belief: Belief,
-    },
     RelationshipChanged {
         from: Party,
         to: Party,
         delta: i8,
         value: i8,
-    },
-    ThreadOpened {
-        thread: Thread,
     },
     DialogueSpoken {
         speaker: CharacterId,
@@ -171,9 +163,7 @@ impl DomainEvent {
             Self::CharacterIntroduced { .. } => "character_introduced",
             Self::FactCommitted { .. } => "fact_committed",
             Self::FactRevealedToPlayer { .. } => "fact_revealed_to_player",
-            Self::BeliefRecorded { .. } => "belief_recorded",
             Self::RelationshipChanged { .. } => "relationship_changed",
-            Self::ThreadOpened { .. } => "thread_opened",
             Self::DialogueSpoken { .. } => "dialogue_spoken",
             Self::NarrativePresented { .. } => "narrative_presented",
             Self::ItemPickedUp { .. } => "item_picked_up",

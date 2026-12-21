@@ -3,12 +3,10 @@
 use std::path::PathBuf;
 
 use dungeon404_application::{
-    AppError, BeatPolicy, GameSession, JournalStore, NarrativeOutcome, RequestStatus, StoreError,
+    AppError, BeatPolicy, GameSession, JournalStore, NarrativeOutcome, StoreError,
 };
-use dungeon404_domain::{
-    CharacterId, Direction, DomainEvent, PlayerCommand, QuestStatus, RequestId,
-};
-use dungeon404_infrastructure::{MockProvider, ScriptedProvider, SqliteJournal};
+use dungeon404_domain::{CharacterId, Direction, PlayerCommand, QuestStatus};
+use dungeon404_infrastructure::{ScriptedProvider, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError};
 
 fn mem_session(seed: u64) -> GameSession<SqliteJournal> {
@@ -19,23 +17,10 @@ fn file_session(path: &std::path::Path, seed: u64) -> GameSession<SqliteJournal>
     GameSession::new_campaign(SqliteJournal::open(path).expect("db"), seed).expect("campaign")
 }
 
-/// A dialogue with the authored clerk: the only model beat left until
-/// authored dialogue trees replace it.
-fn talk_to_clerk(s: &GameSession<SqliteJournal>) -> NarrativePurpose {
-    NarrativePurpose::Dialogue {
-        speaker: clerk_id(s),
-    }
-}
-
-/// A scripted proposal in which the clerk says `line`.
-fn clerk_says(s: &GameSession<SqliteJournal>, presentation: &str, line: &str) -> String {
-    format!(
-        r#"{{"schema_version":1,"request_id":"{{request_id}}","base_revision":{{base_revision}},
-           "presentation":{},"intents":[{{"type":"dialogue","speaker":"{}","line":{}}}]}}"#,
-        serde_json::to_string(presentation).expect("json"),
-        clerk_id(s),
-        serde_json::to_string(line).expect("json"),
-    )
+/// The one narrative purpose, reserved until M3: every request for it
+/// fails as unsupported without changing state.
+fn adjustment() -> NarrativePurpose {
+    NarrativePurpose::FloorAdjustment
 }
 
 fn temp_db(name: &str) -> PathBuf {
@@ -44,14 +29,6 @@ fn temp_db(name: &str) -> PathBuf {
     let path = dir.join(format!("{name}.sqlite3"));
     let _ = std::fs::remove_file(&path);
     path
-}
-
-fn status(s: &GameSession<SqliteJournal>, id: &RequestId) -> RequestStatus {
-    s.store()
-        .request(s.campaign().id, id)
-        .expect("query")
-        .expect("row")
-        .status
 }
 
 /// Take `n` legal moves (first legal direction each time).
@@ -186,36 +163,6 @@ fn snapshots_are_used_and_consistent() {
 }
 
 #[test]
-fn stale_response_is_discarded() {
-    let mut s = mem_session(1);
-    let req = s.begin_narrative(talk_to_clerk(&s)).expect("req");
-    // Mechanics continue while the provider is "thinking".
-    s.execute_player(PlayerCommand::Wait).expect("wait");
-    let before = s.world().state_hash().expect("hash");
-    let response = dungeon404_application::NarrativeProvider::generate(&MockProvider, req.clone());
-    let out = s.complete_narrative(&req, response).expect("complete");
-    assert_eq!(out, NarrativeOutcome::Stale);
-    assert_eq!(s.world().state_hash().expect("hash"), before);
-    assert_eq!(status(&s, &req.request_id), RequestStatus::Stale);
-}
-
-#[test]
-fn duplicate_response_is_idempotent() {
-    let mut s = mem_session(1);
-    let req = s.begin_narrative(talk_to_clerk(&s)).expect("req");
-    let response = dungeon404_application::NarrativeProvider::generate(&MockProvider, req.clone());
-    let first = s.complete_narrative(&req, response.clone()).expect("first");
-    assert!(matches!(first, NarrativeOutcome::Accepted(_)));
-    let hash = s.world().state_hash().expect("hash");
-    let second = s.complete_narrative(&req, response).expect("second");
-    assert_eq!(second, NarrativeOutcome::Duplicate);
-    assert_eq!(s.world().state_hash().expect("hash"), hash);
-    assert_eq!(status(&s, &req.request_id), RequestStatus::Accepted);
-    // The drone, the boss and the five-strong cast; dialogue adds nobody.
-    assert_eq!(s.world().characters().count(), 7);
-}
-
-#[test]
 fn invalid_outputs_never_change_canon() {
     let mut s = mem_session(2);
     let base = s.world().state_hash().expect("hash");
@@ -226,10 +173,10 @@ fn invalid_outputs_never_change_canon() {
               "presentation":"x","intents":[{"type":"grant_item","item":"crown"}]}"#
                 .to_owned(),
         ),
+        // Well-formed, but no purpose is supported until M3.
         Ok(
             r#"{"schema_version":1,"request_id":"{request_id}","base_revision":{base_revision},
-              "presentation":"A ghost speaks.",
-              "intents":[{"type":"dialogue","speaker":"c99","line":"boo"}]}"#
+              "presentation":"A ghost speaks.","intents":[]}"#
                 .to_owned(),
         ),
         Err(ProviderError::Refusal("no".into())),
@@ -237,12 +184,14 @@ fn invalid_outputs_never_change_canon() {
     ]);
     for _ in 0..5 {
         let out = s
-            .run_beat_with(&scripted, talk_to_clerk(&s), BeatPolicy::SINGLE)
+            .run_beat_with(&scripted, adjustment(), BeatPolicy::SINGLE)
             .expect("beat");
         assert!(
             matches!(
                 out,
-                NarrativeOutcome::Rejected(_) | NarrativeOutcome::Failed(_)
+                NarrativeOutcome::Rejected(_)
+                    | NarrativeOutcome::Failed(_)
+                    | NarrativeOutcome::Unsupported(_)
             ),
             "{out:?}"
         );
@@ -259,7 +208,7 @@ fn outage_keeps_mechanics_and_save_intact() {
     let path = temp_db("outage");
     let mut s = file_session(&path, 3);
     let offline = ScriptedProvider::new([Err(ProviderError::Timeout), Err(ProviderError::Timeout)]);
-    let out = s.run_beat(&offline, talk_to_clerk(&s)).expect("beat");
+    let out = s.run_beat(&offline, adjustment()).expect("beat");
     assert_eq!(out, NarrativeOutcome::Failed(ProviderError::Timeout));
     assert_eq!(
         offline.remaining(),
@@ -279,29 +228,6 @@ fn outage_keeps_mechanics_and_save_intact() {
         0,
         "no fabricated story was committed"
     );
-}
-
-#[test]
-fn terminal_control_sequences_are_stripped() {
-    let mut s = mem_session(4);
-    let scripted = ScriptedProvider::new([Ok(clerk_says(
-        &s,
-        "\u{1b}]0;owned\u{7}\u{1b}[2JThe lights \u{1b}[5mblink\u{1b}[0m.",
-        "Next.",
-    ))]);
-    let out = s.run_beat(&scripted, talk_to_clerk(&s)).expect("beat");
-    let NarrativeOutcome::Accepted(c) = out else {
-        panic!("{out:?}")
-    };
-    let text = c
-        .events
-        .iter()
-        .find_map(|e| match e {
-            DomainEvent::NarrativePresented { text, .. } => Some(text.clone()),
-            _ => None,
-        })
-        .expect("presented");
-    assert_eq!(text, "The lights blink.");
 }
 
 #[test]
@@ -355,35 +281,6 @@ fn newer_database_schema_is_refused() {
         SqliteJournal::open(&path),
         Err(StoreError::Corrupt(_))
     ));
-}
-
-#[test]
-fn rejected_proposal_gets_one_repair_with_reasons() {
-    let mut s = mem_session(14);
-    let bad = r#"{"schema_version":1,"request_id":"{request_id}","base_revision":{base_revision},
-        "presentation":"x","intents":[{"type":"dialogue","speaker":"c99","line":"boo"}]}"#;
-    let good = clerk_says(&s, "The lights steady.", "Next.");
-    let scripted = ScriptedProvider::new([Ok(bad.to_owned()), Ok(good.clone())]);
-    let out = s.run_beat(&scripted, talk_to_clerk(&s)).expect("beat");
-    assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
-    let requests = scripted.requests();
-    assert_eq!(requests.len(), 2);
-    assert!(requests[0].repair.is_empty());
-    assert!(
-        requests[1].repair.iter().any(|r| r.contains("c99")),
-        "{:?}",
-        requests[1].repair
-    );
-    assert_eq!(status(&s, &requests[0].request_id), RequestStatus::Rejected);
-    assert_eq!(status(&s, &requests[1].request_id), RequestStatus::Accepted);
-
-    // A second rejection is final: one repair only.
-    let scripted = ScriptedProvider::new([Ok(bad.to_owned()), Ok(bad.to_owned()), Ok(good)]);
-    let before = s.world().state_hash().expect("hash");
-    let out = s.run_beat(&scripted, talk_to_clerk(&s)).expect("beat");
-    assert!(matches!(out, NarrativeOutcome::Rejected(_)), "{out:?}");
-    assert_eq!(scripted.remaining(), 1);
-    assert_eq!(s.world().state_hash().expect("hash"), before);
 }
 
 #[test]

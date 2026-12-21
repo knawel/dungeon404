@@ -16,8 +16,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use dungeon404_narrative::{
-    NarrativePurpose, NarrativeRequest, NarrativeRole, ProviderError, ProviderResponse, Usage,
-    schema,
+    NarrativeRequest, NarrativeRole, ProviderError, ProviderResponse, Usage, schema,
 };
 use serde_json::{Value, json};
 
@@ -67,7 +66,6 @@ pub struct OpenAiSettings {
     pub actor: RoleModel,
     pub editor: RoleModel,
     pub max_output_tokens: u32,
-    pub floor_max_output_tokens: u32,
     pub store: bool,
     pub raw_prompts: bool,
 }
@@ -90,7 +88,6 @@ impl OpenAiSettings {
                 reasoning: o.editor_reasoning,
             },
             max_output_tokens: o.max_output_tokens,
-            floor_max_output_tokens: config.generation.floor_max_output_tokens,
             store: o.store,
             raw_prompts: config.logging.raw_prompts,
         }
@@ -183,8 +180,6 @@ fn input_text(request: &NarrativeRequest) -> Result<String, ProviderError> {
     let context = serde_json::to_string_pretty(&request.context)
         .map_err(|e| ProviderError::InvalidRequest(format!("context: {e}")))?;
     let mut text = format!("Request: {}\n", request.purpose.label());
-    let NarrativePurpose::Dialogue { speaker } = &request.purpose;
-    text.push_str(&format!("Speaker: {speaker}\n"));
     if !request.repair.is_empty() {
         text.push_str("\nRepair notes (your previous proposal was rejected for these reasons):\n");
         for note in &request.repair {

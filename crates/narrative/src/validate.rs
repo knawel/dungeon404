@@ -1,21 +1,16 @@
 //! Schema-to-domain translation and semantic validation.
+//!
+//! The purpose-independent checks live here: duplicate before stale,
+//! envelope match, text sanitisation and an authoritative dry run against
+//! the world. M3 adds the floor adjustment's own rules.
 
-use std::collections::BTreeSet;
-
-use dungeon404_domain::{
-    CharRef, CharacterId, Command, DomainError, FactId, FactRef, LocationRef, NarrativeBatch,
-    NarrativeCommand, PartyRef, RequestId, TempRef, Visibility, World, WorldRevision,
-};
+use dungeon404_domain::{Command, DomainError, NarrativeBatch, RequestId, World, WorldRevision};
 use thiserror::Error;
 
 use crate::SCHEMA_VERSION;
-use crate::proposal::{NarrativeProposal, ProposedIntent};
-use crate::purpose::NarrativePurpose;
+use crate::proposal::NarrativeProposal;
 use crate::request::NarrativeRequest;
 use crate::sanitize::sanitize;
-
-/// Hidden-fact statements shorter than this are not used for leak detection.
-const LEAK_MIN_CHARS: usize = 12;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ValidationError {
@@ -79,40 +74,32 @@ pub fn validate(
         });
     }
 
-    let mut v = Validator {
-        world,
-        purpose: &request.purpose,
-        issues: Vec::new(),
-        commands: Vec::new(),
-        revealed: BTreeSet::new(),
-        spoken: Vec::new(),
-    };
+    let mut issues = Vec::new();
     if proposal.schema_version != SCHEMA_VERSION {
-        v.issue(format!("schema_version {}", proposal.schema_version));
+        issues.push(format!("schema_version {}", proposal.schema_version));
     }
     if proposal.request_id != request.request_id.as_str() {
-        v.issue("request_id does not match the request");
+        issues.push("request_id does not match the request".to_owned());
     }
     if proposal.base_revision != request.base_revision.get() {
-        v.issue("base_revision does not match the request");
+        issues.push("base_revision does not match the request".to_owned());
     }
     let presentation = sanitize(&proposal.presentation, true);
-    for intent in proposal.intents {
-        v.intent(intent);
-    }
-    if v.spoken.is_empty() {
-        v.issue("dialogue response contains no line");
-    }
-    v.check_leaks(&presentation);
-    if !v.issues.is_empty() {
-        return Err(ValidationError::Rejected(v.issues));
+    // Each purpose translates its intents here (none until M3).
+    let commands = proposal
+        .intents
+        .into_iter()
+        .map(|intent| match intent {})
+        .collect();
+    if !issues.is_empty() {
+        return Err(ValidationError::Rejected(issues));
     }
 
     let batch = NarrativeBatch {
         request_id: request.request_id.clone(),
         base_revision: request.base_revision,
         presentation,
-        commands: v.commands,
+        commands,
     };
     // Authoritative dry run on a scratch copy: the engine has the final word.
     match world.clone().execute(&Command::Narrative(batch.clone())) {
@@ -124,224 +111,4 @@ pub fn validate(
         Err(e) => return Err(ValidationError::Rejected(vec![e.to_string()])),
     }
     Ok(ValidatedProposal { batch })
-}
-
-struct Validator<'a> {
-    world: &'a World,
-    purpose: &'a NarrativePurpose,
-    issues: Vec<String>,
-    commands: Vec<NarrativeCommand>,
-    /// Facts revealed by this proposal (may be leaked in text).
-    revealed: BTreeSet<String>,
-    /// Dialogue lines, for leak checks.
-    spoken: Vec<String>,
-}
-
-impl Validator<'_> {
-    fn issue(&mut self, msg: impl Into<String>) {
-        self.issues.push(msg.into());
-    }
-
-    fn speaker(&self) -> Option<CharacterId> {
-        match self.purpose {
-            NarrativePurpose::Dialogue { speaker } => Some(*speaker),
-        }
-    }
-
-    fn text(&mut self, field: &str, raw: &str) -> String {
-        let clean = sanitize(raw, false);
-        if clean.is_empty() {
-            self.issue(format!("{field} is empty"));
-        }
-        clean
-    }
-
-    fn char_ref(&mut self, raw: &str) -> Option<CharRef> {
-        match CharacterId::parse_ref(raw) {
-            Some(id) if self.world.character(id).is_some() => Some(CharRef::Id(id)),
-            _ => {
-                self.issue(format!("unknown character reference {:?}", short(raw)));
-                None
-            }
-        }
-    }
-
-    fn party_ref(&mut self, raw: &str) -> Option<PartyRef> {
-        if raw == "player" {
-            Some(PartyRef::Player)
-        } else {
-            self.char_ref(raw).map(PartyRef::Character)
-        }
-    }
-
-    fn fact_ref(&mut self, raw: &str) -> Option<FactRef> {
-        if raw.starts_with('@') {
-            return Some(FactRef::Temp(TempRef(raw.to_owned())));
-        }
-        match FactId::parse_ref(raw) {
-            Some(id) if self.world.fact(id).is_some() => Some(FactRef::Id(id)),
-            _ => {
-                self.issue(format!("unknown fact reference {:?}", short(raw)));
-                None
-            }
-        }
-    }
-
-    fn allowed(&mut self, intent: &ProposedIntent) -> bool {
-        let allowed = matches!(
-            (self.purpose, intent),
-            (
-                NarrativePurpose::Dialogue { .. },
-                ProposedIntent::Dialogue { .. }
-                    | ProposedIntent::AdjustRelationship { .. }
-                    | ProposedIntent::AddBelief { .. }
-                    | ProposedIntent::RevealFact { .. }
-                    | ProposedIntent::OfferQuest { .. },
-            )
-        );
-        if !allowed {
-            self.issue(format!(
-                "intent not permitted for purpose {}",
-                self.purpose.label()
-            ));
-        }
-        allowed
-    }
-
-    /// In a dialogue the speaker can only act as itself.
-    fn require_speaker(&mut self, who: &Option<CharRef>, field: &str) {
-        if let Some(speaker) = self.speaker()
-            && who.as_ref() != Some(&CharRef::Id(speaker))
-        {
-            self.issue(format!("{field} must be the speaker {speaker}"));
-        }
-    }
-
-    fn intent(&mut self, intent: ProposedIntent) {
-        if !self.allowed(&intent) {
-            return;
-        }
-        match intent {
-            ProposedIntent::RevealFact { fact } => {
-                let Some(fact_ref) = self.fact_ref(&fact) else {
-                    return;
-                };
-                // An actor can only reveal what its character knows.
-                if let (Some(speaker), FactRef::Id(id)) = (self.speaker(), &fact_ref) {
-                    let known = self.world.fact(*id).is_some_and(|f| {
-                        f.visibility == Visibility::Public || f.known_by.contains(&speaker)
-                    });
-                    if !known {
-                        self.issue(format!("speaker {speaker} does not know {id}"));
-                    }
-                }
-                if matches!(fact_ref, FactRef::Temp(_)) && self.speaker().is_some() {
-                    self.issue("a dialogue cannot reveal a secret it just invented");
-                }
-                if let FactRef::Id(id) = &fact_ref {
-                    self.revealed.insert(id.to_string());
-                }
-                self.commands
-                    .push(NarrativeCommand::RevealFactToPlayer { fact: fact_ref });
-            }
-            ProposedIntent::AddBelief { holder, statement } => {
-                let holder_ref = self.char_ref(&holder);
-                self.require_speaker(&holder_ref, "belief holder");
-                let statement = self.text("belief", &statement);
-                if let Some(holder) = holder_ref {
-                    self.commands
-                        .push(NarrativeCommand::RecordBelief { holder, statement });
-                }
-            }
-            ProposedIntent::AdjustRelationship { from, to, delta } => {
-                let from = self.party_ref(&from);
-                let to = self.party_ref(&to);
-                if self.speaker().is_some() {
-                    let from_char = match &from {
-                        Some(PartyRef::Character(c)) => Some(c.clone()),
-                        _ => None,
-                    };
-                    self.require_speaker(&from_char, "relationship source");
-                }
-                if let (Some(from), Some(to)) = (from, to) {
-                    self.commands
-                        .push(NarrativeCommand::AdjustRelationship { from, to, delta });
-                }
-            }
-            ProposedIntent::Dialogue { speaker, line } => {
-                let speaker_ref = self.char_ref(&speaker);
-                self.require_speaker(&speaker_ref, "dialogue speaker");
-                let line = self.text("line", &line);
-                self.spoken.push(line.clone());
-                if let Some(speaker) = speaker_ref {
-                    self.commands
-                        .push(NarrativeCommand::Dialogue { speaker, line });
-                }
-            }
-            ProposedIntent::OfferQuest {
-                reference,
-                giver,
-                primitive: crate::proposal::QuestPrimitiveKind::Retrieve,
-                item,
-                location,
-                reward_tier,
-            } => {
-                let giver_ref = self.char_ref(&giver);
-                // In a dialogue only the speaker can offer work.
-                self.require_speaker(&giver_ref, "quest giver");
-                if !dungeon404_domain::content::item_template(&item).is_some_and(|t| t.quest_target)
-                {
-                    self.issue(format!("{:?} is not a quest item", short(&item)));
-                }
-                if let Some(giver) = giver_ref {
-                    self.commands.push(NarrativeCommand::OfferQuest {
-                        temp: reference.map(TempRef),
-                        giver,
-                        item_template: item,
-                        location: LocationRef::Key(location),
-                        reward: reward_tier,
-                    });
-                }
-            }
-        }
-    }
-
-    /// Heuristic: player-visible text must not quote hidden canon that the
-    /// player does not know and this proposal does not reveal. Semantic
-    /// paraphrase detection needs an editor pass (later milestone).
-    fn check_leaks(&mut self, presentation: &str) {
-        let visible: Vec<String> = std::iter::once(presentation.to_owned())
-            .chain(self.spoken.iter().cloned())
-            .map(|t| normalize(&t))
-            .collect();
-        let secrets: Vec<(String, String)> = self
-            .world
-            .facts()
-            .filter(|f| {
-                !self.world.player_knows(f.id) && !self.revealed.contains(&f.id.to_string())
-            })
-            .map(|f| (f.id.to_string(), normalize(&f.statement)))
-            .collect();
-        for (id, secret) in secrets {
-            if secret.chars().count() >= LEAK_MIN_CHARS
-                && visible.iter().any(|v| v.contains(&secret))
-            {
-                self.issue(format!("visible text leaks hidden fact ({id})"));
-            }
-        }
-    }
-}
-
-fn normalize(text: &str) -> String {
-    text.chars()
-        .filter(|c| c.is_alphanumeric() || c.is_whitespace())
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
-}
-
-fn short(text: &str) -> String {
-    sanitize(&text.chars().take(40).collect::<String>(), false)
 }

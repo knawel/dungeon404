@@ -96,7 +96,6 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             let statement = world.fact(*fact)?.statement.clone();
             format!("Learned: {statement}")
         }
-        DomainEvent::ThreadOpened { thread } => format!("New concern: {}", thread.stakes),
         DomainEvent::DialogueSpoken { speaker, line } => {
             format!(
                 "{}: \"{line}\"",
@@ -144,7 +143,6 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
         | DomainEvent::CharacterMoved { .. }
         | DomainEvent::TurnAdvanced { .. }
         | DomainEvent::FactCommitted { .. }
-        | DomainEvent::BeliefRecorded { .. }
         | DomainEvent::RelationshipChanged { .. }
         | DomainEvent::CluePlaced { .. }
         | DomainEvent::DialogueNodeEntered { .. }

@@ -56,8 +56,6 @@ pub enum DomainError {
     InvalidRequestId(String),
     #[error("invalid narrative command: {0}")]
     InvalidNarrative(String),
-    #[error("unresolved temporary reference {0}")]
-    UnresolvedRef(String),
     #[error("invalid knob set: {0}")]
     InvalidKnobs(String),
     #[error("arithmetic overflow in {0}")]

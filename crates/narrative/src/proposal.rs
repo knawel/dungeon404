@@ -1,10 +1,7 @@
 //! Strict wire format of a narrative proposal (schema version 1).
 //!
-//! Unknown fields and unknown intent types are rejected. References use the
-//! textual forms `player`, `c<N>` (character), `k<N>` (fact) and `@name`
-//! (temporary reference defined earlier in the same proposal).
+//! Unknown fields and unknown intent types are rejected.
 
-use dungeon404_domain::RewardTier;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -22,43 +19,10 @@ pub struct NarrativeProposal {
     pub intents: Vec<ProposedIntent>,
 }
 
+/// Typed intents a proposal may carry. Empty until M3 adds the floor
+/// adjustment; any intent object is rejected as malformed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", tag = "type", deny_unknown_fields)]
-pub enum ProposedIntent {
-    RevealFact {
-        fact: String,
-    },
-    AddBelief {
-        holder: String,
-        statement: String,
-    },
-    AdjustRelationship {
-        from: String,
-        to: String,
-        delta: i8,
-    },
-    Dialogue {
-        speaker: String,
-        line: String,
-    },
-    /// Retrieve quest: the engine places a new `item` in `location`.
-    OfferQuest {
-        #[serde(rename = "ref")]
-        reference: Option<String>,
-        giver: String,
-        primitive: QuestPrimitiveKind,
-        item: String,
-        location: String,
-        reward_tier: RewardTier,
-    },
-}
-
-/// Quest primitives accepted on the wire. Only `retrieve` in M1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum QuestPrimitiveKind {
-    Retrieve,
-}
+pub enum ProposedIntent {}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ParseError {

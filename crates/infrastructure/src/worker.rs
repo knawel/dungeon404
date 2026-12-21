@@ -69,8 +69,6 @@ pub struct WorkerConfig {
     pub max_concurrent: usize,
     /// Per attempt, for ordinary beats.
     pub timeout: Duration,
-    /// Per attempt, for floor preparation (larger output).
-    pub floor_timeout: Duration,
     /// Extra attempts after a transient failure.
     pub transient_retries: u8,
     /// Wait before a retry when the provider gave no `Retry-After`
@@ -85,7 +83,6 @@ impl Default for WorkerConfig {
         Self {
             max_concurrent: 2,
             timeout: Duration::from_secs(30),
-            floor_timeout: Duration::from_secs(90),
             transient_retries: 1,
             retry_backoff: Duration::from_millis(500),
             max_retry_after: Duration::from_secs(20),

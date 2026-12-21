@@ -1,17 +1,19 @@
-use dungeon404_domain::CharacterId;
 use serde::{Deserialize, Serialize};
 
 /// Why a narrative request is made. Determines the logical role, the context
-/// filter and which intents a proposal may contain.
+/// and which intents a proposal may contain.
 ///
-/// Since ADR 0005 the floor, its cast and its quests are authored; the
-/// remaining purpose is model dialogue, which M2 slice 3 replaces with
-/// authored dialogue trees. M3 adds the floor-transition adjustment.
+/// Since ADR 0005 floors, cast, quests and dialogue are authored, so play
+/// never calls a model. The one model call left is the floor adjustment at
+/// a floor transition. It is declared here and reserved: M3 implements its
+/// report, schema, prompt and validation. Until then every request for it
+/// fails as unsupported without changing state, and the provider port,
+/// worker, adapter, budget ledger and validate-commit pipeline wait for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum NarrativePurpose {
-    /// A conversation with one character, answered in that character's voice.
-    Dialogue { speaker: CharacterId },
+    /// Knob values and text slots for the next floor (M3).
+    FloorAdjustment,
 }
 
 /// Logical prompt role (not an autonomous agent). Used for model routing.
@@ -29,21 +31,21 @@ pub enum NarrativeRole {
 impl NarrativePurpose {
     pub fn role(&self) -> NarrativeRole {
         match self {
-            Self::Dialogue { .. } => NarrativeRole::Actor,
+            Self::FloorAdjustment => NarrativeRole::Director,
         }
     }
 
     /// Short stable label for persistence and request IDs.
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Dialogue { .. } => "dialogue",
+            Self::FloorAdjustment => "floor_adjustment",
         }
     }
 
     /// Whether validation and commit are implemented in this milestone.
     pub fn is_supported(&self) -> bool {
         match self {
-            Self::Dialogue { .. } => true,
+            Self::FloorAdjustment => false,
         }
     }
 }

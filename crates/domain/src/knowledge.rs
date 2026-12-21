@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{BeliefId, CharacterId, FactId, RequestId, ThreadId, WorldRevision};
+use crate::ids::{CharacterId, FactId, RequestId, WorldRevision};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "id")]
@@ -40,30 +40,6 @@ pub struct Fact {
     pub statement: String,
     pub visibility: Visibility,
     pub known_by: BTreeSet<CharacterId>,
-    pub provenance: Provenance,
-}
-
-/// Something a character believes. Not a world fact; may be false.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Belief {
-    pub id: BeliefId,
-    pub holder: CharacterId,
-    pub statement: String,
-    pub provenance: Provenance,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ThreadStatus {
-    Open,
-    Resolved,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Thread {
-    pub id: ThreadId,
-    pub stakes: String,
-    pub status: ThreadStatus,
     pub provenance: Provenance,
 }
 

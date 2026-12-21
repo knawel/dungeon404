@@ -3,9 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::geometry::Direction;
-use crate::ids::{CharacterId, FactId, ItemId, LocationId, RequestId, WorldRevision};
-use crate::knowledge::Visibility;
-use crate::quest::RewardTier;
+use crate::ids::{CharacterId, ItemId, RequestId, WorldRevision};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
@@ -44,84 +42,15 @@ pub enum PlayerCommand {
     Leave,
 }
 
-/// Temporary reference scoped to one narrative batch (e.g. `@clerk`).
-/// The engine resolves it to a real ID when the batch commits.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct TempRef(pub String);
-
+/// Typed effects of an accepted narrative proposal.
+///
+/// Empty since M2 retired the v2.0 per-dialogue intents (ADR 0005): play no
+/// longer calls a model. M3 adds the floor adjustment here, the only model
+/// output that may change state. An empty batch still commits its
+/// presentation text and request ID, so the stale, duplicate and
+/// sanitisation rules below stay in force.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CharRef {
-    Id(CharacterId),
-    Temp(TempRef),
-}
-
-/// A location by ID or by key. Keys are resolved when the command executes,
-/// so a room repurposed earlier in the same batch can be named.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LocationRef {
-    Id(LocationId),
-    Key(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FactRef {
-    Id(FactId),
-    Temp(TempRef),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PartyRef {
-    Player,
-    Character(CharRef),
-}
-
-/// Finite narrative intent variants, already translated from a validated
-/// proposal. No variant can set stats, rewards, positions or arbitrary state.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", tag = "type")]
-pub enum NarrativeCommand {
-    CommitFact {
-        temp: Option<TempRef>,
-        subject: Option<CharRef>,
-        statement: String,
-        visibility: Visibility,
-        known_by: Vec<CharRef>,
-    },
-    RevealFactToPlayer {
-        fact: FactRef,
-    },
-    RecordBelief {
-        holder: CharRef,
-        statement: String,
-    },
-    AdjustRelationship {
-        from: PartyRef,
-        to: PartyRef,
-        delta: i8,
-    },
-    OpenThread {
-        temp: Option<TempRef>,
-        stakes: String,
-    },
-    Dialogue {
-        speaker: CharRef,
-        line: String,
-    },
-    /// Offer a retrieve quest. The engine places a new instance of
-    /// `item_template` in `location`, checks solvability and owns the reward.
-    OfferQuest {
-        temp: Option<TempRef>,
-        giver: CharRef,
-        item_template: String,
-        location: LocationRef,
-        reward: RewardTier,
-    },
-}
+pub enum NarrativeCommand {}
 
 /// All effects of one accepted narrative proposal. Commits atomically.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

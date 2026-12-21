@@ -40,13 +40,5 @@ output_usd_per_million = 40.0
 raw_prompts = false
 
 [generation]
-max_initial_npcs = 5
-max_major_threads = 2
-floor_max_output_tokens = 5000
-floor_timeout_seconds = 90
+# Request the next floor's adjustment before the floor ends (M3).
 prefetch_next_floor = false
-
-[simulation]
-min_turn_interval = 20
-max_actors_per_batch = 5
-max_intents_per_batch = 3

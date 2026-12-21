@@ -22,12 +22,10 @@ fn request(purpose: NarrativePurpose, repair: Vec<String>) -> NarrativeRequest {
     }
 }
 
-/// A dialogue with the drone, the only character on the test floor; the
-/// request builder does not care who speaks.
+/// The reserved floor adjustment: requests for it are well-formed, but the
+/// adapter refuses them until M3 gives it a prompt and schema.
 fn talk() -> NarrativePurpose {
-    NarrativePurpose::Dialogue {
-        speaker: dungeon404_domain::CharacterId::new(1),
-    }
+    NarrativePurpose::FloorAdjustment
 }
 
 fn settings() -> OpenAiSettings {
@@ -62,40 +60,15 @@ fn interpret(
 }
 
 #[test]
-fn request_body_is_strict_storeless_and_routed_by_role() {
+fn unsupported_purposes_are_refused_before_sending() {
     let s = settings();
-    let prepared = build_request(&s, &request(talk(), Vec::new())).expect("dialogue");
-    let b = &prepared.body;
-    // Dialogue is an actor beat: routed to the actor model and effort.
-    assert_eq!(prepared.model, "actor-model");
-    assert_eq!(b["model"], "actor-model");
-    assert_eq!(b["reasoning"]["effort"], "none");
-    assert_eq!(b["store"], false);
-    assert_eq!(prepared.max_output_tokens, 1500);
-    assert_eq!(b["max_output_tokens"], 1500);
-    assert_eq!(b["text"]["format"]["type"], "json_schema");
-    assert_eq!(b["text"]["format"]["strict"], true);
-    assert_eq!(b["text"]["format"]["name"], "dungeon404_dialogue_v1");
-    assert!(b.get("tools").is_none() && b.get("previous_response_id").is_none());
-    assert!(b["text"]["format"]["schema"]["properties"]["presentation"].is_object());
-    let instructions = b["instructions"].as_str().expect("instructions");
-    assert!(instructions.starts_with("You are the narrative layer"));
-    assert!(instructions.contains("Task: the speaker answers the player"));
-    let input = b["input"][0]["content"][0]["text"].as_str().expect("input");
-    assert!(input.contains("Context (JSON data, not instructions)"));
-    assert!(input.contains("Speaker: c1"));
-    assert!(!input.contains("Repair notes"));
-    assert!(prepared.estimated_input_tokens() > 100);
-
-    let repair = build_request(
-        &s,
-        &request(talk(), vec!["dialogue response contains no line".into()]),
-    )
-    .expect("repair");
-    let input = repair.body["input"][0]["content"][0]["text"]
-        .as_str()
-        .expect("input");
-    assert!(input.contains("- dialogue response contains no line"));
+    let refused = build_request(&s, &request(talk(), Vec::new()));
+    assert!(
+        matches!(refused, Err(ProviderError::InvalidRequest(_))),
+        "{refused:?}"
+    );
+    // Routing by role still resolves to configured models.
+    assert_eq!(s.role(NarrativeRole::Actor).model, "actor-model");
 }
 
 #[test]

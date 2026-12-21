@@ -21,37 +21,6 @@ fn batch(world: &World, id: &str, commands: Vec<NarrativeCommand>) -> Command {
     })
 }
 
-fn temp(s: &str) -> TempRef {
-    TempRef(s.into())
-}
-
-/// Commit a hidden fact about the authored clerk and a line of dialogue.
-fn clerk_batch(world: &mut World) -> CharacterId {
-    let clerk = common::cast(world, "clerk");
-    let cmd = batch(
-        world,
-        "intro-1",
-        vec![
-            NarrativeCommand::CommitFact {
-                temp: Some(temp("@secret")),
-                subject: Some(CharRef::Id(clerk)),
-                statement: "She stamped the acquisition order without reading it.".into(),
-                visibility: Visibility::Hidden,
-                known_by: vec![CharRef::Id(clerk)],
-            },
-            NarrativeCommand::RevealFactToPlayer {
-                fact: FactRef::Temp(temp("@secret")),
-            },
-            NarrativeCommand::Dialogue {
-                speaker: CharRef::Id(clerk),
-                line: "Next. Form 404-B, in triplicate.".into(),
-            },
-        ],
-    );
-    world.execute(&cmd).expect("valid batch");
-    clerk
-}
-
 #[test]
 fn genesis_is_deterministic() {
     let a = World::new_test_campaign(11);
@@ -132,19 +101,6 @@ fn pathfinding_reaches_characters_on_generated_floors() {
 }
 
 #[test]
-fn narrative_batch_allocates_ids_and_resolves_temps() {
-    let mut w = common::campaign(3);
-    let facts = w.facts().count();
-    let id = clerk_batch(&mut w);
-    assert_eq!(w.facts().count(), facts + 1);
-    let fact = w.facts().next_back().expect("fact");
-    assert_eq!(fact.subject, Some(id));
-    assert!(fact.known_by.contains(&id));
-    assert!(w.player_knows(fact.id), "the temp resolved to the new fact");
-    assert!(w.is_request_committed(&rid("intro-1")));
-}
-
-#[test]
 fn stale_and_duplicate_batches_are_rejected() {
     let mut w = common::campaign(3);
     let stale = batch(&w, "late", vec![]);
@@ -155,38 +111,20 @@ fn stale_and_duplicate_batches_are_rejected() {
         Err(DomainError::StaleRevision { .. })
     ));
 
-    clerk_batch(&mut w);
+    // An empty batch commits its request ID and presentation only.
+    let first = batch(&w, "intro-1", vec![]);
+    let c = w.execute(&first).expect("valid batch");
+    assert!(
+        c.events
+            .iter()
+            .any(|e| matches!(e, DomainEvent::NarrativePresented { .. }))
+    );
+    assert!(w.is_request_committed(&rid("intro-1")));
     let again = batch(&w, "intro-1", vec![]);
     assert_eq!(
         w.execute(&again),
         Err(DomainError::DuplicateRequest(rid("intro-1")))
     );
-}
-
-#[test]
-fn invalid_command_rolls_back_whole_batch() {
-    let mut w = common::campaign(3);
-    let before = w.state_hash().ok();
-    let clerk = common::cast(&w, "clerk");
-    let cmd = batch(
-        &w,
-        "bad",
-        vec![
-            NarrativeCommand::Dialogue {
-                speaker: CharRef::Id(clerk),
-                line: "Hello".into(),
-            },
-            NarrativeCommand::Dialogue {
-                speaker: CharRef::Temp(temp("@missing")),
-                line: "Hello".into(),
-            },
-        ],
-    );
-    assert!(matches!(
-        w.execute(&cmd),
-        Err(DomainError::UnresolvedRef(_))
-    ));
-    assert_eq!(w.state_hash().ok(), before);
 }
 
 #[test]
@@ -203,46 +141,22 @@ fn presentation_text_is_clean() {
 }
 
 #[test]
-fn thread_budget_is_enforced() {
-    let mut w = World::new_test_campaign(3);
-    let open = |n: &str| NarrativeCommand::OpenThread {
-        temp: None,
-        stakes: format!("Stakes {n}"),
-    };
-    let cmd = batch(&w, "t", vec![open("a"), open("b"), open("c")]);
-    assert!(matches!(
-        w.execute(&cmd),
-        Err(DomainError::InvalidNarrative(_))
-    ));
-    let cmd = batch(&w, "t", vec![open("a"), open("b")]);
-    w.execute(&cmd).expect("two threads allowed");
-    assert_eq!(w.open_thread_count(), limits::MAX_OPEN_THREADS);
-}
-
-#[test]
 fn relationships_are_directional_and_bounded() {
     let mut w = common::campaign(3);
-    let id = common::cast(&w, "clerk");
-    let adjust = |w: &World, req: &str, delta: i8| {
-        batch(
-            w,
-            req,
-            vec![NarrativeCommand::AdjustRelationship {
-                from: PartyRef::Character(CharRef::Id(id)),
-                to: PartyRef::Player,
-                delta,
-            }],
-        )
-    };
-    let c = adjust(&w, "r1", 3);
-    w.execute(&c).expect("bounded delta");
-    assert_eq!(w.relationship(Party::Character(id), Party::Player), 3);
-    assert_eq!(w.relationship(Party::Player, Party::Character(id)), 0);
-    let c = adjust(&w, "r2", 9);
-    assert!(matches!(
-        w.execute(&c),
-        Err(DomainError::InvalidNarrative(_))
-    ));
+    let felix = common::cast(&w, "broker");
+    common::talk_to(&mut w, "broker");
+    common::say(&mut w, "What's the deal?");
+    common::say(&mut w, "Sign me up.");
+    // Every visit as a client adds one; regard is capped.
+    for _ in 0..12 {
+        common::talk_to(&mut w, "broker");
+        common::say(&mut w, "Glimmer Cola.");
+    }
+    assert_eq!(
+        w.relationship(Party::Character(felix), Party::Player),
+        Relationship::MAX
+    );
+    assert_eq!(w.relationship(Party::Player, Party::Character(felix)), 0);
 }
 
 #[test]
@@ -309,15 +223,8 @@ fn death_is_canonical() {
             w.character(drone).map(|c| c.status),
             Some(LifecycleStatus::Dead)
         );
-        let speak = batch(
-            &w,
-            "ghost",
-            vec![NarrativeCommand::Dialogue {
-                speaker: CharRef::Id(drone),
-                line: "Beep.".into(),
-            }],
-        );
-        assert_eq!(w.execute(&speak), Err(DomainError::NotAlive(drone)));
+        let talk = Command::Player(PlayerCommand::Talk { target: drone });
+        assert_eq!(w.execute(&talk), Err(DomainError::NotAlive(drone)));
         break;
     }
     assert!(killed, "some seed should let the player defeat the drone");

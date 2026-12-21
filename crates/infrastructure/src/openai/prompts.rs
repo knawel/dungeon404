@@ -10,18 +10,19 @@ use dungeon404_narrative::NarrativePurpose;
 pub const PROMPT_SET: &str = "v1";
 
 pub const SYSTEM: &str = include_str!("../../../../prompts/v1/system.md");
-pub const DIALOGUE: &str = include_str!("../../../../prompts/v1/dialogue.md");
 pub const MANIFEST: &str = include_str!("../../../../prompts/v1/MANIFEST");
 
 /// Every embedded prompt file, by file name.
-pub const FILES: &[(&str, &str)] = &[("system.md", SYSTEM), ("dialogue.md", DIALOGUE)];
+pub const FILES: &[(&str, &str)] = &[("system.md", SYSTEM)];
 
-/// Instructions for `purpose`: the shared system prompt plus the task.
+/// Instructions for `purpose`: the shared system prompt plus the task, or
+/// `None` while the purpose has no task prompt (the floor adjustment's
+/// arrives with prompts/v2 in M3).
 pub fn instructions(purpose: &NarrativePurpose) -> Option<String> {
-    let task = match purpose {
-        NarrativePurpose::Dialogue { .. } => DIALOGUE,
+    let task: Option<&str> = match purpose {
+        NarrativePurpose::FloorAdjustment => None,
     };
-    Some(format!("{}\n{}", SYSTEM.trim_end(), task))
+    task.map(|t| format!("{}\n{}", SYSTEM.trim_end(), t))
 }
 
 /// Manifest line for a file: `<fnv1a-64 hex>  <name>`.
@@ -56,8 +57,7 @@ mod tests {
 
     #[test]
     fn supported_purposes_have_prompts() {
-        let speaker = dungeon404_domain::CharacterId::new(1);
-        let p = NarrativePurpose::Dialogue { speaker };
+        let p = NarrativePurpose::FloorAdjustment;
         assert_eq!(instructions(&p).is_some(), p.is_supported());
     }
 }
