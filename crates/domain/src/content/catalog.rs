@@ -14,6 +14,7 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::dialogue::{DialogueFile, DialogueIndex, DialogueTree, NodeDef};
+use super::knobs::{KnobDef, KnobFile};
 use crate::character::{ActionPolicy, Identity, Psychology, Tier};
 use crate::item::{ItemKind, ItemTemplate};
 use crate::map::Affordance;
@@ -28,6 +29,7 @@ pub struct Sources<'a> {
     pub items: &'a str,
     pub floor: &'a str,
     pub dialogue: &'a str,
+    pub knobs: &'a str,
 }
 
 /// The content compiled into this binary.
@@ -38,11 +40,12 @@ pub const EMBEDDED: Sources<'static> = Sources {
     items: include_str!("../../../../content/mechanics/items.toml"),
     floor: include_str!("../../../../content/floors/intake/floor.toml"),
     dialogue: include_str!("../../../../content/floors/intake/dialogue.toml"),
+    knobs: include_str!("../../../../content/floors/intake/knobs.toml"),
 };
 
 impl<'a> Sources<'a> {
     /// Every file with its path, in manifest order.
-    pub fn files(&self) -> [(&'static str, &'a str); 6] {
+    pub fn files(&self) -> [(&'static str, &'a str); 7] {
         [
             ("world/factions.toml", self.factions),
             ("mechanics/rules.toml", self.rules),
@@ -50,6 +53,7 @@ impl<'a> Sources<'a> {
             ("mechanics/items.toml", self.items),
             ("floors/intake/floor.toml", self.floor),
             ("floors/intake/dialogue.toml", self.dialogue),
+            ("floors/intake/knobs.toml", self.knobs),
         ]
     }
 }
@@ -146,6 +150,29 @@ pub struct BossDef {
     pub species: String,
     pub appearance: String,
     pub voice: String,
+    /// Modifiers a `boss_modifier` knob may pick.
+    #[serde(default, rename = "modifier")]
+    pub modifiers: Vec<BossModifier>,
+}
+
+/// Bounded stat bonuses applied to the boss at floor entry.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BossModifier {
+    pub key: String,
+    pub description: String,
+    #[serde(default)]
+    pub hp: u16,
+    #[serde(default)]
+    pub attack: u8,
+    #[serde(default)]
+    pub armor: u8,
+}
+
+impl BossModifier {
+    pub const MAX_HP: u16 = 10;
+    pub const MAX_ATTACK: u8 = 2;
+    pub const MAX_ARMOR: u8 = 2;
 }
 
 /// An authored, named character of a floor.
@@ -282,6 +309,8 @@ pub struct Catalog {
     /// The floor's dialogue trees, one per cast member.
     pub dialogue: Vec<DialogueTree>,
     pub(super) dialogue_index: DialogueIndex,
+    /// The floor's knob declarations.
+    pub knobs: Vec<KnobDef>,
 }
 
 fn parse<T: for<'de> Deserialize<'de>>(file: &'static str, text: &str) -> Result<T, ContentError> {
@@ -291,7 +320,7 @@ fn parse<T: for<'de> Deserialize<'de>>(file: &'static str, text: &str) -> Result
     })
 }
 
-fn unique<'k>(
+pub(super) fn unique<'k>(
     kind: &'static str,
     keys: impl IntoIterator<Item = &'k str>,
 ) -> Result<(), ContentError> {
@@ -330,6 +359,7 @@ impl Catalog {
         let floor = parse::<FloorDef>("floors/intake/floor.toml", src.floor)?;
         let dialogue = parse::<DialogueFile>("floors/intake/dialogue.toml", src.dialogue)?.tree;
         let dialogue_index = DialogueIndex::build(&dialogue)?;
+        let knobs = parse::<KnobFile>("floors/intake/knobs.toml", src.knobs)?.knob;
         let catalog = Self {
             factions,
             archetypes,
@@ -338,6 +368,7 @@ impl Catalog {
             floor,
             dialogue,
             dialogue_index,
+            knobs,
         };
         catalog.validate()?;
         Ok(catalog)
@@ -403,13 +434,34 @@ impl Catalog {
             return Err(ContentError::Invalid("limits must be positive".into()));
         }
         self.validate_floor()?;
-        self.validate_dialogue()
+        self.validate_dialogue()?;
+        self.validate_knobs()
     }
 
     fn validate_floor(&self) -> Result<(), ContentError> {
         let f = &self.floor;
         let owner = "floors/intake";
         let bad = |msg: String| Err(ContentError::Invalid(format!("{owner}: {msg}")));
+        unique(
+            "boss modifier",
+            f.boss.modifiers.iter().map(|m| m.key.as_str()),
+        )?;
+        for m in &f.boss.modifiers {
+            if m.key == "none"
+                || m.hp > BossModifier::MAX_HP
+                || m.attack > BossModifier::MAX_ATTACK
+                || m.armor > BossModifier::MAX_ARMOR
+                || (m.hp, m.attack, m.armor) == (0, 0, 0)
+            {
+                return bad(format!(
+                    "boss modifier {}: bonuses must be within hp {}, attack {}, armor {} and not all zero",
+                    m.key,
+                    BossModifier::MAX_HP,
+                    BossModifier::MAX_ATTACK,
+                    BossModifier::MAX_ARMOR
+                ));
+            }
+        }
         let pass = self.require_item(owner, &f.exit_pass)?;
         if pass.quest_target || pass.kind != ItemKind::Key {
             return bad(format!(
@@ -805,6 +857,83 @@ mod tests {
         assert!(is_invalid(&r), "{r:?}");
         // Text is printable.
         let r = dialogue_with("text = \"Still no.\"", "text = \"Still \\u001b[2Jno.\"");
+        assert!(is_invalid(&r), "{r:?}");
+    }
+
+    /// The embedded knobs with one text replacement (which must apply).
+    fn knobs_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
+        assert!(EMBEDDED.knobs.contains(from), "{from}");
+        with(|s| s.knobs = leak(EMBEDDED.knobs.replacen(from, to, 1)))
+    }
+
+    #[test]
+    fn knob_declarations_are_checked() {
+        let invalid = |from: &str, to: &str| {
+            let r = knobs_with(from, to);
+            assert!(is_invalid(&r), "{from} -> {to}: {r:?}");
+        };
+        // The default must be an option.
+        invalid(r#"default = "neutral""#, r#"default = "devoted""#);
+        // Options are from the kind's vocabulary.
+        invalid(
+            r#"options = ["wary", "neutral", "friendly"]"#,
+            r#"options = ["wary", "neutral", "grumpy"]"#,
+        );
+        // The main-quest giver can neither turn hostile nor go missing.
+        invalid(
+            r#"options = ["wary", "neutral", "friendly"]"#,
+            r#"options = ["hostile", "neutral", "friendly"]"#,
+        );
+        invalid(r#"character = "broker""#, r#"character = "clerk""#);
+        // The main quest is not a side quest.
+        invalid(r#"quest = "keycard""#, r#"quest = "ledger""#);
+        // Presence rooms must exist on every layout.
+        invalid(
+            r#"options = ["present", "absent", "storage"]"#,
+            r#"options = ["present", "absent", "vault"]"#,
+        );
+        // Line variants must match the node's variants.
+        invalid(
+            r#"options = ["default", "desperate", "smug"]"#,
+            r#"options = ["default", "desperate"]"#,
+        );
+        // A node's line has one knob.
+        invalid(r#"node = "dani_hello""#, r#"node = "felix_hello""#);
+        // A text slot must fit its authored default.
+        invalid("max_chars = 300", "max_chars = 20");
+        // Gifts are never quest items.
+        invalid(
+            r#"options = ["first_aid_kit", "ration_bar"]"#,
+            r#"options = ["first_aid_kit", "audit_ledger"]"#,
+        );
+        // One option is no choice.
+        invalid(
+            r#"options = ["offered", "withheld"]"#,
+            r#"options = ["offered"]"#,
+        );
+        let r = knobs_with(
+            r#"options = ["none", "armored", "overclocked"]"#,
+            r#"options = ["none", "armored", "cursed"]"#,
+        );
+        assert!(unknown(&r, "boss modifier"), "{r:?}");
+        let r = knobs_with(r#"node = "felix_hello""#, r#"node = "felix_gone""#);
+        assert!(unknown(&r, "dialogue node"), "{r:?}");
+        let r = knobs_with(
+            r#"key = "broker_presence""#,
+            r#"key = "competitor_presence""#,
+        );
+        assert!(matches!(r, Err(ContentError::Duplicate { .. })), "{r:?}");
+    }
+
+    #[test]
+    fn boss_modifiers_are_bounded() {
+        let r = floor_with("attack = 1\nhp = 4", "attack = 1\nhp = 40");
+        assert!(is_invalid(&r), "{r:?}");
+        // Variants need a knob to pick them.
+        let r = knobs_with(
+            "[[knob]]\nkey = \"broker_greeting\"\nkind = \"line_variant\"\nnode = \"felix_hello\"\noptions = [\"default\", \"desperate\", \"smug\"]\ndefault = \"default\"\n",
+            "",
+        );
         assert!(is_invalid(&r), "{r:?}");
     }
 }

@@ -168,7 +168,10 @@ impl<S: JournalStore> Pilot<'_, S> {
                         .any(|e| matches!(e, Effect::StartQuest(_) | Effect::CompleteQuest(_)))
                     {
                         3
-                    } else if effects.iter().any(|e| matches!(e, Effect::GiveItem(_))) {
+                    } else if effects
+                        .iter()
+                        .any(|e| matches!(e, Effect::GiveItem(_) | Effect::GiveKnobItem(_)))
+                    {
                         2
                     } else if def.next.as_deref().is_some_and(|n| !seen.contains(n)) {
                         1

@@ -6,13 +6,15 @@
 
 mod catalog;
 mod dialogue;
+mod knobs;
 
 pub use catalog::{
-    Archetype, BossDef, CastDef, Catalog, ClueDef, ContentError, EMBEDDED, EMBEDDED_MANIFEST,
-    FactionDef, FloorDef, LayoutDef, Limits, PlayerStats, QuestDef, Rules, SecretDef, Sources,
-    catalog, manifest,
+    Archetype, BossDef, BossModifier, CastDef, Catalog, ClueDef, ContentError, EMBEDDED,
+    EMBEDDED_MANIFEST, FactionDef, FloorDef, LayoutDef, Limits, PlayerStats, QuestDef, Rules,
+    SecretDef, Sources, catalog, manifest,
 };
 pub use dialogue::{ChoiceDef, Condition, DialogueTree, Effect, NodeDef};
+pub use knobs::{Disposition, KnobDef, KnobSet, Presence};
 
 use crate::geometry::Pos;
 use crate::ids::LocationId;
@@ -21,7 +23,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "intake-m2.1";
+pub const CONTENT_VERSION: &str = "intake-m2.2";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)

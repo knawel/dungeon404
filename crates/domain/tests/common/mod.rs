@@ -76,7 +76,8 @@ pub fn say(w: &mut World, prefix: &str) -> Committed {
         .unwrap_or_else(|e| panic!("choose {prefix:?}: {e}"))
 }
 
-/// The line the speaker says at the current node.
-pub fn line(w: &World) -> &'static str {
-    w.current_node().map_or("", |n| n.line.as_str())
+/// The line the speaker says at the current node (knobs applied).
+pub fn line(w: &World) -> String {
+    w.current_node()
+        .map_or_else(String::new, |n| w.node_line(n).to_owned())
 }

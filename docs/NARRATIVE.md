@@ -26,6 +26,8 @@ A knob is a named, typed parameter that an authored floor exposes to adaptation.
 
 Main-quest givers, the exit and the boss's presence are not knobs.
 
+Implemented in M2 (declared in `content/floors/<floor>/knobs.toml`, whose header documents the format): `disposition`, `presence`, `side_quest`, `line_variant`, `text_slot`, `item` (covers sponsor offers; used by the `give_knob_item` dialogue effect) and `boss_modifier` (bonuses from the boss's authored `[[boss.modifier]]` list, bounded). `rumour_pool` and `loot_bias` wait until the floor has rumours and loot tables. A `KnobSet` maps knob keys to values; keys it leaves out take their default. `KnobSet::check` refuses unknown keys, values outside the domain and bad text, listing every issue. Content validation refuses knobs that could block the main quest: no presence knob or hostile option for the main-quest giver, no presence knob for a character a secret refers to, no side-quest knob on the main quest, and presence rooms that every layout has. Dialogue conditions can read knobs (`knob = ["key", "value"]`). The floor is built with its knob set at genesis, and the world keeps the set. Until M3 journals floor adjustments, campaigns use the defaults, because replay rebuilds genesis from the seed alone.
+
 ## Floor report
 When the player exits, Rust builds a factual report from the journal. It is the only input to adaptation, besides the next floor's knob declaration and the authored bible:
 - quests completed, failed or ignored, and how they were resolved;

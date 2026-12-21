@@ -20,7 +20,11 @@
 # Effects:
 #   set_flag, remember, relationship = N (-3..3, speaker towards player),
 #   start_quest, complete_quest, fail_quest, give_item (needs once = true),
-#   take_item, reveal = "secret key", "turn_hostile" (ends the conversation)
+#   take_item, reveal = "secret key", "turn_hostile" (ends the conversation),
+#   give_knob_item = "knob" (needs once = true; the item knob picks the item)
+# More conditions: knob = ["knob key", "value"].
+# A node may carry `[tree.node.variants]` lines for a `line_variant` knob,
+# and a `text_slot` knob may replace a node's line (knobs.toml).
 
 # ---------------------------------------------------------------- clerk ---
 
@@ -330,7 +334,7 @@ line = "That is PRIME time. I'm putting it on my confessional cam tonight. The a
 
 [[tree]]
 character = "guard"
-start = ["guard_report", "guard_hello"]
+start = ["guard_report", "guard_wary", "guard_hello"]
 
 [[tree.node]]
 key = "guard_hello"
@@ -351,6 +355,23 @@ next = "guard_warning"
 
 [[tree.node.choice]]
 text = "Carry on."
+
+[[tree.node]]
+key = "guard_wary"
+when = [{ trust_below = -1 }]
+line = "Regulation two: contestants keep three paces from an officer. I've read your file. Make it five."
+
+[[tree.node.choice]]
+text = "Where do I get a checkpoint pass?"
+next = "guard_pass"
+
+[[tree.node.choice]]
+text = "Relax. I'm harmless."
+effects = [{ relationship = 1 }]
+next = "guard_hello"
+
+[[tree.node.choice]]
+text = "Fine."
 
 [[tree.node]]
 key = "guard_pass"
@@ -405,6 +426,10 @@ start = ["felix_client", "felix_declined", "felix_hello"]
 key = "felix_hello"
 line = "Felix Arbogast, talent relations, brought to you by Glimmer Cola, the drink that sparkles back. You have a face that sponsors could love. With lighting."
 
+[tree.node.variants]
+desperate = "Felix Arbogast, talent relations. Glimmer Cola pulled half its budget after last season, so I am authorised to be generous. Very generous. Please sign something."
+smug = "Felix Arbogast. Don't bother introducing yourself, the sponsors already have a file on you. A thick one. Glimmer Cola thinks you might be worth a drink."
+
 [[tree.node.choice]]
 text = "What's the deal?"
 next = "felix_offer"
@@ -421,7 +446,7 @@ line = "Simple! You say 'Glimmer Cola' once per floor with feeling, and Glimmer 
 [[tree.node.choice]]
 text = "Sign me up."
 once = true
-effects = [{ set_flag = "glimmer_sponsored" }, { give_item = "first_aid_kit" }, { relationship = 1 }, { remember = "client" }]
+effects = [{ set_flag = "glimmer_sponsored" }, { give_knob_item = "sponsor_gift" }, { relationship = 1 }, { remember = "client" }]
 next = "felix_signed"
 
 [[tree.node.choice]]
@@ -431,7 +456,7 @@ next = "felix_card"
 
 [[tree.node]]
 key = "felix_signed"
-line = "Welcome to the Glimmer family! Your first care package: one first-aid kit, bottle-cap shaped where it counts. Sparkle back, champion."
+line = "Welcome to the Glimmer family! Your first care package, bottle-cap shaped where it counts. Sparkle back, champion."
 
 [[tree.node]]
 key = "felix_card"

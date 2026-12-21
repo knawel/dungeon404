@@ -557,7 +557,7 @@ fn draw_conversation(frame: &mut Frame, area: ratatui::layout::Rect, world: &Wor
         .character(conv.with)
         .map_or("Someone", |c| c.identity.name.as_str())
         .to_owned();
-    let mut lines = vec![Line::from(node.line.clone()), Line::from("")];
+    let mut lines = vec![Line::from(world.node_line(node).to_owned()), Line::from("")];
     for o in world.dialogue_options() {
         lines.push(Line::from(vec![
             Span::styled(

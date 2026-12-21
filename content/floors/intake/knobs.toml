@@ -1,0 +1,83 @@
+# Knobs of the Department of Intake (docs/NARRATIVE.md, ADR 0005).
+#
+# A knob is a finite, typed parameter that between-floor adaptation may set.
+# Every knob has a default, and the defaults alone make the intended floor.
+# Kinds:
+#   disposition   character, options from hostile|wary|neutral|friendly|devoted;
+#                 sets the character's starting regard for the player
+#                 (hostile also makes them attack)
+#   presence      character, options from present|absent|<room>; an absent
+#                 character's quests are not offered
+#   side_quest    quest (not the main quest), options offered|withheld
+#   line_variant  node, options "default" plus the node's [variants]
+#   text_slot     node, max_chars; the default is the node's authored line
+#   item          options are item templates, used by `give_knob_item`
+#   boss_modifier options "none" plus the boss's authored [[boss.modifier]]
+# Main-quest givers, the exit and the boss's presence are not knobs.
+
+[[knob]]
+key = "clerk_disposition"
+kind = "disposition"
+character = "clerk"
+options = ["wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "guard_disposition"
+kind = "disposition"
+character = "guard"
+options = ["hostile", "wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "technician_disposition"
+kind = "disposition"
+character = "technician"
+options = ["wary", "neutral", "friendly", "devoted"]
+default = "neutral"
+
+[[knob]]
+key = "broker_presence"
+kind = "presence"
+character = "broker"
+options = ["present", "absent", "storage"]
+default = "present"
+
+[[knob]]
+key = "competitor_presence"
+kind = "presence"
+character = "competitor"
+options = ["present", "absent", "archive"]
+default = "present"
+
+[[knob]]
+key = "keycard_offer"
+kind = "side_quest"
+quest = "keycard"
+options = ["offered", "withheld"]
+default = "offered"
+
+[[knob]]
+key = "broker_greeting"
+kind = "line_variant"
+node = "felix_hello"
+options = ["default", "desperate", "smug"]
+default = "default"
+
+[[knob]]
+key = "competitor_greeting"
+kind = "text_slot"
+node = "dani_hello"
+max_chars = 300
+
+[[knob]]
+key = "sponsor_gift"
+kind = "item"
+options = ["first_aid_kit", "ration_bar"]
+default = "first_aid_kit"
+
+[[knob]]
+key = "supervisor_modifier"
+kind = "boss_modifier"
+options = ["none", "armored", "overclocked"]
+default = "none"

@@ -10,7 +10,7 @@ use crate::command::{
     CharRef, Command, FactRef, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef,
     PlayerCommand, TempRef,
 };
-use crate::content::{self, Archetype, Effect};
+use crate::content::{self, Archetype, Disposition, Effect, KnobSet, Presence};
 use crate::dialogue::{Conversation, choice_key};
 use crate::error::DomainError;
 use crate::event::DomainEvent;
@@ -114,6 +114,9 @@ pub struct World {
     taken_choices: BTreeSet<String>,
     #[serde(default)]
     conversation: Option<Conversation>,
+    /// The knob values this floor was built with (defaults until M3).
+    #[serde(default)]
+    knobs: KnobSet,
 }
 
 impl World {
@@ -122,26 +125,38 @@ impl World {
     /// clues and quests are placed. Genesis is not journaled; replay rebuilds
     /// it from the seed and the content version.
     pub fn new_campaign(seed: u64) -> Result<Self, DomainError> {
-        Self::author_genesis(seed).map(|(world, _)| world)
+        Self::new_campaign_with(seed, &KnobSet::defaults())
+    }
+
+    /// Genesis with explicit knob values for the first floor. The set is
+    /// checked against the floor's declarations first. Until M3 journals
+    /// floor adjustments, replay rebuilds genesis with the defaults, so
+    /// other sets are for tests and tooling only.
+    pub fn new_campaign_with(seed: u64, knobs: &KnobSet) -> Result<Self, DomainError> {
+        knobs
+            .check(content::catalog())
+            .map_err(|issues| DomainError::InvalidKnobs(issues.join("; ")))?;
+        Self::author_genesis(seed, knobs).map(|(world, _)| world)
     }
 
     /// How many layouts genesis discarded for `seed` before the authored
     /// floor fit (diagnostics for content authors and tests).
     #[doc(hidden)]
     pub fn discarded_layouts(seed: u64) -> Result<u32, DomainError> {
-        Self::author_genesis(seed).map(|(_, discarded)| discarded)
+        Self::author_genesis(seed, &KnobSet::defaults()).map(|(_, discarded)| discarded)
     }
 
     /// A layout whose rooms cannot hold the authored floor solvably is
     /// discarded; the next attempt continues the same map stream, so the
     /// result stays a pure function of the seed.
-    fn author_genesis(seed: u64) -> Result<(Self, u32), DomainError> {
+    fn author_genesis(seed: u64, knobs: &KnobSet) -> Result<(Self, u32), DomainError> {
         let mut rng_map = RngStream::new(seed, StreamKind::MapGen);
         let spec = crate::mapgen::FloorSpec::from_layout(&content::floor().layout);
         let mut last = None;
         for attempt in 0..limits::GENESIS_ATTEMPTS {
             let floor = crate::mapgen::generate(&mut rng_map, &spec)?;
             let mut world = Self::genesis(seed, floor.map, floor.start, rng_map);
+            world.knobs = knobs.clone();
             let mut tx = Tx {
                 world: &mut world,
                 events: Vec::new(),
@@ -261,6 +276,7 @@ impl World {
             flags: BTreeSet::new(),
             taken_choices: BTreeSet::new(),
             conversation: None,
+            knobs: KnobSet::defaults(),
         }
     }
 
@@ -410,6 +426,10 @@ impl World {
 
     pub(crate) fn choice_taken(&self, key: &str) -> bool {
         self.taken_choices.contains(key)
+    }
+
+    pub fn knobs(&self) -> &KnobSet {
+        &self.knobs
     }
 
     pub(crate) fn conversation_state(&self) -> Option<&Conversation> {
@@ -971,9 +991,10 @@ impl Tx<'_> {
             with,
             node: def.key.clone(),
         })?;
+        let line = self.world.node_line(def).to_owned();
         self.emit(DomainEvent::DialogueSpoken {
             speaker: with,
-            line: def.line.clone(),
+            line,
         })?;
         let speaker = self
             .world
@@ -1106,6 +1127,13 @@ impl Tx<'_> {
                     },
                     from: with,
                 })
+            }
+            Effect::GiveKnobItem(knob) => {
+                let template = content::catalog()
+                    .knob_value(&self.world.knobs, knob)
+                    .ok_or_else(|| DomainError::Corrupt(format!("no item knob {knob}")))?
+                    .to_owned();
+                self.dialogue_effect(with, &Effect::GiveItem(template))
             }
             Effect::TakeItem(template) => {
                 let item = self
@@ -1483,10 +1511,30 @@ impl Tx<'_> {
             archetype.default_faction.as_deref(),
             location,
         )?;
+        let catalog = content::catalog();
+        let knobs = self.world.knobs.clone();
+        if let Some(m) = catalog.boss_modifier(&knobs) {
+            let boss = self
+                .world
+                .character_by_key(&b.key)
+                .map(|c| c.id)
+                .ok_or_else(|| DomainError::Corrupt("boss not placed".into()))?;
+            // Genesis is not journaled: the modifier is part of the floor as
+            // built, like the boss's authored stats.
+            let mech = &mut self.world.character_mut(boss)?.mechanics;
+            mech.max_hp = mech.max_hp.saturating_add(m.hp);
+            mech.hp = mech.max_hp;
+            mech.attack_bonus = mech.attack_bonus.saturating_add(m.attack);
+            mech.armor = mech.armor.saturating_add(m.armor);
+        }
 
         for c in &floor.cast {
             let archetype = authored_archetype(&c.archetype)?;
-            let location = room(self.world, c.room)?;
+            let location = match catalog.presence(&knobs, &c.key) {
+                Presence::Absent => continue,
+                Presence::Present => room(self.world, c.room)?,
+                Presence::Room(elsewhere) => room(self.world, elsewhere)?,
+            };
             let faction = c
                 .faction
                 .as_deref()
@@ -1500,6 +1548,27 @@ impl Tx<'_> {
                 faction,
                 location,
             )?;
+        }
+
+        for c in &floor.cast {
+            let (Some(id), Some(d)) = (
+                self.world.character_by_key(&c.key).map(|c| c.id),
+                catalog.disposition(&knobs, &c.key),
+            ) else {
+                continue;
+            };
+            let from = Party::Character(id);
+            if d.trust() != 0 {
+                self.emit(DomainEvent::RelationshipChanged {
+                    from,
+                    to: Party::Player,
+                    delta: d.trust(),
+                    value: d.trust(),
+                })?;
+            }
+            if d == Disposition::Hostile {
+                self.emit(DomainEvent::CharacterTurnedHostile { id })?;
+            }
         }
 
         let by_key = |w: &World, key: &str| {
@@ -1559,6 +1628,14 @@ impl Tx<'_> {
         }
 
         for q in &floor.quests {
+            // A withheld side quest, or one whose giver is absent, is not
+            // placed at all; validation keeps the main quest out of reach of
+            // both knobs.
+            if !catalog.quest_offered(&knobs, &q.key)
+                || self.world.character_by_key(&q.giver).is_none()
+            {
+                continue;
+            }
             let giver = by_key(self.world, &q.giver)?;
             let location = room(self.world, q.room)?;
             self.offer_quest(

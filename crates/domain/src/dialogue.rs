@@ -51,6 +51,14 @@ impl World {
         content::catalog().dialogue_node(&c.node).map(|(_, n)| n)
     }
 
+    /// What `node` says on this floor: a knob-picked variant or text slot,
+    /// else the authored line.
+    pub fn node_line(&self, node: &'static NodeDef) -> &str {
+        content::catalog()
+            .node_line(self.knobs(), &node.key)
+            .unwrap_or(&node.line)
+    }
+
     /// The first entry node of `speaker`'s tree whose conditions hold.
     pub fn entry_node(&self, speaker: &Character) -> Option<&'static NodeDef> {
         let tree = content::catalog().dialogue_tree(speaker.key.as_deref()?)?;
@@ -141,6 +149,9 @@ impl World {
             Condition::NotKnows(k) => !knows(k),
             Condition::TrustAtLeast(n) => trust >= *n,
             Condition::TrustBelow(n) => trust < *n,
+            Condition::Knob(key, value) => {
+                content::catalog().knob_value(self.knobs(), key) == Some(value.as_str())
+            }
         }
     }
 
@@ -169,7 +180,7 @@ impl World {
             }),
             Effect::FailQuest(k) => quest(k)
                 .is_some_and(|q| matches!(q.status, QuestStatus::Available | QuestStatus::Active)),
-            Effect::GiveItem(_) => {
+            Effect::GiveItem(_) | Effect::GiveKnobItem(_) => {
                 self.inventory().count() < content::rules().limits.inventory_capacity
             }
             Effect::TakeItem(t) => self.inventory().any(|i| i.template == *t),

@@ -58,6 +58,8 @@ pub enum DomainError {
     InvalidNarrative(String),
     #[error("unresolved temporary reference {0}")]
     UnresolvedRef(String),
+    #[error("invalid knob set: {0}")]
+    InvalidKnobs(String),
     #[error("arithmetic overflow in {0}")]
     Overflow(&'static str),
     #[error("corrupt state: {0}")]

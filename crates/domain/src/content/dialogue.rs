@@ -38,6 +38,9 @@ pub struct NodeDef {
     pub when: Vec<Condition>,
     /// What the speaker says.
     pub line: String,
+    /// Alternative lines a `line_variant` knob may pick.
+    #[serde(default)]
+    pub variants: BTreeMap<String, String>,
     #[serde(default, rename = "choice")]
     pub choices: Vec<ChoiceDef>,
 }
@@ -86,6 +89,8 @@ pub enum Condition {
     /// The speaker's regard for the player is at least / below this.
     TrustAtLeast(i8),
     TrustBelow(i8),
+    /// A knob of this floor has this value: `["knob", "value"]`.
+    Knob(String, String),
 }
 
 /// A typed consequence of a choice. Each runs as a domain operation.
@@ -105,6 +110,8 @@ pub enum Effect {
     FailQuest(String),
     /// The speaker hands the player a new item of this template.
     GiveItem(String),
+    /// The speaker hands the player the item an `item` knob picks.
+    GiveKnobItem(String),
     /// The player hands the speaker an item of this template.
     TakeItem(String),
     /// The player learns this authored secret.
@@ -225,6 +232,9 @@ impl Catalog {
             for node in &tree.nodes {
                 let at = format!("{owner}/{}", node.key);
                 check_text(&at, &node.line)?;
+                for (name, variant) in &node.variants {
+                    check_text(&format!("{at} variant {name}"), variant)?;
+                }
                 if !node.when.is_empty() && !entries.contains(node.key.as_str()) {
                     return bad(format!(
                         "{at}: conditions on a node that is not a start node"
@@ -281,6 +291,16 @@ impl Catalog {
                                 let item = self.require_item(&at, t)?;
                                 if item.quest_target {
                                     return bad(format!("{at}: cannot give quest item {t}"));
+                                }
+                                if !choice.once {
+                                    return bad(format!(
+                                        "{at}: a choice that gives an item must be once"
+                                    ));
+                                }
+                            }
+                            Effect::GiveKnobItem(k) => {
+                                if !matches!(self.knob(k), Some(super::KnobDef::Item { .. })) {
+                                    return Err(unknown(&at, "item knob", k));
                                 }
                                 if !choice.once {
                                     return bad(format!(
@@ -359,6 +379,14 @@ impl Catalog {
         };
         match c {
             Condition::Met(_) | Condition::TrustAtLeast(_) | Condition::TrustBelow(_) => {}
+            Condition::Knob(key, value) => {
+                let def = self.knob(key).ok_or_else(|| unknown("knob", key))?;
+                if !def.options().unwrap_or_default().contains(value) {
+                    return Err(ContentError::Invalid(format!(
+                        "{at}: {value:?} is not an option of knob {key}"
+                    )));
+                }
+            }
             Condition::Flag(k) | Condition::NotFlag(k) => flags.push(k),
             Condition::Remembers(k) | Condition::NotRemembers(k) => memories.push(k),
             Condition::QuestAvailable(k)

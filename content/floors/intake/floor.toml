@@ -36,6 +36,18 @@ species = "administrative automaton"
 appearance = "A filing cabinet on treads, wearing a lanyard that says ASK ME ABOUT COMPLIANCE."
 voice = "Speaks only in form numbers, at volume."
 
+# Modifiers the `boss_modifier` knob may pick (bounded stat bonuses).
+[[boss.modifier]]
+key = "armored"
+description = "Extra filing drawers bolted on as plating."
+armor = 1
+
+[[boss.modifier]]
+key = "overclocked"
+description = "Someone raised its quota. It is very motivated."
+attack = 1
+hp = 4
+
 [[cast]]
 key = "clerk"
 archetype = "clerk"
