@@ -1,7 +1,9 @@
 //! The game session coordinator.
 
+use dungeon404_domain::content::KnobSet;
 use dungeon404_domain::{
-    Command, Committed, DomainEvent, PlayerCommand, RequestId, World, WorldRevision,
+    AdjustmentSource, Command, Committed, DomainError, DomainEvent, FloorEntry, PlayerCommand,
+    RequestId, World, WorldRevision,
 };
 use dungeon404_narrative::{
     NarrativePurpose, NarrativeRequest, PROMPT_VERSION, ProviderError, ProviderResponse,
@@ -165,6 +167,31 @@ impl<S: JournalStore> GameSession<S> {
             committed,
             triggers: Vec::new(),
         })
+    }
+
+    /// Enter the next floor, built with `knobs` as decided by `source`.
+    /// Valid only between floors; the knob values are journaled with the
+    /// command, so replay rebuilds the floor without any adjuster.
+    pub fn enter_floor(
+        &mut self,
+        knobs: KnobSet,
+        source: AdjustmentSource,
+    ) -> Result<Committed, AppError> {
+        let floor = self
+            .world
+            .next_floor()
+            .filter(|_| self.world.is_floor_completed())
+            .ok_or(DomainError::NotBetweenFloors)?
+            .key
+            .clone();
+        self.commit(
+            Command::EnterFloor(FloorEntry {
+                floor,
+                knobs,
+                source,
+            }),
+            None,
+        )
     }
 
     /// Build an immutable request at the current revision and record it as

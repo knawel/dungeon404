@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::character::Character;
+use crate::command::AdjustmentSource;
+use crate::content::KnobSet;
 use crate::geometry::Pos;
 use crate::ids::{CharacterId, FactId, ItemId, QuestId, RequestId, Turn};
 use crate::item::Item;
@@ -144,6 +146,33 @@ pub enum DomainEvent {
     CharacterTurnedHostile {
         id: CharacterId,
     },
+    /// The floor ended unfinished for this quest.
+    QuestExpired {
+        quest: QuestId,
+    },
+    /// The player left `floor`: items not carried (and floor-bound items
+    /// carried) stay behind; every character on it departs with their
+    /// memories and relationships.
+    FloorLeft {
+        floor: String,
+        items: Vec<ItemId>,
+        characters: Vec<CharacterId>,
+    },
+    /// A new floor was built (layout, generic enemy and genesis items from
+    /// the map stream) and entered with these knob values.
+    FloorEntered {
+        floor: String,
+        index: u8,
+        knobs: KnobSet,
+        source: AdjustmentSource,
+    },
+    /// A character of an earlier floor appears on this one.
+    CharacterReturned {
+        id: CharacterId,
+        at: Pos,
+    },
+    /// The last floor is complete.
+    CampaignCompleted,
 }
 
 impl DomainEvent {
@@ -185,6 +214,11 @@ impl DomainEvent {
             Self::QuestFailed { .. } => "quest_failed",
             Self::ItemReceived { .. } => "item_received",
             Self::CharacterTurnedHostile { .. } => "character_turned_hostile",
+            Self::QuestExpired { .. } => "quest_expired",
+            Self::FloorLeft { .. } => "floor_left",
+            Self::FloorEntered { .. } => "floor_entered",
+            Self::CharacterReturned { .. } => "character_returned",
+            Self::CampaignCompleted => "campaign_completed",
         }
     }
 }

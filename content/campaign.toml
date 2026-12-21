@@ -1,0 +1,6 @@
+# Campaign registry: the floors in play order. Each floor lives in
+# content/floors/<key>/ (floor.toml, dialogue.toml, knobs.toml) and is
+# embedded by the domain crate; this list must match that registration.
+
+name = "Dungeon404"
+floors = ["intake", "showroom"]

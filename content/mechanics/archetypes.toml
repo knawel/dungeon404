@@ -68,6 +68,8 @@ damage_die = 3
 policy = "hostile_melee"
 glyph = "d"
 xp = 15
+species = "drone"
+appearance = "A dented floor-cleaning unit with a stun prod where the mop used to be."
 
 [[archetype]]
 key = "intake_supervisor"
@@ -80,3 +82,51 @@ policy = "hostile_melee"
 default_faction = "broadcast_office"
 glyph = "S"
 xp = 60
+
+[[archetype]]
+key = "host"
+label = "Showroom host"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+default_faction = "broadcast_office"
+glyph = "H"
+xp = 20
+
+[[archetype]]
+key = "unboxer"
+label = "Loot box unboxer"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+default_faction = "maintenance_collective"
+glyph = "U"
+xp = 20
+
+[[archetype]]
+key = "promo_drone"
+label = "Promo drone"
+max_hp = 7
+attack_bonus = 2
+armor = 1
+damage_die = 3
+policy = "hostile_melee"
+glyph = "d"
+xp = 15
+species = "drone"
+appearance = "A hovering sample tray that insists you try the new flavour, at speed."
+
+[[archetype]]
+key = "brand_mascot"
+label = "Brand mascot"
+max_hp = 20
+attack_bonus = 2
+armor = 2
+damage_die = 6
+policy = "hostile_melee"
+glyph = "M"
+xp = 80

@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::character::{Character, Identity, LifecycleStatus, Mechanics, Tier};
-use crate::command::{Command, NarrativeBatch, PlayerCommand};
-use crate::content::{self, Archetype, Disposition, Effect, KnobSet, Presence};
+use crate::command::{Command, FloorEntry, NarrativeBatch, PlayerCommand};
+use crate::content::{self, Archetype, Disposition, Effect, FloorContent, KnobSet, Presence};
 use crate::dialogue::{Conversation, choice_key};
 use crate::error::DomainError;
 use crate::event::DomainEvent;
@@ -102,9 +102,21 @@ pub struct World {
     taken_choices: BTreeSet<String>,
     #[serde(default)]
     conversation: Option<Conversation>,
-    /// The knob values this floor was built with (defaults until M3).
+    /// The knob values the current floor was built with.
     #[serde(default)]
     knobs: KnobSet,
+    /// Index of the current floor in campaign order.
+    #[serde(default)]
+    floor: u8,
+    /// Characters of earlier floors who are not on this one, with their
+    /// memories; relationships stay in `relationships`.
+    #[serde(default)]
+    departed: BTreeMap<CharacterId, Character>,
+    /// Highest ID of an item removed with its floor; IDs are never reused.
+    #[serde(default)]
+    retired_item_id: u32,
+    #[serde(default)]
+    campaign_completed: bool,
 }
 
 impl World {
@@ -122,7 +134,7 @@ impl World {
     /// other sets are for tests and tooling only.
     pub fn new_campaign_with(seed: u64, knobs: &KnobSet) -> Result<Self, DomainError> {
         knobs
-            .check(content::catalog())
+            .check(content::first_floor())
             .map_err(|issues| DomainError::InvalidKnobs(issues.join("; ")))?;
         Self::author_genesis(seed, knobs).map(|(world, _)| world)
     }
@@ -139,7 +151,8 @@ impl World {
     /// result stays a pure function of the seed.
     fn author_genesis(seed: u64, knobs: &KnobSet) -> Result<(Self, u32), DomainError> {
         let mut rng_map = RngStream::new(seed, StreamKind::MapGen);
-        let spec = crate::mapgen::FloorSpec::from_layout(&content::floor().layout);
+        let fc = content::first_floor();
+        let spec = crate::mapgen::FloorSpec::from_layout(&fc.def.layout);
         let mut last = None;
         for attempt in 0..limits::GENESIS_ATTEMPTS {
             let floor = crate::mapgen::generate(&mut rng_map, &spec)?;
@@ -149,7 +162,10 @@ impl World {
                 world: &mut world,
                 events: Vec::new(),
             };
-            match tx.author_floor(content::floor()) {
+            match tx
+                .place_floor_basics(&fc.def)
+                .and_then(|()| tx.author_floor(fc))
+            {
                 Ok(()) => return Ok((world, attempt)),
                 Err(e) => {
                     rng_map = world.rng_map;
@@ -165,15 +181,24 @@ impl World {
     #[doc(hidden)]
     pub fn new_test_campaign(seed: u64) -> Self {
         let rng_map = RngStream::new(seed, StreamKind::MapGen);
-        Self::genesis(
+        let mut world = Self::genesis(
             seed,
             content::test_floor(),
             content::TEST_PLAYER_START,
             rng_map,
-        )
+        );
+        let mut tx = Tx {
+            world: &mut world,
+            events: Vec::new(),
+        };
+        // Fresh IDs on an empty world cannot overflow.
+        if let Err(e) = tx.place_floor_basics(&content::first_floor().def) {
+            panic!("test floor: {e}");
+        }
+        world
     }
 
-    fn genesis(seed: u64, map: Map, start: Pos, mut rng_map: RngStream) -> Self {
+    fn genesis(seed: u64, map: Map, start: Pos, rng_map: RngStream) -> Self {
         let factions = content::catalog()
             .factions
             .iter()
@@ -193,43 +218,6 @@ impl World {
             })
             .collect();
 
-        let mut characters = BTreeMap::new();
-        let spawn_cells = map
-            .location_by_affordance(content::floor().enemy_spawn)
-            .map(|l| map.floor_cells(l.id))
-            .unwrap_or_default();
-        let drone = content::archetype(&content::floor().enemy);
-        if let (Some(drone), Ok(len)) = (drone, u32::try_from(spawn_cells.len())) {
-            let pick = usize::try_from(rng_map.below(len.max(1))).unwrap_or(0);
-            if let Some(&position) = spawn_cells.get(pick) {
-                let id = CharacterId::new(1);
-                characters.insert(
-                    id,
-                    Character {
-                        id,
-                        key: None,
-                        archetype: ArchetypeId::new(drone.key.as_str()),
-                        tier: Tier::Generic,
-                        status: LifecycleStatus::Alive,
-                        profile_revision: 1,
-                        identity: Identity {
-                            name: drone.label.to_owned(),
-                            species: "drone".to_owned(),
-                            appearance: "A dented floor-cleaning unit with a stun prod where the mop used to be.".to_owned(),
-                            voice: String::new(),
-                        },
-                        psychology: None,
-                        mechanics: mechanics_from(drone),
-                        faction: None,
-                        position,
-                        interactions: 0,
-                        memories: BTreeSet::new(),
-                    },
-                );
-            }
-        }
-
-        let items = place_genesis_items(&map, start, &characters, &mut rng_map);
         Self {
             seed,
             ruleset_version: crate::RULESET_VERSION,
@@ -246,22 +234,26 @@ impl World {
                 damage_die: content::rules().player.damage_die,
                 xp: 0,
             },
-            characters,
+            characters: BTreeMap::new(),
             factions,
             facts: BTreeMap::new(),
             relationships: Vec::new(),
             player_known_facts: BTreeSet::new(),
             committed_requests: BTreeSet::new(),
             rng_map,
-            items,
+            items: BTreeMap::new(),
             quests: BTreeMap::new(),
-            exit_pass: content::floor().exit_pass.clone(),
+            exit_pass: content::first_floor().def.exit_pass.clone(),
             floor_completed: false,
             rng_combat: RngStream::new(seed, StreamKind::Combat),
             flags: BTreeSet::new(),
             taken_choices: BTreeSet::new(),
             conversation: None,
             knobs: KnobSet::defaults(),
+            floor: 0,
+            departed: BTreeMap::new(),
+            retired_item_id: 0,
+            campaign_completed: false,
         }
     }
 
@@ -275,6 +267,7 @@ impl World {
         match command {
             Command::Player(c) => tx.player(c)?,
             Command::Narrative(b) => tx.narrative(b)?,
+            Command::EnterFloor(e) => tx.enter_floor(e)?,
         }
         let events = tx.events;
         next.revision = next.revision.next()?;
@@ -371,8 +364,36 @@ impl World {
     pub fn exit_pass(&self) -> &str {
         &self.exit_pass
     }
+    /// The current floor is done: the player is between floors (or the
+    /// campaign is over).
     pub fn is_floor_completed(&self) -> bool {
         self.floor_completed
+    }
+    pub fn is_campaign_completed(&self) -> bool {
+        self.campaign_completed
+    }
+    pub fn floor_index(&self) -> usize {
+        usize::from(self.floor)
+    }
+    /// The authored content of the current floor.
+    pub fn floor_content(&self) -> &'static FloorContent {
+        content::floor(self.floor_index()).unwrap_or_else(content::first_floor)
+    }
+    /// The floor after this one, if the campaign has one.
+    pub fn next_floor(&self) -> Option<&'static FloorContent> {
+        content::floor(self.floor_index().saturating_add(1))
+    }
+    /// Characters of earlier floors who are not on this one.
+    pub fn departed(&self) -> impl Iterator<Item = &Character> {
+        self.departed.values()
+    }
+    /// A character with this content key, on this floor or departed.
+    pub fn known_character_by_key(&self, key: &str) -> Option<&Character> {
+        self.character_by_key(key).or_else(|| {
+            self.departed
+                .values()
+                .find(|c| c.key.as_deref() == Some(key))
+        })
     }
     /// The living character with this content key.
     pub fn character_by_key(&self, key: &str) -> Option<&Character> {
@@ -392,7 +413,7 @@ impl World {
     /// The floor boss, while it is alive and the floor says it guards the
     /// exit.
     pub fn guarding_boss(&self) -> Option<&Character> {
-        let boss = &content::floor().boss;
+        let boss = &self.floor_content().def.boss;
         if !boss.guards_exit {
             return None;
         }
@@ -648,6 +669,42 @@ impl World {
                 }
                 self.items.insert(item.id, item.clone());
             }
+            DomainEvent::QuestExpired { quest } => {
+                self.set_quest_status(*quest, QuestStatus::Expired)?;
+            }
+            DomainEvent::FloorLeft {
+                items, characters, ..
+            } => {
+                for id in items {
+                    self.items.remove(id);
+                    self.retired_item_id = self.retired_item_id.max(id.get());
+                }
+                for id in characters {
+                    let c = self
+                        .characters
+                        .remove(id)
+                        .ok_or(DomainError::UnknownCharacter(*id))?;
+                    self.departed.insert(*id, c);
+                }
+                self.conversation = None;
+            }
+            DomainEvent::FloorEntered { index, knobs, .. } => {
+                let fc = content::floor(usize::from(*index))
+                    .ok_or_else(|| DomainError::Corrupt(format!("no floor {index}")))?;
+                self.floor = *index;
+                self.knobs = knobs.clone();
+                self.exit_pass = fc.def.exit_pass.clone();
+                self.floor_completed = false;
+            }
+            DomainEvent::CharacterReturned { id, at } => {
+                let mut c = self
+                    .departed
+                    .remove(id)
+                    .ok_or(DomainError::UnknownCharacter(*id))?;
+                c.position = *at;
+                self.characters.insert(*id, c);
+            }
+            DomainEvent::CampaignCompleted => self.campaign_completed = true,
             DomainEvent::CharacterTurnedHostile { id } => {
                 self.character_mut(*id)?.mechanics.policy =
                     crate::character::ActionPolicy::HostileMelee;
@@ -673,54 +730,30 @@ impl World {
             .ok_or_else(|| DomainError::Corrupt(format!("unknown item {id}")))
     }
 
+    /// The next character ID; IDs of departed characters stay taken.
+    fn next_character_id(&self) -> Result<CharacterId, DomainError> {
+        let here = self.characters.last_key_value().map_or(0, |(k, _)| k.get());
+        let gone = self.departed.last_key_value().map_or(0, |(k, _)| k.get());
+        here.max(gone)
+            .checked_add(1)
+            .map(CharacterId::new)
+            .ok_or(DomainError::Overflow("character id"))
+    }
+
+    /// The next item ID; IDs of items left on earlier floors stay taken.
+    fn next_item_id(&self) -> Result<ItemId, DomainError> {
+        let here = self.items.last_key_value().map_or(0, |(k, _)| k.get());
+        here.max(self.retired_item_id)
+            .checked_add(1)
+            .map(ItemId::new)
+            .ok_or(DomainError::Overflow("item id"))
+    }
+
     fn character_mut(&mut self, id: CharacterId) -> Result<&mut Character, DomainError> {
         self.characters
             .get_mut(&id)
             .ok_or(DomainError::UnknownCharacter(id))
     }
-}
-
-/// Free floor cells of rooms other than the lobby and checkpoint.
-fn spare_cells(map: &Map, start: Pos, occupied: impl Fn(Pos) -> bool) -> Vec<Pos> {
-    map.locations()
-        .iter()
-        .filter(|l| !matches!(l.affordance, Affordance::Lobby | Affordance::Checkpoint))
-        .flat_map(|l| map.floor_cells(l.id))
-        .filter(|p| *p != start && !occupied(*p))
-        .collect()
-}
-
-/// Place the exit pass and the genesis items on distinct random cells.
-fn place_genesis_items(
-    map: &Map,
-    start: Pos,
-    characters: &BTreeMap<CharacterId, Character>,
-    rng: &mut RngStream,
-) -> BTreeMap<ItemId, Item> {
-    let mut cells = spare_cells(map, start, |p| characters.values().any(|c| c.position == p));
-    let mut items = BTreeMap::new();
-    let templates =
-        std::iter::once(&content::floor().exit_pass).chain(&content::floor().genesis_items);
-    for (n, template) in (1u32..).zip(templates) {
-        let Ok(len) = u32::try_from(cells.len()) else {
-            break;
-        };
-        if len == 0 {
-            break;
-        }
-        let at = cells.swap_remove(usize::try_from(rng.below(len)).unwrap_or(0));
-        let id = ItemId::new(n);
-        items.insert(
-            id,
-            Item {
-                id,
-                template: template.to_owned(),
-                location: ItemLocation::Floor { at },
-                inscription: None,
-            },
-        );
-    }
-    items
 }
 
 fn authored_archetype(key: &str) -> Result<&'static Archetype, DomainError> {
@@ -767,6 +800,9 @@ impl Tx<'_> {
     fn player(&mut self, command: &PlayerCommand) -> Result<(), DomainError> {
         if self.world.player.is_defeated() {
             return Err(DomainError::PlayerDefeated);
+        }
+        if self.world.campaign_completed {
+            return Err(DomainError::CampaignCompleted);
         }
         if self.world.floor_completed {
             return Err(DomainError::FloorCompleted);
@@ -931,7 +967,11 @@ impl Tx<'_> {
                 boss.identity.name
             )));
         }
-        self.emit(DomainEvent::FloorCompleted)
+        self.emit(DomainEvent::FloorCompleted)?;
+        if self.world.next_floor().is_none() {
+            self.emit(DomainEvent::CampaignCompleted)?;
+        }
+        Ok(())
     }
 
     fn talk(&mut self, target: CharacterId) -> Result<(), DomainError> {
@@ -959,7 +999,9 @@ impl Tx<'_> {
     /// Move the conversation to `node`: the speaker says its line, and the
     /// conversation ends there if nothing is left to choose.
     fn enter_node(&mut self, with: CharacterId, node: &str) -> Result<(), DomainError> {
-        let (_, def) = content::catalog()
+        let (_, def) = self
+            .world
+            .floor_content()
             .dialogue_node(node)
             .ok_or_else(|| DomainError::Corrupt(format!("unknown dialogue node {node}")))?;
         self.emit(DomainEvent::DialogueNodeEntered {
@@ -1090,9 +1132,7 @@ impl Tx<'_> {
                 self.emit(DomainEvent::QuestFailed { quest })
             }
             Effect::GiveItem(template) => {
-                let id = next_key(&self.world.items, ItemId::get)
-                    .map(ItemId::new)
-                    .ok_or(DomainError::Overflow("item id"))?;
+                let id = self.world.next_item_id()?;
                 self.emit(DomainEvent::ItemReceived {
                     item: Item {
                         id,
@@ -1104,7 +1144,9 @@ impl Tx<'_> {
                 })
             }
             Effect::GiveKnobItem(knob) => {
-                let template = content::catalog()
+                let template = self
+                    .world
+                    .floor_content()
                     .knob_value(&self.world.knobs, knob)
                     .ok_or_else(|| DomainError::Corrupt(format!("no item knob {knob}")))?
                     .to_owned();
@@ -1298,14 +1340,203 @@ impl Tx<'_> {
         })
     }
 
-    // ----- authored floor (genesis) ----------------------------------------
+    // ----- floors ---------------------------------------------------------
 
-    /// Place the floor's authored boss, cast, secrets, clues and quests.
-    /// Runs once at genesis; content validation guarantees the references,
-    /// and placement keeps the floor solvable or fails.
-    fn author_floor(&mut self, floor: &content::FloorDef) -> Result<(), DomainError> {
+    /// Move to the next floor: leave this one, then build the next with
+    /// the entry's knob values. A layout that cannot hold the floor is
+    /// discarded and the map stream continues, as at genesis.
+    fn enter_floor(&mut self, entry: &FloorEntry) -> Result<(), DomainError> {
+        if self.world.player.is_defeated() {
+            return Err(DomainError::PlayerDefeated);
+        }
+        if self.world.campaign_completed {
+            return Err(DomainError::CampaignCompleted);
+        }
+        if !self.world.floor_completed {
+            return Err(DomainError::NotBetweenFloors);
+        }
+        let index = self
+            .world
+            .floor
+            .checked_add(1)
+            .ok_or(DomainError::Overflow("floor"))?;
+        let fc = content::floor(usize::from(index)).ok_or(DomainError::NotBetweenFloors)?;
+        if entry.floor != fc.key {
+            return Err(DomainError::WrongFloor {
+                expected: fc.key.clone(),
+                found: entry.floor.clone(),
+            });
+        }
+        entry
+            .knobs
+            .check(fc)
+            .map_err(|issues| DomainError::InvalidKnobs(issues.join("; ")))?;
+        self.leave_floor()?;
+        let mut last = None;
+        for _ in 0..limits::GENESIS_ATTEMPTS {
+            let mut trial = self.world.clone();
+            let (result, events) = {
+                let mut tx = Tx {
+                    world: &mut trial,
+                    events: Vec::new(),
+                };
+                let result = tx.build_floor(index, fc, entry);
+                (result, tx.events)
+            };
+            match result {
+                Ok(()) => {
+                    *self.world = trial;
+                    self.events.extend(events);
+                    return Ok(());
+                }
+                Err(e) => {
+                    self.world.rng_map = trial.rng_map;
+                    last = Some(e);
+                }
+            }
+        }
+        Err(last.unwrap_or_else(|| DomainError::Corrupt("no floor attempt".into())))
+    }
+
+    /// Unfinished quests expire; everything not carried stays behind (and
+    /// so do the exit pass and quest items); every character departs.
+    fn leave_floor(&mut self) -> Result<(), DomainError> {
+        let open: Vec<QuestId> = self
+            .world
+            .quests
+            .values()
+            .filter(|q| matches!(q.status, QuestStatus::Available | QuestStatus::Active))
+            .map(|q| q.id)
+            .collect();
+        for quest in open {
+            self.emit(DomainEvent::QuestExpired { quest })?;
+        }
+        let pass = self.world.exit_pass.as_str();
+        let keeps = |i: &Item| {
+            i.location == ItemLocation::Player
+                && i.template != pass
+                && !content::item_template(&i.template).is_some_and(|t| t.quest_target)
+        };
+        let items = self
+            .world
+            .items
+            .values()
+            .filter(|i| !keeps(i))
+            .map(|i| i.id)
+            .collect();
+        let characters = self.world.characters.keys().copied().collect();
+        let floor = self.world.floor_content().key.clone();
+        self.emit(DomainEvent::FloorLeft {
+            floor,
+            items,
+            characters,
+        })
+    }
+
+    /// Generate the layout from the map stream, restore the player for the
+    /// new floor and author it.
+    fn build_floor(
+        &mut self,
+        index: u8,
+        fc: &'static FloorContent,
+        entry: &FloorEntry,
+    ) -> Result<(), DomainError> {
+        let spec = crate::mapgen::FloorSpec::from_layout(&fc.def.layout);
+        let generated = crate::mapgen::generate(&mut self.world.rng_map, &spec)?;
+        self.world.map = generated.map;
+        self.world.player.position = generated.start;
+        // Contestants are patched up between floors.
+        self.world.player.hp = self.world.player.max_hp;
+        self.emit(DomainEvent::FloorEntered {
+            floor: fc.key.clone(),
+            index,
+            knobs: entry.knobs.clone(),
+            source: entry.source.clone(),
+        })?;
+        self.place_floor_basics(&fc.def)?;
+        self.author_floor(fc)
+    }
+
+    /// The floor's generic enemy, its exit pass and its loose items, placed
+    /// from the map stream. Part of building the floor, not separate events.
+    fn place_floor_basics(&mut self, def: &content::FloorDef) -> Result<(), DomainError> {
+        let w = &mut *self.world;
+        let spawn_cells = w
+            .map
+            .location_by_affordance(def.enemy_spawn)
+            .map(|l| w.map.floor_cells(l.id))
+            .unwrap_or_default();
+        if let (Some(enemy), Ok(len)) = (
+            content::archetype(&def.enemy),
+            u32::try_from(spawn_cells.len()),
+        ) {
+            let pick = usize::try_from(w.rng_map.below(len.max(1))).unwrap_or(0);
+            if let Some(&position) = spawn_cells.get(pick) {
+                let id = w.next_character_id()?;
+                w.characters.insert(
+                    id,
+                    Character {
+                        id,
+                        key: None,
+                        archetype: ArchetypeId::new(enemy.key.as_str()),
+                        tier: Tier::Generic,
+                        status: LifecycleStatus::Alive,
+                        profile_revision: 1,
+                        identity: Identity {
+                            name: enemy.label.to_owned(),
+                            species: enemy.species.to_owned(),
+                            appearance: enemy.appearance.to_owned(),
+                            voice: String::new(),
+                        },
+                        psychology: None,
+                        mechanics: mechanics_from(enemy),
+                        faction: None,
+                        position,
+                        interactions: 0,
+                        memories: BTreeSet::new(),
+                    },
+                );
+            }
+        }
+        // Distinct random cells outside the lobby and checkpoint.
+        let start = w.player.position;
+        let mut cells: Vec<Pos> = w
+            .map
+            .locations()
+            .iter()
+            .filter(|l| !matches!(l.affordance, Affordance::Lobby | Affordance::Checkpoint))
+            .flat_map(|l| w.map.floor_cells(l.id))
+            .filter(|p| *p != start && w.living_character_at(*p).is_none())
+            .collect();
+        for template in std::iter::once(&def.exit_pass).chain(&def.genesis_items) {
+            let Ok(len) = u32::try_from(cells.len()) else {
+                break;
+            };
+            if len == 0 {
+                break;
+            }
+            let at = cells.swap_remove(usize::try_from(w.rng_map.below(len)).unwrap_or(0));
+            let id = w.next_item_id()?;
+            w.items.insert(
+                id,
+                Item {
+                    id,
+                    template: template.to_owned(),
+                    location: ItemLocation::Floor { at },
+                    inscription: None,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// Place the floor's authored boss, cast, returning characters,
+    /// secrets, clues and quests. Content validation guarantees the
+    /// references, and placement keeps the floor solvable or fails.
+    fn author_floor(&mut self, fc: &'static FloorContent) -> Result<(), DomainError> {
+        let floor = &fc.def;
         let provenance = Provenance {
-            revision: WorldRevision::GENESIS,
+            revision: self.world.revision,
             request: None,
         };
         let room = |w: &World, a: Affordance| {
@@ -1332,9 +1563,8 @@ impl Tx<'_> {
             archetype.default_faction.as_deref(),
             location,
         )?;
-        let catalog = content::catalog();
         let knobs = self.world.knobs.clone();
-        if let Some(m) = catalog.boss_modifier(&knobs) {
+        if let Some(m) = fc.boss_modifier(&knobs) {
             let boss = self
                 .world
                 .character_by_key(&b.key)
@@ -1351,7 +1581,7 @@ impl Tx<'_> {
 
         for c in &floor.cast {
             let archetype = authored_archetype(&c.archetype)?;
-            let location = match catalog.presence(&knobs, &c.key) {
+            let location = match fc.presence(&knobs, &c.key) {
                 Presence::Absent => continue,
                 Presence::Present => room(self.world, c.room)?,
                 Presence::Room(elsewhere) => room(self.world, elsewhere)?,
@@ -1371,23 +1601,79 @@ impl Tx<'_> {
             )?;
         }
 
-        for c in &floor.cast {
+        for r in &floor.returning {
+            let location = match fc.presence(&knobs, &r.key) {
+                Presence::Absent => continue,
+                Presence::Present => room(self.world, r.room)?,
+                Presence::Room(elsewhere) => room(self.world, elsewhere)?,
+            };
+            let earlier = self
+                .world
+                .departed
+                .values()
+                .find(|c| c.key.as_deref() == Some(r.key.as_str()))
+                .map(|c| (c.id, c.is_alive(), c.is_hostile()));
+            match earlier {
+                // The dead stay dead.
+                Some((_, false, _)) => {}
+                Some((id, true, hostile)) => {
+                    let at = self.authored_cell(location, hostile)?;
+                    self.emit(DomainEvent::CharacterReturned { id, at })?;
+                }
+                // Never placed before (absent on earlier floors): introduce
+                // them as authored.
+                None => {
+                    let c = content::catalog()
+                        .cast_def(&r.key)
+                        .ok_or_else(|| DomainError::Corrupt(format!("no cast member {}", r.key)))?;
+                    let archetype = authored_archetype(&c.archetype)?;
+                    let faction = c
+                        .faction
+                        .as_deref()
+                        .or(archetype.default_faction.as_deref());
+                    self.place_authored(
+                        Some(&c.key),
+                        archetype,
+                        c.tier,
+                        c.identity.clone(),
+                        Some(c.psychology.clone()),
+                        faction,
+                        location,
+                    )?;
+                }
+            }
+        }
+
+        // Dispositions shift the regard a character already has: none for
+        // new cast, whatever was earned for returning characters.
+        let named = floor
+            .cast
+            .iter()
+            .map(|c| c.key.as_str())
+            .chain(floor.returning.iter().map(|r| r.key.as_str()));
+        for key in named {
             let (Some(id), Some(d)) = (
-                self.world.character_by_key(&c.key).map(|c| c.id),
-                catalog.disposition(&knobs, &c.key),
+                self.world.character_by_key(key).map(|c| c.id),
+                fc.disposition(&knobs, key),
             ) else {
                 continue;
             };
             let from = Party::Character(id);
             if d.trust() != 0 {
+                let current = self.world.relationship(from, Party::Player);
+                let value = current
+                    .saturating_add(d.trust())
+                    .clamp(Relationship::MIN, Relationship::MAX);
                 self.emit(DomainEvent::RelationshipChanged {
                     from,
                     to: Party::Player,
-                    delta: d.trust(),
-                    value: d.trust(),
+                    delta: value.saturating_sub(current),
+                    value,
                 })?;
             }
-            if d == Disposition::Hostile {
+            if d == Disposition::Hostile
+                && !self.world.character(id).is_some_and(|c| c.is_hostile())
+            {
                 self.emit(DomainEvent::CharacterTurnedHostile { id })?;
             }
         }
@@ -1399,16 +1685,15 @@ impl Tx<'_> {
         };
         let mut secrets = BTreeMap::new();
         for sdef in &floor.secrets {
-            let subject = sdef
-                .subject
-                .as_deref()
-                .map(|k| by_key(self.world, k))
-                .transpose()?;
+            // A returning character may have died since; the secret is
+            // still true, they just are not here to know it.
+            let here = |w: &World, k: &str| w.known_character_by_key(k).map(|c| c.id);
+            let subject = sdef.subject.as_deref().and_then(|k| here(self.world, k));
             let known_by = sdef
                 .known_by
                 .iter()
-                .map(|k| by_key(self.world, k))
-                .collect::<Result<BTreeSet<_>, _>>()?;
+                .filter_map(|k| self.world.character_by_key(k).map(|c| c.id))
+                .collect::<BTreeSet<_>>();
             let id = next_key(&self.world.facts, FactId::get)
                 .map(FactId::new)
                 .ok_or(DomainError::Overflow("fact id"))?;
@@ -1432,9 +1717,7 @@ impl Tx<'_> {
                 .ok_or_else(|| DomainError::Corrupt(format!("no secret {}", clue.secret)))?;
             let location = room(self.world, clue.room)?;
             let at = self.free_item_cell(location)?;
-            let id = next_key(&self.world.items, ItemId::get)
-                .map(ItemId::new)
-                .ok_or(DomainError::Overflow("item id"))?;
+            let id = self.world.next_item_id()?;
             self.emit(DomainEvent::CluePlaced {
                 item: Item {
                     id,
@@ -1452,8 +1735,7 @@ impl Tx<'_> {
             // A withheld side quest, or one whose giver is absent, is not
             // placed at all; validation keeps the main quest out of reach of
             // both knobs.
-            if !catalog.quest_offered(&knobs, &q.key)
-                || self.world.character_by_key(&q.giver).is_none()
+            if !fc.quest_offered(&knobs, &q.key) || self.world.character_by_key(&q.giver).is_none()
             {
                 continue;
             }
@@ -1493,21 +1775,8 @@ impl Tx<'_> {
             })
             .transpose()?;
         let hostile = archetype.policy != crate::character::ActionPolicy::Passive;
-        let position = self
-            .world
-            .map
-            .floor_cells(location)
-            .into_iter()
-            .find(|p| {
-                *p != self.world.player.position
-                    && self.world.living_character_at(*p).is_none()
-                    && self.world.items_at(*p).next().is_none()
-                    && (hostile || self.world.floor_solvable_with(Some(*p)))
-            })
-            .ok_or_else(|| DomainError::Corrupt(format!("no free space in {location}")))?;
-        let id = next_key(&self.world.characters, CharacterId::get)
-            .map(CharacterId::new)
-            .ok_or(DomainError::Overflow("character id"))?;
+        let position = self.authored_cell(location, hostile)?;
+        let id = self.world.next_character_id()?;
         let character = Character {
             id,
             key: key.map(str::to_owned),
@@ -1526,6 +1795,22 @@ impl Tx<'_> {
         self.emit(DomainEvent::CharacterIntroduced {
             character: Box::new(character),
         })
+    }
+
+    /// The first free cell of `location` (stable order) where a character
+    /// standing there cuts nothing off; hostiles move, so may stand anywhere.
+    fn authored_cell(&self, location: LocationId, hostile: bool) -> Result<Pos, DomainError> {
+        self.world
+            .map
+            .floor_cells(location)
+            .into_iter()
+            .find(|p| {
+                *p != self.world.player.position
+                    && self.world.living_character_at(*p).is_none()
+                    && self.world.items_at(*p).next().is_none()
+                    && (hostile || self.world.floor_solvable_with(Some(*p)))
+            })
+            .ok_or_else(|| DomainError::Corrupt(format!("no free space in {location}")))
     }
 
     /// Place an authored quest and its item. Quests start `Available` and
@@ -1565,14 +1850,22 @@ impl Tx<'_> {
         {
             return Err(invalid(format!("{giver} already has an active quest")));
         }
+        let floor = &self.world.floor_content().def;
+        let on_this_floor = |q: &&Quest| {
+            floor
+                .quests
+                .iter()
+                .any(|d| q.key.as_deref() == Some(&d.key))
+        };
         let committed: u32 = self
             .world
             .quests
             .values()
+            .filter(on_this_floor)
             .filter(|q| q.status != QuestStatus::Failed)
             .map(|q| q.reward.xp())
             .sum();
-        if committed.saturating_add(reward.xp()) > content::floor().reward_budget {
+        if committed.saturating_add(reward.xp()) > floor.reward_budget {
             return Err(invalid("floor reward budget exceeded"));
         }
         let at = self.free_item_cell(location)?;
@@ -1585,9 +1878,7 @@ impl Tx<'_> {
         if !giver_reachable {
             return Err(invalid("quest would be unsolvable"));
         }
-        let item_id = next_key(&self.world.items, ItemId::get)
-            .map(ItemId::new)
-            .ok_or(DomainError::Overflow("item id"))?;
+        let item_id = self.world.next_item_id()?;
         let quest_id = next_key(&self.world.quests, QuestId::get)
             .map(QuestId::new)
             .ok_or(DomainError::Overflow("quest id"))?;

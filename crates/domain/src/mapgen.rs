@@ -7,6 +7,8 @@
 use crate::error::DomainError;
 use crate::geometry::Pos;
 use crate::ids::LocationId;
+use std::collections::BTreeMap;
+
 use crate::map::{Affordance, Location, Map, Tile};
 use crate::rng::RngStream;
 
@@ -20,6 +22,8 @@ pub struct FloorSpec {
     /// Affordances that must exist besides the lobby and checkpoint.
     pub required: Vec<Affordance>,
     pub hazards: u8,
+    /// Room names that replace the generic labels on this floor.
+    pub names: BTreeMap<Affordance, String>,
 }
 
 impl FloorSpec {
@@ -32,12 +36,13 @@ impl FloorSpec {
             max_rooms: layout.max_rooms,
             required: layout.required_rooms.clone(),
             hazards: layout.hazards,
+            names: layout.names.clone(),
         }
     }
 
-    /// The Department of Intake as authored in `content/`.
+    /// The campaign's first floor as authored in `content/`.
     pub fn intake() -> Self {
-        Self::from_layout(&crate::content::floor().layout)
+        Self::from_layout(&crate::content::first_floor().def.layout)
     }
 }
 
@@ -248,12 +253,16 @@ fn attempt(rng: &mut RngStream, spec: &FloorSpec) -> Result<Option<GeneratedFloo
             .iter()
             .filter(|l: &&Location| l.affordance == affordance)
             .count();
+        let label = spec
+            .names
+            .get(&affordance)
+            .map_or(affordance.label(), String::as_str);
         let (key, name) = if same == 0 {
-            (affordance.key().to_owned(), affordance.label().to_owned())
+            (affordance.key().to_owned(), label.to_owned())
         } else {
             (
                 format!("{}_{}", affordance.key(), same + 1),
-                format!("{} {}", affordance.label(), same + 1),
+                format!("{label} {}", same + 1),
             )
         };
         let id =

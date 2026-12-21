@@ -4,10 +4,10 @@
 
 use std::collections::BTreeSet;
 
-use dungeon404_domain::content::{self, Effect};
+use dungeon404_domain::content::{self, Effect, KnobSet};
 use dungeon404_domain::{
-    CharacterId, Direction, ItemId, ItemKind, ItemLocation, PlayerCommand, Pos, QuestPrimitive,
-    QuestStatus, World, map::Tile,
+    AdjustmentSource, CharacterId, Direction, ItemId, ItemKind, ItemLocation, PlayerCommand, Pos,
+    QuestPrimitive, QuestStatus, World, map::Tile,
 };
 use dungeon404_narrative::NarrativePurpose;
 
@@ -22,11 +22,13 @@ const HEAL_AT: u16 = 9;
 /// Choices per conversation before the pilot walks away.
 const MAX_CHOICES: usize = 8;
 
-/// Step budget exceeded or the player died; the journal is still valid.
+/// How a run ended; the journal is valid in every case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AutopilotEnd {
-    FloorCompleted,
+    /// Every floor finished.
+    CampaignCompleted,
     PlayerDefeated,
+    /// Step budget exceeded on a floor, or a target was unreachable.
     Stuck(&'static str),
 }
 
@@ -37,21 +39,45 @@ struct Pilot<'a, S: JournalStore> {
     steps: usize,
 }
 
-/// One conversation with each authored character, the floor's clues, the
-/// quests handed out in conversation, the floor's consumables, the exit
-/// pass, the boss (healing when low), and the exit.
+/// Every floor in turn: one conversation with each authored character,
+/// the floor's clues, the quests handed out in conversation, the floor's
+/// consumables, the exit pass, the boss (healing when low), and the exit.
+/// Between floors `next_floor` decides the next floor's knob values.
 pub fn run<S: JournalStore>(
     session: &mut GameSession<S>,
     provider: &dyn NarrativeProvider,
     log: &mut dyn FnMut(String),
 ) -> Result<AutopilotEnd, AppError> {
-    let mut p = Pilot {
-        session,
-        provider,
-        log,
-        steps: 0,
-    };
-    p.run()
+    run_with(session, provider, log, &mut |_| {
+        (KnobSet::defaults(), AdjustmentSource::Defaults)
+    })
+}
+
+/// [`run`], with the floor transition decided by `next_floor`.
+pub fn run_with<S: JournalStore>(
+    session: &mut GameSession<S>,
+    provider: &dyn NarrativeProvider,
+    log: &mut dyn FnMut(String),
+    next_floor: &mut dyn FnMut(&World) -> (KnobSet, AdjustmentSource),
+) -> Result<AutopilotEnd, AppError> {
+    loop {
+        let mut p = Pilot {
+            session: &mut *session,
+            provider,
+            log: &mut *log,
+            steps: 0,
+        };
+        let end = p.run()?;
+        let w = session.world();
+        if end != AutopilotEnd::CampaignCompleted || w.is_campaign_completed() {
+            return Ok(end);
+        }
+        let (knobs, source) = next_floor(w);
+        let committed = session.enter_floor(knobs, source)?;
+        for line in describe_all(session.world(), &committed.events) {
+            log(line);
+        }
+    }
 }
 
 impl<S: JournalStore> Pilot<'_, S> {
@@ -83,11 +109,14 @@ impl<S: JournalStore> Pilot<'_, S> {
         Ok(())
     }
 
+    /// Why play on this floor is over. A finished floor reports
+    /// `CampaignCompleted`; the caller checks whether another floor follows.
     fn over(&self) -> Option<AutopilotEnd> {
-        if self.world().player().is_defeated() {
+        let w = self.world();
+        if w.player().is_defeated() {
             Some(AutopilotEnd::PlayerDefeated)
-        } else if self.world().is_floor_completed() {
-            Some(AutopilotEnd::FloorCompleted)
+        } else if w.is_floor_completed() {
+            Some(AutopilotEnd::CampaignCompleted)
         } else if self.steps > MAX_STEPS {
             Some(AutopilotEnd::Stuck("step budget"))
         } else {
@@ -264,7 +293,7 @@ impl<S: JournalStore> Pilot<'_, S> {
         let clues: Vec<ItemId> = self
             .world()
             .items()
-            .filter(|i| i.inscription.is_some())
+            .filter(|i| i.inscription.is_some() && matches!(i.location, ItemLocation::Floor { .. }))
             .map(|i| i.id)
             .collect();
         for clue in clues {

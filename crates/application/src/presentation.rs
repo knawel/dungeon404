@@ -134,8 +134,20 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             let text = world.item(*item)?.inscription.as_ref()?.text.clone();
             format!("You read the {}: \"{text}\"", item_name(world, *item))
         }
-        DomainEvent::FloorCompleted => {
-            "The checkpoint scanner chirps approvingly. Floor complete.".to_owned()
+        DomainEvent::FloorCompleted => format!(
+            "The exit lets you through. {} complete.",
+            world.floor_content().def.name
+        ),
+        DomainEvent::CampaignCompleted => {
+            "That was the last floor. You made it out, and the audience is thrilled.".to_owned()
+        }
+        DomainEvent::QuestExpired { .. } => "An unfinished task expires with the floor.".to_owned(),
+        DomainEvent::FloorEntered { index, .. } => {
+            let name = &content::floor(usize::from(*index))?.def.name;
+            format!("Floor {}: {name}.", u16::from(*index) + 1)
+        }
+        DomainEvent::CharacterReturned { id, .. } => {
+            format!("{} is here too.", party_name(world, Party::Character(*id)))
         }
         DomainEvent::NarrativePresented { .. }
         | DomainEvent::PlayerMoved { .. }
@@ -148,7 +160,8 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
         | DomainEvent::DialogueNodeEntered { .. }
         | DomainEvent::ConversationEnded { .. }
         | DomainEvent::FlagSet { .. }
-        | DomainEvent::MemoryRecorded { .. } => return None,
+        | DomainEvent::MemoryRecorded { .. }
+        | DomainEvent::FloorLeft { .. } => return None,
     })
 }
 

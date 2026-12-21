@@ -1,0 +1,122 @@
+# Floor 2: the Sponsor Showroom.
+#
+# Survivors of Intake are paraded through the sponsors' expo hall. Every
+# booth sells something, mostly hope. The exit turnstile takes only a VIP
+# wristband, and the brand mascot lets nobody leave unbranded.
+#
+# Same format as floors/intake/floor.toml. `[[returning]]` places cast
+# members of earlier floors again (with their memories and relationships);
+# a dead one stays dead.
+
+name = "Sponsor Showroom"
+exit_pass = "vip_wristband"
+genesis_items = ["ration_bar", "first_aid_kit", "foam_finger"]
+enemy_spawn = "vault"
+enemy = "promo_drone"
+reward_budget = 100
+clue_template = "memo"
+
+[layout]
+width = 46
+height = 18
+min_rooms = 6
+max_rooms = 8
+hazards = 4
+required_rooms = ["office", "storage", "vault"]
+
+[layout.names]
+lobby = "Showroom Atrium"
+office = "Sponsor Lounge"
+storage = "Loot Box Depot"
+vault = "Prize Vault"
+archive = "Brochure Archive"
+service_corridor = "Staff Corridor"
+checkpoint = "Exit Turnstile"
+
+[boss]
+key = "mascot"
+archetype = "brand_mascot"
+room = "checkpoint"
+name = "Fizzwick"
+species = "animatronic mascot"
+appearance = "A two-metre foam bottle cap with arms, a fixed grin and a hydraulic high-five."
+voice = "Catchphrases, at a volume regulators have written letters about."
+# The turnstile stays locked until the mascot is switched off for good.
+guards_exit = true
+
+[[boss.modifier]]
+key = "armored"
+description = "Promotional banners wrapped round it like plate."
+armor = 1
+
+[[boss.modifier]]
+key = "hyped"
+description = "The crowd is chanting its name. It heard."
+attack = 1
+hp = 4
+
+[[cast]]
+key = "host"
+archetype = "host"
+tier = "major"
+room = "office"
+[cast.identity]
+name = "Bettina Gloss"
+species = "human"
+appearance = "Sequinned blazer, teeth whiter than the studio lights, a microphone she never puts down."
+voice = "Warm, breathless, calls everyone 'darling' and means none of it."
+[cast.psychology]
+traits = ["charismatic", "ruthless", "image-obsessed"]
+public_motive = "Give every contestant a fair shot at fabulous prizes."
+private_motive = "Keep the sponsors happy by making sure the prizes go to whoever they choose."
+short_goal = "Get the flagship demo unit back before the live showcase."
+long_goal = "Host her own floor, with her name on the turnstile."
+
+[[cast]]
+key = "unboxer"
+archetype = "unboxer"
+tier = "minor"
+room = "storage"
+[cast.identity]
+name = "Ruben Achter"
+species = "human"
+appearance = "Box-cutter on a lanyard, cardboard dust in his eyebrows, the stare of a man who has opened ten thousand boxes."
+voice = "Flat, tired, accidentally poetic about packaging."
+[cast.psychology]
+traits = ["weary", "honest"]
+public_motive = "Open loot boxes on camera with maximum enthusiasm."
+private_motive = "Find out where the grand prizes actually go."
+
+[[returning]]
+key = "competitor"
+room = "lobby"
+
+[[returning]]
+key = "broker"
+room = "office"
+
+[[secret]]
+key = "gloss_rigged"
+subject = "host"
+statement = "Gloss rigs the showroom loot boxes: every grand-prize box ships empty, and the sponsors pick the winners."
+known_by = ["host", "broker"]
+
+[[clue]]
+secret = "gloss_rigged"
+room = "storage"
+text = "Reminder: grand-prize boxes ship EMPTY this season. Winners are assigned by Partnerships. Do not let the unboxer see this manifest. - B.G."
+
+[[quest]]
+key = "demo"
+giver = "host"
+item = "demo_unit"
+room = "vault"
+reward = "standard"
+main = true
+
+[[quest]]
+key = "voucher"
+giver = "unboxer"
+item = "prize_voucher"
+room = "office"
+reward = "minor"

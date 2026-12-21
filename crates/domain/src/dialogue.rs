@@ -42,26 +42,28 @@ impl World {
     /// The speaker's tree, if the character is authored and has one.
     pub fn dialogue_tree(&self, id: CharacterId) -> Option<&'static DialogueTree> {
         let key = self.character(id)?.key.as_deref()?;
-        content::catalog().dialogue_tree(key)
+        self.floor_content().dialogue_tree(key)
     }
 
     /// The node the conversation is at.
     pub fn current_node(&self) -> Option<&'static NodeDef> {
         let c = self.conversation()?;
-        content::catalog().dialogue_node(&c.node).map(|(_, n)| n)
+        self.floor_content().dialogue_node(&c.node).map(|(_, n)| n)
     }
 
     /// What `node` says on this floor: a knob-picked variant or text slot,
     /// else the authored line.
     pub fn node_line(&self, node: &'static NodeDef) -> &str {
-        content::catalog()
+        self.floor_content()
             .node_line(self.knobs(), &node.key)
             .unwrap_or(&node.line)
     }
 
     /// The first entry node of `speaker`'s tree whose conditions hold.
     pub fn entry_node(&self, speaker: &Character) -> Option<&'static NodeDef> {
-        let tree = content::catalog().dialogue_tree(speaker.key.as_deref()?)?;
+        let tree = self
+            .floor_content()
+            .dialogue_tree(speaker.key.as_deref()?)?;
         tree.start
             .iter()
             .filter_map(|k| tree.node(k))
@@ -121,7 +123,10 @@ impl World {
             self.quest_by_key(key).is_some_and(|q| q.status == status)
         };
         let carries = |template: &str| self.inventory().any(|i| i.template == template);
-        let alive = |key: &str| self.character_by_key(key).is_some_and(Character::is_alive);
+        let alive = |key: &str| {
+            self.known_character_by_key(key)
+                .is_some_and(Character::is_alive)
+        };
         let knows = |key: &str| {
             self.facts()
                 .find(|f| f.key.as_deref() == Some(key))
@@ -141,6 +146,7 @@ impl World {
             Condition::QuestActive(k) => quest_is(k, QuestStatus::Active),
             Condition::QuestCompleted(k) => quest_is(k, QuestStatus::Completed),
             Condition::QuestFailed(k) => quest_is(k, QuestStatus::Failed),
+            Condition::QuestExpired(k) => quest_is(k, QuestStatus::Expired),
             Condition::HasItem(t) => carries(t),
             Condition::LacksItem(t) => !carries(t),
             Condition::Alive(k) => alive(k),
@@ -150,7 +156,7 @@ impl World {
             Condition::TrustAtLeast(n) => trust >= *n,
             Condition::TrustBelow(n) => trust < *n,
             Condition::Knob(key, value) => {
-                content::catalog().knob_value(self.knobs(), key) == Some(value.as_str())
+                self.floor_content().knob_value(self.knobs(), key) == Some(value.as_str())
             }
         }
     }

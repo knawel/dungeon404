@@ -10,8 +10,8 @@ mod knobs;
 
 pub use catalog::{
     Archetype, BossDef, BossModifier, CastDef, Catalog, ClueDef, ContentError, EMBEDDED,
-    EMBEDDED_MANIFEST, FactionDef, FloorDef, LayoutDef, Limits, PlayerStats, QuestDef, Rules,
-    SecretDef, Sources, catalog, manifest,
+    EMBEDDED_MANIFEST, FLOOR_COUNT, FactionDef, FloorContent, FloorDef, FloorSources, LayoutDef,
+    Limits, PlayerStats, QuestDef, ReturningDef, Rules, SecretDef, Sources, catalog, manifest,
 };
 pub use dialogue::{ChoiceDef, Condition, DialogueTree, Effect, NodeDef};
 pub use knobs::{Disposition, KnobDef, KnobSet, Presence};
@@ -23,7 +23,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "intake-m2.3";
+pub const CONTENT_VERSION: &str = "campaign-m3.1";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)
@@ -33,9 +33,17 @@ pub fn item_template(key: &str) -> Option<&'static ItemTemplate> {
     catalog().item(key)
 }
 
-/// The current floor's definition.
-pub fn floor() -> &'static FloorDef {
-    &catalog().floor
+/// The floor at `index` in campaign order.
+pub fn floor(index: usize) -> Option<&'static FloorContent> {
+    catalog().floor(index)
+}
+
+/// The campaign's first floor (validation guarantees there is one).
+pub fn first_floor() -> &'static FloorContent {
+    match catalog().floors.first() {
+        Some(f) => f,
+        None => panic!("validated content has no floors"),
+    }
 }
 
 pub fn rules() -> &'static Rules {
@@ -103,6 +111,9 @@ mod tests {
                 loc.key
             );
         }
-        assert!(map.location_by_affordance(floor().enemy_spawn).is_some());
+        assert!(
+            map.location_by_affordance(first_floor().def.enemy_spawn)
+                .is_some()
+        );
     }
 }

@@ -298,3 +298,49 @@ fn authored_campaign_replays_without_a_provider() {
     assert_eq!(report.entries, 3);
     assert!(s.world().character_by_key("clerk").is_some());
 }
+
+#[test]
+fn a_floor_built_from_adjusted_knobs_replays_and_reloads() {
+    use dungeon404_application::autopilot;
+    use dungeon404_domain::content::KnobSet;
+    use dungeon404_domain::{AdjustmentSource, Command};
+    use dungeon404_infrastructure::MockProvider;
+
+    let path = temp_db("floors");
+    let mut s = file_session(&path, 404);
+    let mut knobs = KnobSet::defaults();
+    knobs.set("unboxer_quest", "withheld").set(
+        "host_greeting",
+        "Back again? The odds just got interesting.",
+    );
+    let chosen = knobs.clone();
+    let end = autopilot::run_with(&mut s, &MockProvider, &mut |_| {}, &mut |_| {
+        (chosen.clone(), AdjustmentSource::Fallback)
+    })
+    .expect("autopilot");
+    assert_ne!(s.world().floor_index(), 0, "floor 2 was entered ({end:?})");
+    let hash = s.world().state_hash().expect("hash");
+    let id = s.campaign().id;
+    let entry = s
+        .store()
+        .entries_after(id, dungeon404_domain::WorldRevision::GENESIS)
+        .expect("entries")
+        .into_iter()
+        .find_map(|e| match e.command {
+            Command::EnterFloor(f) => Some(f),
+            _ => None,
+        })
+        .expect("the transition is journaled");
+    assert_eq!(entry.knobs, knobs);
+    assert_eq!(entry.source, AdjustmentSource::Fallback);
+    drop(s);
+
+    // Reloaded and replayed from genesis: no adjuster, same floor.
+    let s = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
+        .expect("open")
+        .expect("campaign");
+    assert_eq!(s.world().state_hash().expect("hash"), hash);
+    s.verify_journal().expect("replays without an adjuster");
+    assert_eq!(s.world().knobs(), &knobs);
+    assert!(s.world().quest_by_key("voucher").is_none());
+}

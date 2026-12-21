@@ -71,3 +71,29 @@ key = "motivational_poster"
 name = "Motivational poster"
 kind = "curio"
 glyph = "~"
+
+[[item]]
+key = "vip_wristband"
+name = "VIP wristband"
+kind = "key"
+glyph = "="
+
+[[item]]
+key = "demo_unit"
+name = "Demo unit"
+kind = "curio"
+quest_target = true
+glyph = "&"
+
+[[item]]
+key = "prize_voucher"
+name = "Prize voucher"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "foam_finger"
+name = "Foam finger"
+kind = "curio"
+glyph = "~"

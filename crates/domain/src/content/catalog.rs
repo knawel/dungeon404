@@ -20,41 +20,75 @@ use crate::item::{ItemKind, ItemTemplate};
 use crate::map::Affordance;
 use crate::quest::RewardTier;
 
-/// Raw text of each content file, by path relative to `content/`.
+/// Number of floors compiled into this binary.
+pub const FLOOR_COUNT: usize = 2;
+
+/// Raw text of one floor's files (`content/floors/<key>/`).
 #[derive(Debug, Clone, Copy)]
-pub struct Sources<'a> {
-    pub factions: &'a str,
-    pub rules: &'a str,
-    pub archetypes: &'a str,
-    pub items: &'a str,
+pub struct FloorSources<'a> {
+    pub key: &'a str,
     pub floor: &'a str,
     pub dialogue: &'a str,
     pub knobs: &'a str,
 }
 
+/// Raw text of each content file, by path relative to `content/`.
+#[derive(Debug, Clone, Copy)]
+pub struct Sources<'a> {
+    pub campaign: &'a str,
+    pub factions: &'a str,
+    pub rules: &'a str,
+    pub archetypes: &'a str,
+    pub items: &'a str,
+    /// In campaign order; `campaign.toml` must list the same keys.
+    pub floors: [FloorSources<'a>; FLOOR_COUNT],
+}
+
+macro_rules! embedded_floor {
+    ($key:literal) => {
+        FloorSources {
+            key: $key,
+            floor: include_str!(concat!("../../../../content/floors/", $key, "/floor.toml")),
+            dialogue: include_str!(concat!(
+                "../../../../content/floors/",
+                $key,
+                "/dialogue.toml"
+            )),
+            knobs: include_str!(concat!("../../../../content/floors/", $key, "/knobs.toml")),
+        }
+    };
+}
+
 /// The content compiled into this binary.
 pub const EMBEDDED: Sources<'static> = Sources {
+    campaign: include_str!("../../../../content/campaign.toml"),
     factions: include_str!("../../../../content/world/factions.toml"),
     rules: include_str!("../../../../content/mechanics/rules.toml"),
     archetypes: include_str!("../../../../content/mechanics/archetypes.toml"),
     items: include_str!("../../../../content/mechanics/items.toml"),
-    floor: include_str!("../../../../content/floors/intake/floor.toml"),
-    dialogue: include_str!("../../../../content/floors/intake/dialogue.toml"),
-    knobs: include_str!("../../../../content/floors/intake/knobs.toml"),
+    floors: [embedded_floor!("intake"), embedded_floor!("showroom")],
 };
 
 impl<'a> Sources<'a> {
     /// Every file with its path, in manifest order.
-    pub fn files(&self) -> [(&'static str, &'a str); 7] {
-        [
-            ("world/factions.toml", self.factions),
-            ("mechanics/rules.toml", self.rules),
-            ("mechanics/archetypes.toml", self.archetypes),
-            ("mechanics/items.toml", self.items),
-            ("floors/intake/floor.toml", self.floor),
-            ("floors/intake/dialogue.toml", self.dialogue),
-            ("floors/intake/knobs.toml", self.knobs),
-        ]
+    pub fn files(&self) -> Vec<(String, &'a str)> {
+        let mut files = vec![
+            ("campaign.toml".to_owned(), self.campaign),
+            ("world/factions.toml".to_owned(), self.factions),
+            ("mechanics/rules.toml".to_owned(), self.rules),
+            ("mechanics/archetypes.toml".to_owned(), self.archetypes),
+            ("mechanics/items.toml".to_owned(), self.items),
+        ];
+        for f in &self.floors {
+            for (name, text) in [
+                ("floor", f.floor),
+                ("dialogue", f.dialogue),
+                ("knobs", f.knobs),
+            ] {
+                files.push((format!("floors/{}/{name}.toml", f.key), text));
+            }
+        }
+        files
     }
 }
 
@@ -64,7 +98,7 @@ pub const EMBEDDED_MANIFEST: &str = include_str!("../../../../content/MANIFEST")
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ContentError {
     #[error("{file}: {message}")]
-    Parse { file: &'static str, message: String },
+    Parse { file: String, message: String },
     #[error("duplicate {kind} key {key:?}")]
     Duplicate { kind: &'static str, key: String },
     #[error("{owner}: unknown {kind} {key:?}")]
@@ -100,6 +134,11 @@ pub struct Archetype {
     pub glyph: char,
     /// Experience for defeating one.
     pub xp: u32,
+    /// Flavour for generic enemies (named characters have identities).
+    #[serde(default)]
+    pub species: String,
+    #[serde(default)]
+    pub appearance: String,
 }
 
 /// Player starting statistics.
@@ -137,6 +176,9 @@ pub struct LayoutDef {
     pub hazards: u8,
     /// Rooms that must exist besides the lobby and checkpoint.
     pub required_rooms: Vec<Affordance>,
+    /// Names for this floor's rooms, replacing the generic labels.
+    #[serde(default)]
+    pub names: std::collections::BTreeMap<Affordance, String>,
 }
 
 /// The floor boss: a hostile authored character.
@@ -258,11 +300,32 @@ pub struct FloorDef {
     pub clues: Vec<ClueDef>,
     #[serde(default, rename = "quest")]
     pub quests: Vec<QuestDef>,
+    /// Characters from earlier floors who appear here too.
+    #[serde(default)]
+    pub returning: Vec<ReturningDef>,
+}
+
+/// A cast member of an earlier floor who appears on this one, keeping their
+/// identity, memories and relationships. Not placed if dead.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReturningDef {
+    pub key: String,
+    pub room: Affordance,
 }
 
 impl FloorDef {
     pub fn cast_member(&self, key: &str) -> Option<&CastDef> {
         self.cast.iter().find(|c| c.key == key)
+    }
+
+    pub fn returning_member(&self, key: &str) -> Option<&ReturningDef> {
+        self.returning.iter().find(|r| r.key == key)
+    }
+
+    /// A named, passive character on this floor: new cast or returning.
+    pub fn has_character(&self, key: &str) -> bool {
+        self.cast_member(key).is_some() || self.returning_member(key).is_some()
     }
 
     /// Rooms every generated layout of this floor contains.
@@ -285,6 +348,13 @@ struct ItemDef {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CampaignFile {
+    name: String,
+    floors: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct FactionFile {
     faction: Vec<FactionDef>,
 }
@@ -301,24 +371,50 @@ struct ItemFile {
     item: Vec<ItemDef>,
 }
 
+/// One floor's authored content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FloorContent {
+    /// Folder name under `content/floors/`.
+    pub key: String,
+    pub def: FloorDef,
+    /// Dialogue trees, one per character on the floor.
+    pub dialogue: Vec<DialogueTree>,
+    pub(super) dialogue_index: DialogueIndex,
+    /// Knob declarations.
+    pub knobs: Vec<KnobDef>,
+}
+
+impl FloorContent {
+    /// The dialogue tree of a character on this floor.
+    pub fn dialogue_tree(&self, character: &str) -> Option<&DialogueTree> {
+        self.dialogue_index
+            .tree_index(character)
+            .and_then(|i| self.dialogue.get(i))
+    }
+
+    /// A dialogue node and the tree it belongs to, by node key.
+    pub fn dialogue_node(&self, key: &str) -> Option<(&DialogueTree, &NodeDef)> {
+        let (t, n) = self.dialogue_index.node_index(key)?;
+        let tree = self.dialogue.get(t)?;
+        Some((tree, tree.nodes.get(n)?))
+    }
+}
+
 /// Validated authored content.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalog {
+    pub name: String,
     pub factions: Vec<FactionDef>,
     pub archetypes: Vec<Archetype>,
     pub items: Vec<ItemTemplate>,
     pub rules: Rules,
-    pub floor: FloorDef,
-    /// The floor's dialogue trees, one per cast member.
-    pub dialogue: Vec<DialogueTree>,
-    pub(super) dialogue_index: DialogueIndex,
-    /// The floor's knob declarations.
-    pub knobs: Vec<KnobDef>,
+    /// In campaign order.
+    pub floors: Vec<FloorContent>,
 }
 
-fn parse<T: for<'de> Deserialize<'de>>(file: &'static str, text: &str) -> Result<T, ContentError> {
+fn parse<T: for<'de> Deserialize<'de>>(file: &str, text: &str) -> Result<T, ContentError> {
     toml::from_str(text).map_err(|e| ContentError::Parse {
-        file,
+        file: file.to_owned(),
         message: e.to_string(),
     })
 }
@@ -344,6 +440,14 @@ pub(super) fn unique<'k>(
 
 impl Catalog {
     pub fn from_sources(src: &Sources<'_>) -> Result<Self, ContentError> {
+        let campaign = parse::<CampaignFile>("campaign.toml", src.campaign)?;
+        let keys: Vec<&str> = src.floors.iter().map(|f| f.key).collect();
+        if campaign.floors != keys {
+            return Err(ContentError::Invalid(format!(
+                "campaign.toml: floors {:?} do not match the embedded floors {keys:?}",
+                campaign.floors
+            )));
+        }
         let factions = parse::<FactionFile>("world/factions.toml", src.factions)?.faction;
         let rules = parse::<Rules>("mechanics/rules.toml", src.rules)?;
         let archetypes =
@@ -359,19 +463,28 @@ impl Catalog {
                 glyph: d.glyph,
             })
             .collect();
-        let floor = parse::<FloorDef>("floors/intake/floor.toml", src.floor)?;
-        let dialogue = parse::<DialogueFile>("floors/intake/dialogue.toml", src.dialogue)?.tree;
-        let dialogue_index = DialogueIndex::build(&dialogue)?;
-        let knobs = parse::<KnobFile>("floors/intake/knobs.toml", src.knobs)?.knob;
+        let mut floors = Vec::with_capacity(src.floors.len());
+        for f in &src.floors {
+            let path = |name: &str| format!("floors/{}/{name}.toml", f.key);
+            let def = parse::<FloorDef>(&path("floor"), f.floor)?;
+            let dialogue = parse::<DialogueFile>(&path("dialogue"), f.dialogue)?.tree;
+            let dialogue_index = DialogueIndex::build(&dialogue)?;
+            let knobs = parse::<KnobFile>(&path("knobs"), f.knobs)?.knob;
+            floors.push(FloorContent {
+                key: f.key.to_owned(),
+                def,
+                dialogue,
+                dialogue_index,
+                knobs,
+            });
+        }
         let catalog = Self {
+            name: campaign.name,
             factions,
             archetypes,
             items,
             rules,
-            floor,
-            dialogue,
-            dialogue_index,
-            knobs,
+            floors,
         };
         catalog.validate()?;
         Ok(catalog)
@@ -389,18 +502,36 @@ impl Catalog {
         self.factions.iter().find(|f| f.key == key)
     }
 
-    /// The dialogue tree of a cast member.
-    pub fn dialogue_tree(&self, character: &str) -> Option<&DialogueTree> {
-        self.dialogue_index
-            .tree_index(character)
-            .and_then(|i| self.dialogue.get(i))
+    /// The floor at `index` in campaign order.
+    pub fn floor(&self, index: usize) -> Option<&FloorContent> {
+        self.floors.get(index)
     }
 
-    /// A dialogue node and the tree it belongs to, by node key.
-    pub fn dialogue_node(&self, key: &str) -> Option<(&DialogueTree, &NodeDef)> {
-        let (t, n) = self.dialogue_index.node_index(key)?;
-        let tree = self.dialogue.get(t)?;
-        Some((tree, tree.nodes.get(n)?))
+    /// The authored definition of a cast member, on whichever floor
+    /// introduced them (cast keys are unique across the campaign).
+    pub fn cast_def(&self, key: &str) -> Option<&CastDef> {
+        self.floors.iter().find_map(|f| f.def.cast_member(key))
+    }
+
+    /// Floors up to and including `index`: what that floor may refer to.
+    pub(super) fn upto(&self, index: usize) -> impl Iterator<Item = &FloorContent> {
+        self.floors.iter().take(index.saturating_add(1))
+    }
+
+    /// A character (cast or boss) introduced on a floor up to `index`.
+    pub(super) fn character_upto(&self, index: usize, key: &str) -> bool {
+        self.upto(index)
+            .any(|f| f.def.cast_member(key).is_some() || f.def.boss.key == key)
+    }
+
+    pub(super) fn quest_upto(&self, index: usize, key: &str) -> bool {
+        self.upto(index)
+            .any(|f| f.def.quests.iter().any(|q| q.key == key))
+    }
+
+    pub(super) fn secret_upto(&self, index: usize, key: &str) -> bool {
+        self.upto(index)
+            .any(|f| f.def.secrets.iter().any(|s| s.key == key))
     }
 
     fn validate(&self) -> Result<(), ContentError> {
@@ -436,14 +567,55 @@ impl Catalog {
         if self.rules.limits.inventory_capacity == 0 || self.rules.limits.max_active_quests == 0 {
             return Err(ContentError::Invalid("limits must be positive".into()));
         }
-        self.validate_floor()?;
-        self.validate_dialogue()?;
-        self.validate_knobs()
+        if self.floors.is_empty() {
+            return Err(ContentError::Invalid("campaign has no floors".into()));
+        }
+        // Keys that dialogue, quests and the journal use are unique across
+        // the whole campaign.
+        unique(
+            "character",
+            self.floors.iter().flat_map(|f| {
+                f.def
+                    .cast
+                    .iter()
+                    .map(|c| c.key.as_str())
+                    .chain(std::iter::once(f.def.boss.key.as_str()))
+            }),
+        )?;
+        unique(
+            "quest",
+            self.floors
+                .iter()
+                .flat_map(|f| f.def.quests.iter().map(|q| q.key.as_str())),
+        )?;
+        unique(
+            "secret",
+            self.floors
+                .iter()
+                .flat_map(|f| f.def.secrets.iter().map(|s| s.key.as_str())),
+        )?;
+        unique(
+            "dialogue node",
+            self.floors.iter().flat_map(|f| {
+                f.dialogue
+                    .iter()
+                    .flat_map(|t| t.nodes.iter().map(|n| n.key.as_str()))
+            }),
+        )?;
+        let mut story = super::dialogue::StoryKeys::default();
+        for i in 0..self.floors.len() {
+            self.validate_floor(i)?;
+            self.validate_dialogue(i, &mut story)?;
+            self.validate_knobs(i)?;
+        }
+        Ok(())
     }
 
-    fn validate_floor(&self) -> Result<(), ContentError> {
-        let f = &self.floor;
-        let owner = "floors/intake";
+    fn validate_floor(&self, index: usize) -> Result<(), ContentError> {
+        let fc = &self.floors[index];
+        let f = &fc.def;
+        let owner = format!("floors/{}", fc.key);
+        let owner = owner.as_str();
         let bad = |msg: String| Err(ContentError::Invalid(format!("{owner}: {msg}")));
         unique(
             "boss modifier",
@@ -500,6 +672,19 @@ impl Catalog {
             return bad("unsatisfiable layout".into());
         }
 
+        // Any room type may be named; spare rooms only sometimes appear.
+        for (room, name) in &l.names {
+            if name.trim().is_empty()
+                || name.chars().count() > 40
+                || name.chars().any(crate::world::is_forbidden_char)
+            {
+                return bad(format!(
+                    "room name for {} must be 1..=40 printable characters",
+                    room.key()
+                ));
+            }
+        }
+
         let b = &f.boss;
         let boss = self.require_archetype(owner, &b.archetype)?;
         if boss.policy != ActionPolicy::HostileMelee {
@@ -514,8 +699,26 @@ impl Catalog {
             f.cast
                 .iter()
                 .map(|c| c.key.as_str())
+                .chain(f.returning.iter().map(|r| r.key.as_str()))
                 .chain(std::iter::once(b.key.as_str())),
         )?;
+        for r in &f.returning {
+            let earlier = self
+                .floors
+                .iter()
+                .take(index)
+                .any(|e| e.def.cast_member(&r.key).is_some());
+            if !earlier {
+                return Err(ContentError::UnknownRef {
+                    owner: format!("{owner} returning"),
+                    kind: "cast member of an earlier floor",
+                    key: r.key.clone(),
+                });
+            }
+            if !f.has_room(r.room) {
+                return bad(format!("{} stands in a room the floor lacks", r.key));
+            }
+        }
         for c in &f.cast {
             let a = self.require_archetype(&c.key, &c.archetype)?;
             if a.policy != ActionPolicy::Passive {
@@ -539,10 +742,9 @@ impl Catalog {
             }
         }
 
-        unique("secret", f.secrets.iter().map(|s| s.key.as_str()))?;
         for s in &f.secrets {
             for who in s.subject.iter().chain(&s.known_by) {
-                self.require_cast(&s.key, who)?;
+                require_character(f, &s.key, who)?;
             }
         }
         for c in &f.clues {
@@ -561,10 +763,18 @@ impl Catalog {
             }
         }
 
-        unique("quest", f.quests.iter().map(|q| q.key.as_str()))?;
         unique("quest giver", f.quests.iter().map(|q| q.giver.as_str()))?;
         if f.quests.iter().filter(|q| q.main).count() != 1 {
             return bad("exactly one quest must be the main quest".into());
+        }
+        if let Some(q) = f.quests.iter().find(|q| q.main)
+            && f.cast_member(&q.giver).is_none()
+        {
+            // A returning giver may have died on an earlier floor.
+            return bad(format!(
+                "main quest {}: its giver must be new cast of this floor",
+                q.key
+            ));
         }
         if f.quests.len() > self.rules.limits.max_active_quests {
             return bad("more quests than may be active at once".into());
@@ -574,7 +784,7 @@ impl Catalog {
             return bad(format!("quest rewards {total} exceed the budget"));
         }
         for q in &f.quests {
-            self.require_cast(&q.key, &q.giver)?;
+            require_character(f, &q.key, &q.giver)?;
             if !self.require_item(&q.key, &q.item)?.quest_target {
                 return bad(format!("quest {} item is not a quest target", q.key));
             }
@@ -583,16 +793,6 @@ impl Catalog {
             }
         }
         Ok(())
-    }
-
-    fn require_cast(&self, owner: &str, key: &str) -> Result<&CastDef, ContentError> {
-        self.floor
-            .cast_member(key)
-            .ok_or_else(|| ContentError::UnknownRef {
-                owner: owner.to_owned(),
-                kind: "cast member",
-                key: key.to_owned(),
-            })
     }
 
     pub(super) fn require_item(
@@ -619,6 +819,19 @@ impl Catalog {
         self.faction(key).ok_or_else(|| ContentError::UnknownRef {
             owner: owner.to_owned(),
             kind: "faction",
+            key: key.to_owned(),
+        })
+    }
+}
+
+/// A named character on this floor (new cast or returning).
+fn require_character(f: &FloorDef, owner: &str, key: &str) -> Result<(), ContentError> {
+    if f.has_character(key) {
+        Ok(())
+    } else {
+        Err(ContentError::UnknownRef {
+            owner: owner.to_owned(),
+            kind: "cast member",
             key: key.to_owned(),
         })
     }
@@ -655,10 +868,13 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 11);
+        assert_eq!(c.items.len(), 15);
         assert_eq!(c.factions.len(), 2);
-        assert_eq!(c.floor.cast.len(), 5);
-        assert_eq!(c.floor.quests.iter().filter(|q| q.main).count(), 1);
+        assert_eq!(c.floors.len(), FLOOR_COUNT);
+        assert_eq!(c.floors[0].def.cast.len(), 5);
+        for f in &c.floors {
+            assert_eq!(f.def.quests.iter().filter(|q| q.main).count(), 1);
+        }
     }
 
     #[test]
@@ -689,8 +905,9 @@ mod tests {
 
     /// The embedded floor with one text replacement (which must apply).
     fn floor_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
-        assert!(EMBEDDED.floor.contains(from), "{from}");
-        with(|s| s.floor = leak(EMBEDDED.floor.replacen(from, to, 1)))
+        let text = EMBEDDED.floors[0].floor;
+        assert!(text.contains(from), "{from}");
+        with(|s| s.floors[0].floor = leak(text.replacen(from, to, 1)))
     }
 
     fn is_invalid(r: &Result<Catalog, ContentError>) -> bool {
@@ -793,8 +1010,9 @@ mod tests {
 
     /// The embedded dialogue with one text replacement (which must apply).
     fn dialogue_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
-        assert!(EMBEDDED.dialogue.contains(from), "{from}");
-        with(|s| s.dialogue = leak(EMBEDDED.dialogue.replacen(from, to, 1)))
+        let text = EMBEDDED.floors[0].dialogue;
+        assert!(text.contains(from), "{from}");
+        with(|s| s.floors[0].dialogue = leak(text.replacen(from, to, 1)))
     }
 
     #[test]
@@ -865,8 +1083,9 @@ mod tests {
 
     /// The embedded knobs with one text replacement (which must apply).
     fn knobs_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
-        assert!(EMBEDDED.knobs.contains(from), "{from}");
-        with(|s| s.knobs = leak(EMBEDDED.knobs.replacen(from, to, 1)))
+        let text = EMBEDDED.floors[0].knobs;
+        assert!(text.contains(from), "{from}");
+        with(|s| s.floors[0].knobs = leak(text.replacen(from, to, 1)))
     }
 
     #[test]

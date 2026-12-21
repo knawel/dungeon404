@@ -33,6 +33,12 @@ pub enum DomainError {
     PlayerDefeated,
     #[error("this floor is complete")]
     FloorCompleted,
+    #[error("there is no floor to enter now")]
+    NotBetweenFloors,
+    #[error("the next floor is {expected}, not {found}")]
+    WrongFloor { expected: String, found: String },
+    #[error("the campaign is complete")]
+    CampaignCompleted,
     #[error("there is nothing here to pick up")]
     NothingHere,
     #[error("your pockets are full")]

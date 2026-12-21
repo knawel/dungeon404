@@ -41,6 +41,8 @@ pub enum QuestStatus {
     Active,
     Completed,
     Failed,
+    /// Its floor ended before it was finished.
+    Expired,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

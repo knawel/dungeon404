@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use dungeon404_application::{Beat, BeatPolicy, GameSession, NarrativeOutcome};
-use dungeon404_domain::content;
-use dungeon404_domain::{Character, Direction, PlayerCommand, Pos, Tier, World};
+use dungeon404_domain::content::{self, KnobSet};
+use dungeon404_domain::{AdjustmentSource, Character, Direction, PlayerCommand, Pos, Tier, World};
 use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
@@ -236,6 +236,15 @@ impl App {
             }
             return;
         }
+        let w = self.session.world();
+        if w.is_floor_completed() && !w.is_campaign_completed() {
+            match code {
+                KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
+                KeyCode::Enter | KeyCode::Char(' ') => self.enter_next_floor(),
+                _ => {}
+            }
+            return;
+        }
         if let Some(action) = self.item_prompt.take() {
             if let Some(command) = self.item_command(action, code) {
                 self.execute(command);
@@ -325,6 +334,21 @@ impl App {
         }
     }
 
+    /// Move on to the next floor. Until the floor adjustment exists (M3),
+    /// every knob takes its authored default.
+    fn enter_next_floor(&mut self) {
+        match self
+            .session
+            .enter_floor(KnobSet::defaults(), AdjustmentSource::Defaults)
+        {
+            Ok(committed) => {
+                let lines = describe_all(self.session.world(), &committed.events);
+                self.push(lines);
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     fn talk_target(&self) -> Option<dungeon404_domain::CharacterId> {
         let world = self.session.world();
         let me = world.player().position;
@@ -350,7 +374,7 @@ impl App {
 
         frame.render_widget(
             Paragraph::new(map_lines(world))
-                .block(Block::bordered().title(content::floor().name.as_str())),
+                .block(Block::bordered().title(world.floor_content().def.name.as_str())),
             map_area,
         );
         frame.render_widget(
@@ -378,8 +402,10 @@ impl App {
             format!("{spin} The story is being written... (Esc skips)")
         } else if self.session.world().conversation().is_some() {
             "1-9 choose · Esc walk away · q quit".to_owned()
+        } else if self.session.world().is_campaign_completed() {
+            "Campaign complete! Press q to quit (the journal is saved).".to_owned()
         } else if self.session.world().is_floor_completed() {
-            "Floor complete. Press q to quit (the journal is saved).".to_owned()
+            "Floor complete. Enter continues to the next floor · q quit".to_owned()
         } else if self.session.world().player().is_defeated() {
             "You were defeated. Press q to quit.".to_owned()
         } else {
@@ -413,6 +439,11 @@ impl App {
                 world.revision()
             )),
             Line::from(format!("XP {}", p.xp)),
+            Line::from(format!(
+                "Floor {}/{}",
+                world.floor_index() + 1,
+                content::catalog().floors.len()
+            )),
             Line::from(location),
             Line::from(exit_status(world)),
             Line::from(""),

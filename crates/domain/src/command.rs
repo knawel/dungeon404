@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::content::KnobSet;
 use crate::geometry::Direction;
 use crate::ids::{CharacterId, ItemId, RequestId, WorldRevision};
 
@@ -62,9 +63,33 @@ pub struct NarrativeBatch {
     pub commands: Vec<NarrativeCommand>,
 }
 
+/// Who decided the knob values of a floor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum AdjustmentSource {
+    /// No adjuster ran: every knob at its authored default.
+    Defaults,
+    /// The deterministic fallback adjuster (no model involved).
+    Fallback,
+    /// An accepted model proposal.
+    Model { request: RequestId },
+}
+
+/// Enter the next floor, built with these knob values. Valid only between
+/// floors (after `Descend`). The values are recorded, so replay rebuilds
+/// the floor without asking anyone again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FloorEntry {
+    /// Content key of the floor being entered (must be the next one).
+    pub floor: String,
+    pub knobs: KnobSet,
+    pub source: AdjustmentSource,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "origin", content = "command")]
 pub enum Command {
     Player(PlayerCommand),
     Narrative(NarrativeBatch),
+    EnterFloor(FloorEntry),
 }

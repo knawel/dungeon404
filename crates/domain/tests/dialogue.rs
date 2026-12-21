@@ -26,7 +26,7 @@ fn fetch(w: &mut World, template: &str) -> ItemId {
 
 /// Pick up and read the archive memo, learning the clerk's secret.
 fn read_memo(w: &mut World) {
-    let memo = fetch(w, &content::floor().clue_template);
+    let memo = fetch(w, &content::first_floor().def.clue_template);
     act(w, PlayerCommand::Use { item: memo }).expect("read");
 }
 

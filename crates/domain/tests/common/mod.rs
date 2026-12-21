@@ -81,3 +81,93 @@ pub fn line(w: &World) -> String {
     w.current_node()
         .map_or_else(String::new, |n| w.node_line(n).to_owned())
 }
+
+/// Step toward `target` (onto it, or next to it), attacking adjacent
+/// hostiles and healing when low. Returns false if the player dies.
+pub fn fight_to(w: &mut World, target: impl Fn(&World) -> Option<Pos>, adjacent: bool) -> bool {
+    for _ in 0..600 {
+        if w.player().is_defeated() {
+            return false;
+        }
+        let me = w.player().position;
+        let foe = Direction::ALL.into_iter().find(|d| {
+            me.step(*d)
+                .and_then(|p| w.living_character_at(p))
+                .is_some_and(|c| c.is_hostile())
+        });
+        if let Some(dir) = foe {
+            let heal = w
+                .inventory()
+                .find(|i| {
+                    matches!(
+                        content::item_template(&i.template).map(|t| t.kind),
+                        Some(ItemKind::Consumable { .. })
+                    )
+                })
+                .map(|i| i.id);
+            let command = match heal {
+                Some(item) if w.player().hp <= 9 => PlayerCommand::Use { item },
+                _ => PlayerCommand::Move { dir },
+            };
+            w.execute(&Command::Player(command)).expect("fight");
+            continue;
+        }
+        let Some(t) = target(w) else { return true };
+        let step = if adjacent {
+            w.step_toward_adjacent(t)
+        } else {
+            w.step_toward(t)
+        };
+        let Some(dir) = step else { return true };
+        w.execute(&Command::Player(PlayerCommand::Move { dir }))
+            .expect("step");
+    }
+    panic!("never arrived");
+}
+
+/// Take the pass, put the boss down and leave. False if the player dies.
+pub fn finish_floor(w: &mut World) -> bool {
+    let pass = w.exit_pass().to_owned();
+    let pass_at = move |w: &World| {
+        w.items().find_map(|i| match i.location {
+            ItemLocation::Floor { at } if i.template == pass => Some(at),
+            _ => None,
+        })
+    };
+    if !fight_to(w, &pass_at, false) {
+        return false;
+    }
+    if pass_at(w).is_some() {
+        w.execute(&Command::Player(PlayerCommand::PickUp))
+            .expect("pick up pass");
+    }
+    let boss = |w: &World| w.guarding_boss().map(|b| b.position);
+    if !fight_to(w, boss, true) {
+        return false;
+    }
+    let exit = |w: &World| {
+        let m = w.map();
+        (0..m.height())
+            .flat_map(|y| (0..m.width()).map(move |x| Pos::new(x, y)))
+            .find(|p| m.tile(*p) == map::Tile::Exit)
+    };
+    if !fight_to(w, exit, false) {
+        return false;
+    }
+    w.execute(&Command::Player(PlayerCommand::Descend))
+        .expect("descend");
+    w.is_floor_completed()
+}
+
+/// The first seed from `from` whose floor 1 the scripted walk finishes,
+/// played up to the floor's end.
+pub fn finished_floor_one(from: u64, setup: impl Fn(&mut World)) -> World {
+    for seed in from..from + 30 {
+        let mut w = campaign(seed);
+        setup(&mut w);
+        if finish_floor(&mut w) {
+            return w;
+        }
+    }
+    panic!("no seed finished floor 1");
+}

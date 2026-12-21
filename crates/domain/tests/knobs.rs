@@ -40,7 +40,7 @@ fn first_line(c: &Committed) -> String {
 #[test]
 fn explicit_defaults_build_the_default_floor() {
     let mut all = KnobSet::defaults();
-    for k in &content::catalog().knobs {
+    for k in &content::first_floor().knobs {
         if let Some(d) = k.default_value() {
             all.set(k.key(), d);
         }
@@ -177,7 +177,7 @@ fn item_knob_picks_the_sponsor_gift() {
 #[test]
 fn boss_modifier_adds_its_bonuses() {
     let base = World::new_campaign(46).expect("defaults");
-    let boss_key = &content::floor().boss.key;
+    let boss_key = &content::first_floor().def.boss.key;
     let plain = base
         .character_by_key(boss_key)
         .expect("boss")
@@ -202,7 +202,7 @@ fn knob_values_are_saved_with_the_world() {
 
 /// Any combination of declared options builds a floor (text slots aside).
 fn any_knob_set() -> impl Strategy<Value = KnobSet> {
-    let choices: Vec<(String, Vec<String>)> = content::catalog()
+    let choices: Vec<(String, Vec<String>)> = content::first_floor()
         .knobs
         .iter()
         .filter_map(|k| Some((k.key().to_owned(), k.options()?.to_vec())))

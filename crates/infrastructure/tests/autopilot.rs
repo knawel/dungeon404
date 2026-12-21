@@ -36,7 +36,7 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
             .map(|q| q.id)
             .collect();
         match end {
-            AutopilotEnd::FloorCompleted => {
+            AutopilotEnd::CampaignCompleted => {
                 assert!(!boss_alive(w), "seed {seed}: left with the boss alive");
                 assert!(open.is_empty(), "seed {seed}: quests left {open:?}");
             }
@@ -49,10 +49,11 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
         s.verify_journal().expect("replays without a provider");
         *ends.entry(format!("{end:?}")).or_default() += 1;
     }
-    // Balance guard (deterministic for these seeds): the boss is a real
-    // fight but a prepared player usually wins: 32 of 40 at intake-m2.3
-    // (171 of 200 over seeds 1-200).
-    let wins = ends.get("FloorCompleted").copied().unwrap_or(0);
+    // Balance guard (deterministic for these seeds): each boss is a real
+    // fight but a prepared player usually gets through both floors. Over
+    // seeds 1-200 at campaign-m3.1: 151 finish, 29 fall on floor 1 and 20
+    // on floor 2.
+    let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
     assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
 }

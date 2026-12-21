@@ -31,7 +31,7 @@ impl DialogueTree {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NodeDef {
-    /// Unique within the floor.
+    /// Unique across the campaign.
     pub key: String,
     /// Only read when the node is an entry node.
     #[serde(default)]
@@ -77,10 +77,12 @@ pub enum Condition {
     QuestActive(String),
     QuestCompleted(String),
     QuestFailed(String),
+    /// Left unfinished when its floor ended.
+    QuestExpired(String),
     /// The player carries an item of this template.
     HasItem(String),
     LacksItem(String),
-    /// A cast member or the boss, by key.
+    /// A cast member or boss of this or an earlier floor, by key.
     Alive(String),
     Dead(String),
     /// The player knows this authored secret.
@@ -173,6 +175,15 @@ impl DialogueIndex {
     }
 }
 
+/// Story keys set on the floors validated so far: what later floors may
+/// read.
+#[derive(Debug, Default)]
+pub(super) struct StoryKeys {
+    flags: BTreeSet<String>,
+    /// Character key → memories some tree of theirs records.
+    memories: BTreeMap<String, BTreeSet<String>>,
+}
+
 /// Text shown to the player must fit and be printable.
 fn check_text(owner: &str, text: &str) -> Result<(), ContentError> {
     if text.trim().is_empty() || text.chars().count() > limits::MAX_LINE {
@@ -190,8 +201,13 @@ fn check_text(owner: &str, text: &str) -> Result<(), ContentError> {
 }
 
 impl Catalog {
-    pub(super) fn validate_dialogue(&self) -> Result<(), ContentError> {
-        let f = &self.floor;
+    pub(super) fn validate_dialogue(
+        &self,
+        index: usize,
+        story: &mut StoryKeys,
+    ) -> Result<(), ContentError> {
+        let fc = &self.floors[index];
+        let f = &fc.def;
         let unknown = |owner: &str, kind: &'static str, key: &str| ContentError::UnknownRef {
             owner: owner.to_owned(),
             kind,
@@ -199,13 +215,13 @@ impl Catalog {
         };
         let bad = |msg: String| Err(ContentError::Invalid(msg));
 
-        let mut flags_set = BTreeSet::new();
         let mut flags_read = Vec::new();
         let mut started = BTreeSet::new();
-        for tree in &self.dialogue {
+        let mut memories_read = Vec::new();
+        for tree in &fc.dialogue {
             let speaker = &tree.character;
             let owner = format!("dialogue {speaker}");
-            if f.cast_member(speaker).is_none() {
+            if !f.has_character(speaker) {
                 return Err(unknown(&owner, "cast member", speaker));
             }
             let in_tree = |key: &str| tree.node(key).is_some();
@@ -227,8 +243,6 @@ impl Catalog {
                 return bad(format!("{owner}: duplicate start node"));
             }
 
-            let mut memories_set = BTreeSet::new();
-            let mut memories_read = Vec::new();
             for node in &tree.nodes {
                 let at = format!("{owner}/{}", node.key);
                 check_text(&at, &node.line)?;
@@ -249,16 +263,22 @@ impl Catalog {
                         return Err(unknown(&at, "dialogue node", next));
                     }
                     for c in node.when.iter().chain(&choice.when) {
-                        self.check_condition(&at, c, &mut flags_read, &mut memories_read)?;
+                        self.check_condition(index, &at, c, &mut flags_read, &mut |m| {
+                            memories_read.push((speaker.as_str(), m, owner.clone()));
+                        })?;
                     }
                     let mut hostile = false;
                     for e in &choice.effects {
                         match e {
                             Effect::SetFlag(k) => {
-                                flags_set.insert(k.as_str());
+                                story.flags.insert(k.clone());
                             }
                             Effect::Remember(k) => {
-                                memories_set.insert(k.as_str());
+                                story
+                                    .memories
+                                    .entry(speaker.clone())
+                                    .or_default()
+                                    .insert(k.clone());
                             }
                             Effect::Relationship(d) => {
                                 if *d == 0
@@ -299,7 +319,7 @@ impl Catalog {
                                 }
                             }
                             Effect::GiveKnobItem(k) => {
-                                if !matches!(self.knob(k), Some(super::KnobDef::Item { .. })) {
+                                if !matches!(fc.knob(k), Some(super::KnobDef::Item { .. })) {
                                     return Err(unknown(&at, "item knob", k));
                                 }
                                 if !choice.once {
@@ -312,7 +332,7 @@ impl Catalog {
                                 self.require_item(&at, t)?;
                             }
                             Effect::Reveal(k) => {
-                                if !f.secrets.iter().any(|s| &s.key == k) {
+                                if !self.secret_upto(index, k) {
                                     return Err(unknown(&at, "secret", k));
                                 }
                             }
@@ -324,13 +344,6 @@ impl Catalog {
                     }
                 }
             }
-            // Memories the engine records itself on a hand-over.
-            for m in memories_read {
-                if !memories_set.contains(m) && !m.starts_with("received:") {
-                    return bad(format!("{owner}: memory {m:?} is read but never set"));
-                }
-            }
-
             // Every node can be reached from an entry (conditions ignored).
             let mut seen: BTreeSet<&str> = BTreeSet::new();
             let mut todo: Vec<&str> = tree.start.iter().map(String::as_str).collect();
@@ -345,14 +358,30 @@ impl Catalog {
                 return bad(format!("{owner}: node {} is unreachable", n.key));
             }
         }
-        for c in &f.cast {
-            if self.dialogue_index.tree_index(&c.key).is_none() {
-                return bad(format!("cast member {} has no dialogue tree", c.key));
+        for key in f
+            .cast
+            .iter()
+            .map(|c| &c.key)
+            .chain(f.returning.iter().map(|r| &r.key))
+        {
+            if fc.dialogue_index.tree_index(key).is_none() {
+                return bad(format!("cast member {key} has no dialogue tree"));
             }
         }
+        // Flags and memories are read on this floor or set on it or earlier.
         for flag in flags_read {
-            if !flags_set.contains(flag) {
+            if !story.flags.contains(flag) {
                 return bad(format!("dialogue: flag {flag:?} is read but never set"));
+            }
+        }
+        for (speaker, m, owner) in memories_read {
+            // Memories the engine records itself on a hand-over.
+            let set = story
+                .memories
+                .get(speaker)
+                .is_some_and(|set| set.contains(m));
+            if !set && !m.starts_with("received:") {
+                return bad(format!("{owner}: memory {m:?} is read but never set"));
             }
         }
         // Solvability: every authored quest can be started in conversation.
@@ -366,12 +395,13 @@ impl Catalog {
 
     fn check_condition<'c>(
         &self,
+        index: usize,
         at: &str,
         c: &'c Condition,
         flags: &mut Vec<&'c str>,
-        memories: &mut Vec<&'c str>,
+        memories: &mut dyn FnMut(&'c str),
     ) -> Result<(), ContentError> {
-        let f = &self.floor;
+        let fc = &self.floors[index];
         let unknown = |kind: &'static str, key: &str| ContentError::UnknownRef {
             owner: at.to_owned(),
             kind,
@@ -380,7 +410,7 @@ impl Catalog {
         match c {
             Condition::Met(_) | Condition::TrustAtLeast(_) | Condition::TrustBelow(_) => {}
             Condition::Knob(key, value) => {
-                let def = self.knob(key).ok_or_else(|| unknown("knob", key))?;
+                let def = fc.knob(key).ok_or_else(|| unknown("knob", key))?;
                 if !def.options().unwrap_or_default().contains(value) {
                     return Err(ContentError::Invalid(format!(
                         "{at}: {value:?} is not an option of knob {key}"
@@ -388,12 +418,13 @@ impl Catalog {
                 }
             }
             Condition::Flag(k) | Condition::NotFlag(k) => flags.push(k),
-            Condition::Remembers(k) | Condition::NotRemembers(k) => memories.push(k),
+            Condition::Remembers(k) | Condition::NotRemembers(k) => memories(k),
             Condition::QuestAvailable(k)
             | Condition::QuestActive(k)
             | Condition::QuestCompleted(k)
-            | Condition::QuestFailed(k) => {
-                if !f.quests.iter().any(|q| &q.key == k) {
+            | Condition::QuestFailed(k)
+            | Condition::QuestExpired(k) => {
+                if !self.quest_upto(index, k) {
                     return Err(unknown("quest", k));
                 }
             }
@@ -401,12 +432,12 @@ impl Catalog {
                 self.require_item(at, t)?;
             }
             Condition::Alive(k) | Condition::Dead(k) => {
-                if f.cast_member(k).is_none() && f.boss.key != *k {
+                if !self.character_upto(index, k) {
                     return Err(unknown("character", k));
                 }
             }
             Condition::Knows(k) | Condition::NotKnows(k) => {
-                if !f.secrets.iter().any(|s| &s.key == k) {
+                if !self.secret_upto(index, k) {
                     return Err(unknown("secret", k));
                 }
             }

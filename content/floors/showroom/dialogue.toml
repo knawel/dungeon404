@@ -1,0 +1,295 @@
+# Dialogue trees for the Sponsor Showroom. Format: see
+# floors/intake/dialogue.toml. Conditions may read flags, quests, secrets,
+# characters and the speaker's memories from earlier floors too.
+
+# ----------------------------------------------------------------- host ---
+
+[[tree]]
+character = "host"
+start = ["gloss_secret", "gloss_waiting", "gloss_done", "gloss_hello_snitch", "gloss_hello"]
+
+[[tree.node]]
+key = "gloss_hello"
+line = "Welcome to the Sponsor Showroom, where every dream has a price and the price comes with a payment plan! Bettina Gloss, your host. You survived Intake, so you're officially content."
+
+[[tree.node.choice]]
+text = "What do you need?"
+next = "gloss_pitch"
+
+[[tree.node.choice]]
+text = "Just looking."
+
+[[tree.node]]
+key = "gloss_hello_snitch"
+when = [{ met = false }, { flag = "prisk_reported" }]
+line = "The contestant who reported a clerk at Intake! Management adored it. Snitches get ratings, darling. Bettina Gloss, your host."
+
+[[tree.node.choice]]
+text = "What do you need?"
+effects = [{ remember = "snitch" }]
+next = "gloss_pitch"
+
+[[tree.node.choice]]
+text = "Just looking."
+effects = [{ remember = "snitch" }]
+
+[[tree.node]]
+key = "gloss_pitch"
+line = "Tiny crisis. Our flagship demo unit wandered into the Prize Vault, and the live showcase starts whenever I say so, which is soon. Fetch it and I'll make you a featured contestant."
+
+[[tree.node.choice]]
+text = "I'll get it."
+effects = [{ start_quest = "demo" }, { remember = "helper" }]
+next = "gloss_started"
+
+[[tree.node.choice]]
+text = "Not my problem."
+effects = [{ remember = "refused" }]
+
+[[tree.node]]
+key = "gloss_started"
+line = "Marvellous! Mind the drones in there. They're on commission."
+
+[[tree.node]]
+key = "gloss_waiting"
+when = [{ quest_active = "demo" }]
+line = "Any sign of my demo unit? The audience is getting restless, and restless audiences vote."
+
+[[tree.node.choice]]
+text = "Here it is."
+effects = [{ complete_quest = "demo" }, { relationship = 1 }, { remember = "delivered" }]
+next = "gloss_delivered"
+
+[[tree.node.choice]]
+text = "Still looking."
+
+[[tree.node]]
+key = "gloss_delivered"
+line = "You're a natural! Featured contestant, as promised. Featured contestants get the good lighting and the worse odds."
+
+[[tree.node]]
+key = "gloss_done"
+when = [{ quest_completed = "demo" }]
+line = "My favourite featured contestant! Smile, darling, you're always on."
+
+[[tree.node]]
+key = "gloss_secret"
+when = [{ knows = "gloss_rigged" }, { not_flag = "gloss_confronted" }]
+line = "You've been reading the paperwork. Nobody reads the paperwork. What do you want?"
+
+[[tree.node.choice]]
+text = "Real prizes for real contestants."
+effects = [{ set_flag = "gloss_confronted" }, { relationship = -2 }, { remember = "threatened" }]
+next = "gloss_threat"
+
+[[tree.node.choice]]
+text = "Nothing. I didn't see a thing."
+once = true
+effects = [{ set_flag = "gloss_confronted" }, { set_flag = "kept_gloss_secret" }, { relationship = 2 }, { remember = "kept_secret" }, { give_item = "first_aid_kit" }]
+next = "gloss_grateful"
+
+[[tree.node]]
+key = "gloss_threat"
+line = "Real prizes. How quaint. Fine: when this is over you'll get exactly what everyone gets. Have a sparkling day."
+
+[[tree.node]]
+key = "gloss_grateful"
+line = "Discretion! The rarest prize of all. Take this, it's from a sponsor who no longer needs it."
+
+# -------------------------------------------------------------- unboxer ---
+
+[[tree]]
+character = "unboxer"
+start = ["ruben_waiting", "ruben_done", "ruben_hello"]
+
+[[tree.node]]
+key = "ruben_hello"
+line = "Ruben. I open loot boxes on camera, forty a shift. Do you know how many grand prizes I've seen? Neither do I."
+
+[[tree.node.choice]]
+text = "That sounds suspicious."
+effects = [{ remember = "curious" }]
+next = "ruben_voucher"
+
+[[tree.node.choice]]
+text = "Good luck with that."
+
+[[tree.node]]
+key = "ruben_voucher"
+line = "Everything here is suspicious. I had one real thing: an employee-of-the-month prize voucher. Someone lifted it in the Sponsor Lounge. Find it?"
+
+[[tree.node.choice]]
+text = "I'll look."
+effects = [{ start_quest = "voucher" }]
+next = "ruben_hope"
+
+[[tree.node.choice]]
+text = "Can't, sorry."
+effects = [{ remember = "declined" }]
+
+[[tree.node]]
+key = "ruben_hope"
+line = "Thanks. If you see a shiny voucher, it's mine. If you see a shiny anything else, it's probably a trap."
+
+[[tree.node]]
+key = "ruben_waiting"
+when = [{ quest_active = "voucher" }]
+line = "Any luck with the voucher?"
+
+[[tree.node.choice]]
+text = "Found it."
+effects = [{ complete_quest = "voucher" }, { relationship = 2 }, { remember = "kind" }]
+next = "ruben_thanks"
+
+[[tree.node.choice]]
+text = "Not yet."
+
+[[tree.node]]
+key = "ruben_thanks"
+line = "My voucher! Here's a tip in return: the boxes in the depot weigh nothing. All of them. Somebody must have written that down."
+
+[[tree.node]]
+key = "ruben_done"
+when = [{ quest_completed = "voucher" }]
+line = "Employee of the month. Again. Thanks to you."
+
+# ----------------------------------------------------------- competitor ---
+
+[[tree]]
+character = "competitor"
+start = ["dani2_scoop", "dani2_renewed", "dani2_rival", "dani2_hello"]
+
+[[tree.node]]
+key = "dani2_hello"
+line = "Still breathing? Nice. The Showroom is just Intake with better lighting and worse intentions."
+
+[[tree.node.choice]]
+text = "Want to team up again?"
+when = [{ trust_at_least = 1 }]
+once = true
+effects = [{ give_item = "ration_bar" }, { remember = "ally" }]
+next = "dani2_team"
+
+[[tree.node.choice]]
+text = "See you around."
+
+[[tree.node]]
+key = "dani2_team"
+line = "Season two collab! I liberated a ration bar from a booth. Product placement, again."
+
+[[tree.node]]
+key = "dani2_renewed"
+when = [{ flag = "prisk_exposed" }, { not_remembers = "toasted" }]
+line = "Our Intake expose got renewed! Second season, bigger budget, same moral ambiguity. Partners?"
+
+[[tree.node.choice]]
+text = "Partners."
+effects = [{ remember = "toasted" }, { relationship = 1 }]
+next = "dani2_partner"
+
+[[tree.node.choice]]
+text = "Not this time."
+effects = [{ remember = "toasted" }]
+
+[[tree.node]]
+key = "dani2_partner"
+line = "Then here's a partner tip: the host never looks at the Prize Vault. Nobody checks a vault they already emptied."
+
+[[tree.node]]
+key = "dani2_rival"
+when = [{ remembers = "rival" }, { not_remembers = "rematch" }]
+line = "My rival made it! Good, I'd hate to waste the arc. Rematch on the leaderboard?"
+
+[[tree.node.choice]]
+text = "You're on."
+effects = [{ remember = "rematch" }]
+next = "dani2_rival_on"
+
+[[tree.node.choice]]
+text = "I'm not here for the leaderboard."
+effects = [{ remember = "rematch" }, { relationship = 1 }]
+
+[[tree.node]]
+key = "dani2_rival_on"
+line = "That's the spirit. Loser buys the winner a Glimmer Cola. It's the only drink here."
+
+[[tree.node]]
+key = "dani2_scoop"
+when = [{ knows = "gloss_rigged" }, { not_flag = "gloss_exposed" }]
+line = "That's the scoop face again! What have you got this time?"
+
+[[tree.node.choice]]
+text = "The loot boxes are rigged."
+effects = [{ set_flag = "gloss_exposed" }, { relationship = 2 }, { remember = "gave_scoop" }]
+next = "dani2_broadcast"
+
+[[tree.node.choice]]
+text = "Nothing yet."
+next = "dani2_hello"
+
+[[tree.node]]
+key = "dani2_broadcast"
+line = "Rigged loot boxes. The audience will riot, then buy more loot boxes. I love this job."
+
+# --------------------------------------------------------------- broker ---
+
+[[tree]]
+character = "broker"
+start = ["felix2_client", "felix2_declined", "felix2_hello"]
+
+[[tree.node]]
+key = "felix2_hello"
+line = "Felix Arbogast, still in talent relations, still brought to you by Glimmer Cola. I never forget a face that hasn't signed."
+
+[[tree.node.choice]]
+text = "What's new?"
+next = "felix2_news"
+
+[[tree.node.choice]]
+text = "Bye, Felix."
+
+[[tree.node]]
+key = "felix2_news"
+line = "New floor, new sponsors, same me. The host runs the showroom. She's lovely. Don't read her paperwork."
+
+[[tree.node]]
+key = "felix2_client"
+when = [{ flag = "glimmer_sponsored" }]
+line = "My favourite client survived! Glimmer is delighted, mostly with itself. Your second care package, as contractually promised."
+
+[[tree.node.choice]]
+text = "Thanks, Felix."
+once = true
+effects = [{ give_knob_item = "sponsor_care" }, { relationship = 1 }]
+next = "felix2_care"
+
+[[tree.node.choice]]
+text = "About these loot boxes..."
+when = [{ knows = "gloss_rigged" }]
+effects = [{ remember = "asked_boxes" }]
+next = "felix2_boxes"
+
+[[tree.node.choice]]
+text = "Bye, Felix."
+
+[[tree.node]]
+key = "felix2_care"
+line = "Remember: 'Glimmer Cola', with feeling. Floor two has better microphones."
+
+[[tree.node]]
+key = "felix2_boxes"
+line = "Loot boxes? Never heard of them. Is that a brand? I can get you a deal on a brand."
+
+[[tree.node]]
+key = "felix2_declined"
+when = [{ remembers = "declined" }]
+line = "The free agent! Free agents are so brave. And so unsponsored. The offer still stands, slightly sadder."
+
+[[tree.node.choice]]
+text = "Fine. Sign me up."
+once = true
+effects = [{ set_flag = "glimmer_sponsored" }, { give_knob_item = "sponsor_care" }, { relationship = 1 }, { remember = "client" }]
+next = "felix2_care"
+
+[[tree.node.choice]]
+text = "Still no."

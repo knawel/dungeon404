@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::catalog::{Catalog, ContentError};
+use super::catalog::{Catalog, ContentError, FloorContent};
 use crate::map::Affordance;
 
 /// A character's starting attitude towards the player.
@@ -225,10 +225,10 @@ impl KnobSet {
 
     /// Check every value against its declaration. Returns all problems, so
     /// a rejected adjustment can be repaired in one go.
-    pub fn check(&self, catalog: &Catalog) -> Result<(), Vec<String>> {
+    pub fn check(&self, floor: &FloorContent) -> Result<(), Vec<String>> {
         let mut issues = Vec::new();
         for (key, value) in &self.0 {
-            let Some(def) = catalog.knob(key) else {
+            let Some(def) = floor.knob(key) else {
                 issues.push(format!("unknown knob {key:?}"));
                 continue;
             };
@@ -256,7 +256,7 @@ impl KnobSet {
     }
 }
 
-impl Catalog {
+impl FloorContent {
     pub fn knob(&self, key: &str) -> Option<&KnobDef> {
         self.knobs.iter().find(|k| k.key() == key)
     }
@@ -331,21 +331,24 @@ impl Catalog {
             KnobDef::BossModifier { key, .. } => self.knob_value(knobs, key),
             _ => None,
         })?;
-        self.floor.boss.modifiers.iter().find(|m| m.key == value)
+        self.def.boss.modifiers.iter().find(|m| m.key == value)
     }
+}
 
-    pub(super) fn validate_knobs(&self) -> Result<(), ContentError> {
-        let f = &self.floor;
+impl Catalog {
+    pub(super) fn validate_knobs(&self, index: usize) -> Result<(), ContentError> {
+        let fc = &self.floors[index];
+        let f = &fc.def;
         let bad = |msg: String| Err(ContentError::Invalid(format!("knobs: {msg}")));
         let unknown = |owner: &str, kind: &'static str, key: &str| ContentError::UnknownRef {
             owner: format!("knob {owner}"),
             kind,
             key: key.to_owned(),
         };
-        super::catalog::unique("knob", self.knobs.iter().map(KnobDef::key))?;
+        super::catalog::unique("knob", fc.knobs.iter().map(KnobDef::key))?;
         let main_giver = f.quests.iter().find(|q| q.main).map(|q| q.giver.as_str());
         let mut targets = BTreeSet::new();
-        for k in &self.knobs {
+        for k in &fc.knobs {
             let key = k.key();
             // One knob per target and aspect; a node's line has one knob.
             let aspect = match k {
@@ -370,7 +373,7 @@ impl Catalog {
             let options = k.options().unwrap_or_default();
             match k {
                 KnobDef::Disposition { character, .. } => {
-                    if f.cast_member(character).is_none() {
+                    if !f.has_character(character) {
                         return Err(unknown(key, "cast member", character));
                     }
                     for o in options {
@@ -388,7 +391,7 @@ impl Catalog {
                     }
                 }
                 KnobDef::Presence { character, .. } => {
-                    if f.cast_member(character).is_none() {
+                    if !f.has_character(character) {
                         return Err(unknown(key, "cast member", character));
                     }
                     if Some(character.as_str()) == main_giver {
@@ -429,7 +432,7 @@ impl Catalog {
                     }
                 }
                 KnobDef::LineVariant { node, .. } => {
-                    let (_, n) = self
+                    let (_, n) = fc
                         .dialogue_node(node)
                         .ok_or_else(|| unknown(key, "dialogue node", node))?;
                     let declared: BTreeSet<&str> = n
@@ -448,7 +451,7 @@ impl Catalog {
                 KnobDef::TextSlot {
                     node, max_chars, ..
                 } => {
-                    let (_, n) = self
+                    let (_, n) = fc
                         .dialogue_node(node)
                         .ok_or_else(|| unknown(key, "dialogue node", node))?;
                     if *max_chars == 0 || *max_chars > crate::world::limits::MAX_LINE {
@@ -480,9 +483,9 @@ impl Catalog {
             }
         }
         // Variants exist only to be picked by a knob.
-        for tree in &self.dialogue {
+        for tree in &fc.dialogue {
             for n in tree.nodes.iter().filter(|n| !n.variants.is_empty()) {
-                let picked = self
+                let picked = fc
                     .knobs
                     .iter()
                     .any(|k| matches!(k, KnobDef::LineVariant { node, .. } if *node == n.key));

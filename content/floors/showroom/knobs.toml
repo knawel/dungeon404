@@ -1,0 +1,50 @@
+# Knobs of the Sponsor Showroom. Format: see floors/intake/knobs.toml.
+#
+# On a returning character a disposition shifts the regard they already
+# have (earned on earlier floors) instead of setting it.
+
+[[knob]]
+key = "host_disposition"
+kind = "disposition"
+character = "host"
+options = ["wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "competitor_disposition"
+kind = "disposition"
+character = "competitor"
+options = ["hostile", "wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "broker_disposition"
+kind = "disposition"
+character = "broker"
+options = ["wary", "neutral", "friendly", "devoted"]
+default = "neutral"
+
+[[knob]]
+key = "unboxer_quest"
+kind = "side_quest"
+quest = "voucher"
+options = ["offered", "withheld"]
+default = "offered"
+
+[[knob]]
+key = "sponsor_care"
+kind = "item"
+options = ["first_aid_kit", "ration_bar"]
+default = "ration_bar"
+
+[[knob]]
+key = "host_greeting"
+kind = "text_slot"
+node = "gloss_hello"
+max_chars = 300
+
+[[knob]]
+key = "mascot_modifier"
+kind = "boss_modifier"
+options = ["none", "armored", "hyped"]
+default = "none"

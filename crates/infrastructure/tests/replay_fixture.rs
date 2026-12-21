@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use dungeon404_application::autopilot;
 use dungeon404_application::replay::replay;
 use dungeon404_application::{CampaignRecord, GameSession, JournalEntry, JournalStore};
-use dungeon404_domain::{QuestStatus, StateHash, WorldRevision};
+use dungeon404_domain::{Command, QuestStatus, StateHash, WorldRevision};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
 use serde::{Deserialize, Serialize};
 
@@ -29,24 +29,25 @@ struct Fixture {
 }
 
 fn fixture_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/replay_v3.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/replay_v4.json")
 }
 
 fn record_scenario() -> Fixture {
     let store = SqliteJournal::in_memory().expect("db");
     let mut s = GameSession::new_campaign(store, 404).expect("campaign");
     let end = autopilot::run(&mut s, &MockProvider, &mut |_| {}).expect("autopilot");
-    assert_eq!(end, autopilot::AutopilotEnd::FloorCompleted);
+    assert_eq!(end, autopilot::AutopilotEnd::CampaignCompleted);
     let campaign = s.campaign().clone();
     let entries = s
         .store()
         .entries_after(campaign.id, WorldRevision::GENESIS)
         .expect("entries");
     Fixture {
-        description: "M2 replay fixture (authored floor and dialogue, seeded layout): one \
-                      conversation with each cast member, the clue, both quests started and \
-                      handed in through dialogue, a sponsor gift, pathfinding and combat, with \
-                      seed 404. No provider is involved."
+        description: "M3 replay fixture (two authored floors, seeded layouts): on each floor \
+                      one conversation with each character, the clue, both quests started and \
+                      handed in through dialogue, supplies, combat and the boss; the floor \
+                      transition with default knobs and two returning characters. Seed 404. \
+                      No provider is involved."
             .into(),
         campaign,
         final_hash: s.world().state_hash().expect("hash"),
@@ -79,14 +80,29 @@ fn fixture_replays_without_provider() {
     let (world, report) = replay(&fixture.campaign, &fixture.entries).expect("replay");
     assert_eq!(report.final_hash, fixture.final_hash);
     assert_eq!(report.entries, fixture.entries.len());
-    // Authored dialogue left its marks: memories, flags and a gift.
+    // Authored dialogue left its marks: memories, flags and a gift. The
+    // clerk stayed on floor 1 and keeps what she remembers.
+    assert!(world.character_by_key("clerk").is_none());
     assert!(
         world
-            .character_by_key("clerk")
+            .known_character_by_key("clerk")
             .is_some_and(|c| c.memories.contains("kept_secret"))
     );
     assert!(world.has_flag("glimmer_sponsored"));
     assert!(world.facts().any(|f| world.player_knows(f.id)));
-    assert!(world.is_floor_completed());
+    // Both floors played; Dani came along with her floor-1 memories.
+    assert!(world.is_campaign_completed());
+    assert_eq!(world.floor_index(), 1);
+    assert!(
+        world
+            .character_by_key("competitor")
+            .is_some_and(|c| !c.memories.is_empty())
+    );
+    let transitions = fixture
+        .entries
+        .iter()
+        .filter(|e| matches!(e.command, Command::EnterFloor(_)))
+        .count();
+    assert_eq!(transitions, 1);
     assert!(world.quests().all(|q| q.status == QuestStatus::Completed));
 }

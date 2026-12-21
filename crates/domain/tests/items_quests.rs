@@ -31,7 +31,7 @@ fn exit_pos(w: &World) -> Pos {
 fn genesis_places_pass_and_items_outside_lobby() {
     for seed in 0..20 {
         let w = campaign(seed);
-        let floor = content::floor();
+        let floor = &content::first_floor().def;
         let genesis: Vec<&Item> = w
             .items()
             .filter(|i| i.template == floor.exit_pass || floor.genesis_items.contains(&i.template))
@@ -63,7 +63,7 @@ fn exit_requires_the_pass() {
         act(&mut w, PlayerCommand::Descend),
         Err(DomainError::ExitLocked(_))
     ));
-    let pass = item_pos(&w, &content::floor().exit_pass);
+    let pass = item_pos(&w, &content::first_floor().def.exit_pass);
     goto(&mut w, pass, false);
     act(&mut w, PlayerCommand::PickUp).expect("pick up pass");
     assert!(w.exit_unlocked());

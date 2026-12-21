@@ -1,0 +1,66 @@
+# M3 plan: floor transition adaptation
+
+Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch with stale check, fallback adjuster, intermission screen. Two floors where floor-1 choices visibly change floor 2. Replay without model calls. Commit each slice straight to main with all four checks green.
+
+## Progress
+- Slice 1: done (all four checks green, 113 tests plus 1 ignored). `content/campaign.toml` lists the floors in order, and each floor's files sit under `content/floors/<key>/`. The catalog holds per-floor content and validates the whole campaign:
+  - character, quest, secret and dialogue keys are unique across floors;
+  - dialogue may read flags, memories, quests and characters from earlier floors;
+  - returning characters must be cast of an earlier floor;
+  - a main quest's giver must be new cast on its floor.
+
+  `Descend` completes a floor. A new journaled command, `EnterFloor { floor, knobs, source }` (source: `defaults`, `fallback` or `model`), builds the next floor:
+  - unfinished quests expire;
+  - carried items come along, except the exit pass and quest targets;
+  - every character departs, and returning characters come back with their memories and regard;
+  - a disposition knob shifts that regard rather than resetting it;
+  - the player is healed to full;
+  - IDs stay unique across floors.
+
+  After the last floor, `CampaignCompleted` ends play. Replay rebuilds every floor from the journaled knobs, with no adjuster. The session, autopilot, demo and TUI move through both floors; for now the TUI and autopilot enter with authored defaults.
+  - **Partly reordered from slice 2:** floor 2 must exist before it can be entered, so the Sponsor Showroom is already authored:
+    - host Bettina Gloss, unboxer Ruben Achter and boss Fizzwick, the mascot;
+    - Dani and Felix return;
+    - Bettina's rigged-show secret;
+    - the demo-unit main quest and the voucher side quest;
+    - seven knobs;
+    - dialogue that calls back to floor-1 flags and memories.
+
+    Slice 2 is left with deepening those tie-ins and the balance pass.
+  - Balance over seeds 1–200: 151 finish both floors, 29 fall on floor 1 and 20 on floor 2.
+  - Versions: `CONTENT_VERSION = campaign-m3.1`, `RULESET_VERSION = 3`; replay fixture `replay_v4.json` (498 entries).
+  - New tests: `domain/tests/floors.rs` (refused entries, carry-over, returning characters, introduction on a later floor, campaign end, knobs shaping floor 2) and a journal test that reloads and replays a floor built from adjusted knobs.
+
+## Open questions (defaults in brackets)
+- Floor 2 theme and boss [a new authored floor, "Sponsor Showroom": loot-box and sponsor satire, with a new boss].
+- Who returns on floor 2 [Dani and Felix carry over with their memories and relationships; Prisk and Pike may reappear depending on the floor-1 outcome].
+- Model text shown to the player [the recap and the text slots, labelled as generated in the intermission; fallback uses authored defaults, labelled as such].
+- After floor 2 [an end-of-demo screen; no floor 3 in M3].
+
+## Slice 1: multi-floor engine
+- A floor registry in content (order and keys); the catalogue holds several floors, each with its own validation.
+- A journaled `FloorEntered { floor, knobs, source }` event: the next floor is built from the seed, the floor index and the recorded knobs, so replay rebuilds a non-default floor with no model call.
+- The player's HP, XP and inventory carry over (quest items do not). Characters keyed as recurring keep their memories and relationships.
+- `Descend` ends floor 1 and enters floor 2 with default knobs, atomically. Replay fixture v4.
+
+## Slice 2: floor 2 content
+- Authored layout bounds, cast, dialogue, main and side quest, boss and knobs. Dialogue conditions read floor-1 facts (for example "betrayed the clerk", "signed with Glimmer").
+- Knobs on floor 2 tied to floor 1: dispositions of returning cast, sponsor gift, boss modifier, greeting text slots, a rumour pool if cheap.
+
+## Slice 3: floor report
+- A pure function from the world: quest outcomes and how they were resolved, characters helped, betrayed or killed, relationship deltas, flags, notable items and tags, habits computed by rules (fights, avoided fights, items looted).
+- Facts only, typed, serialised for the prompt; hash it for staleness. Tests cover the betray and keep-secret runs.
+
+## Slice 4: fallback adjuster
+- Authored rules in the next floor's `knobs.toml` (`[[rule]] when = <condition on the report>`, `set = {knob = value}`), validated against the knob domains. Rules are applied in order and always produce a valid `KnobSet`.
+- The adjustment is committed with the transition (source = fallback). Gate test: two autopilot runs (help the clerk / report her) yield visibly different floor 2 states.
+
+## Slice 5: `floor_adjustment` purpose
+- Strict schema generated from the knob declaration (enums per knob, bounded text slots, recap). Prompt set v2.
+- Validator: `KnobSet::check`, consistency with committed events (dead or absent characters), reward budget, text sanitising, repair once, then fallback.
+- Mock provider returns a deterministic adjustment. Rebuild the tests lost in M2 slice 5: wire, stale, duplicate, invalid, repair and terminal injection, outage leading to fallback.
+
+## Slice 6: prefetch, intermission, live check
+- Prefetch when the exit opens (pass carried, boss down). On `Descend`, compare the report hash: reuse the result, re-request it, or fall back. Never block; the budget guard applies.
+- TUI intermission: recap, what changed (source shown), continue key. The paid opt-in test makes one real adjustment and replays it.
+- Manual TUI run over both floors with the network off, M3 report, ADR for transitions and fallback rules.

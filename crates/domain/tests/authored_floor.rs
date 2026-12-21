@@ -11,7 +11,7 @@ use common::{campaign, cast};
 #[test]
 fn genesis_places_the_authored_cast_and_boss() {
     let w = campaign(7);
-    let floor = content::floor();
+    let floor = &content::first_floor().def;
     for def in &floor.cast {
         let c = w.character_by_key(&def.key).expect("cast member");
         assert_eq!(c.identity.name, def.identity.name);
@@ -124,7 +124,7 @@ proptest! {
     #[test]
     fn every_seed_builds_a_solvable_authored_floor(seed in any::<u64>()) {
         let w = World::new_campaign(seed).map_err(|e| TestCaseError::fail(e.to_string()))?;
-        let floor = content::floor();
+        let floor = &content::first_floor().def;
         prop_assert_eq!(w.quests().count(), floor.quests.len());
         prop_assert!(w.character_by_key(&floor.boss.key).is_some());
         for def in &floor.cast {
@@ -178,13 +178,13 @@ fn exit_of(w: &World) -> Pos {
 
 #[test]
 fn the_boss_seals_the_exit_until_it_is_down() {
-    let boss_key = &content::floor().boss.key;
+    let boss_key = &content::first_floor().def.boss.key;
     let mut finished = 0;
     for seed in 0..12 {
         let mut w = campaign(seed);
         let pass = w
             .items()
-            .find(|i| i.template == content::floor().exit_pass)
+            .find(|i| i.template == content::first_floor().def.exit_pass)
             .and_then(|i| match i.location {
                 ItemLocation::Floor { at } => Some(at),
                 _ => None,
