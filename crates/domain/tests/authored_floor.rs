@@ -142,3 +142,81 @@ proptest! {
         prop_assert_eq!(w.state_hash().ok(), same.state_hash().ok());
     }
 }
+
+/// Step toward `target`, attacking adjacent hostiles first. Returns false if
+/// the player dies on the way.
+fn walk(w: &mut World, target: Pos) -> bool {
+    for _ in 0..600 {
+        if w.player().is_defeated() {
+            return false;
+        }
+        let me = w.player().position;
+        let dir = Direction::ALL
+            .into_iter()
+            .find(|d| {
+                me.step(*d)
+                    .and_then(|p| w.living_character_at(p))
+                    .is_some_and(|c| c.is_hostile())
+            })
+            .or_else(|| w.step_toward(target));
+        let Some(dir) = dir else {
+            return true;
+        };
+        w.execute(&Command::Player(PlayerCommand::Move { dir }))
+            .expect("move");
+    }
+    panic!("never arrived");
+}
+
+fn exit_of(w: &World) -> Pos {
+    let m = w.map();
+    (0..m.height())
+        .flat_map(|y| (0..m.width()).map(move |x| Pos::new(x, y)))
+        .find(|p| m.tile(*p) == map::Tile::Exit)
+        .expect("exit")
+}
+
+#[test]
+fn the_boss_seals_the_exit_until_it_is_down() {
+    let boss_key = &content::floor().boss.key;
+    let mut finished = 0;
+    for seed in 0..12 {
+        let mut w = campaign(seed);
+        let pass = w
+            .items()
+            .find(|i| i.template == content::floor().exit_pass)
+            .and_then(|i| match i.location {
+                ItemLocation::Floor { at } => Some(at),
+                _ => None,
+            })
+            .expect("pass");
+        if !walk(&mut w, pass) {
+            continue;
+        }
+        w.execute(&Command::Player(PlayerCommand::PickUp))
+            .expect("pick up pass");
+        let exit = exit_of(&w);
+        if !walk(&mut w, exit) {
+            continue;
+        }
+        let boss = w.character_by_key(boss_key).expect("boss");
+        if boss.is_alive() {
+            // Slipped past: the pass alone is not enough.
+            assert_eq!(w.guarding_boss().map(|b| b.id), Some(boss.id));
+            let name = boss.identity.name.clone();
+            let refused = w.execute(&Command::Player(PlayerCommand::Descend));
+            assert!(
+                matches!(&refused, Err(DomainError::ExitLocked(m)) if m.contains(&name)),
+                "seed {seed}: {refused:?}"
+            );
+            continue;
+        }
+        assert!(w.guarding_boss().is_none());
+        let done = w
+            .execute(&Command::Player(PlayerCommand::Descend))
+            .expect("descend");
+        assert!(done.events.contains(&DomainEvent::FloorCompleted));
+        finished += 1;
+    }
+    assert!(finished > 0, "no seed got past the boss");
+}

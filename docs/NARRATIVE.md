@@ -7,7 +7,7 @@ A floor contains:
 - a layout template (fixed rooms plus seeded variation from the `map_gen` stream), an exit condition and hazards;
 - a cast of named characters with profiles, dialogue trees and quests;
 - a main quest that is always completable, and optional side quests;
-- a boss with an encounter archetype, a list of allowed modifiers and at least one discoverable clue before the encounter;
+- a boss with an encounter archetype, a list of allowed modifiers and at least one discoverable clue before the encounter; with `guards_exit = true` the exit stays sealed while the boss lives (Intake's Supervisor does);
 - announcer lines, achievements and loot tables;
 - a knob declaration (see below).
 

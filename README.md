@@ -1,6 +1,6 @@
 # Dungeon404
 
-An original ASCII-first RPG in Rust with deterministic mechanics and a dynamically generated story powered by OpenAI. Milestone M0 is implemented (see [docs/M0_REPORT.md](docs/M0_REPORT.md)); M1 (generated floor, live OpenAI narrative) is in progress (see [docs/M1_PLAN.md](docs/M1_PLAN.md)).
+An original ASCII-first RPG in Rust: a game-show dungeon crawl with deterministic mechanics and an authored story. Each floor's cast, quests, dialogue and boss are hand-written content; between floors (from M3) one model call adjusts the next floor to your choices and inventory, with an offline fallback. Milestones M0–M2 are implemented ([M2 report](docs/M2_REPORT.md)); design in [ADR 0005](docs/adr/0005-authored-spine-adaptive-floors.md).
 
 Read [AGENTS.md](AGENTS.md) for engineering rules and [PLAN.md](PLAN.md) for milestones. Detailed specifications: [architecture](docs/ARCHITECTURE.md), [narrative](docs/NARRATIVE.md), [world bible](docs/WORLD_BIBLE.md), [OpenAI](docs/OPENAI.md), [testing](docs/TESTING.md).
 
@@ -12,9 +12,9 @@ dungeon404 replay [--db PATH]                     # re-execute and verify the jo
 dungeon404 demo [--seed N]                        # headless autopilot plays one floor
 ```
 
-In the TUI: hjkl/arrows move (bump to attack or open doors), `t` talk, `g` pick up, `u`/`d`/`v` + slot number to use/drop/give, `>` leave through the exit (needs the checkpoint pass), `.` wait, `q` quit.
+In the TUI: hjkl/arrows move (bump to attack or open doors), `t` talk, `g` pick up, `u`/`d`/`v` + slot number to use/drop/give, `>` leave through the exit (needs the checkpoint pass, and the floor boss must be down), `.` wait, `q` quit. In a conversation, `1`–`9` choose and Esc walks away.
 
-Settings: copy `config.example.toml` to `config.toml`, or pass `--config PATH`. Unknown keys are errors. While the story is being written, Esc skips the beat. If floor preparation fails, a dialog offers retry or save and quit. Logs go to the journal's path with a `.log` extension (set the filter with `DUNGEON404_LOG=debug`). They contain request IDs and statuses only: no story text, prompts or keys.
+Settings: copy `config.example.toml` to `config.toml`, or pass `--config PATH`. Unknown keys are errors (settings removed in M2 are ignored with a warning). Logs go to the journal's path with a `.log` extension (set the filter with `DUNGEON404_LOG=debug`). They contain request IDs and statuses only: no story text, prompts or keys.
 
 Narrative provider: the default is a local mock (no network, no credentials, no cost; narration labelled `[mock]`). For live story generation set `provider = "openai"` under `[openai]` in `config.toml` and put the key in the environment variable named by `api_key_env` (default `OPENAI_API_KEY`); a git-ignored `.env` can be loaded with `set -a; . ./.env; set +a`. The key is never stored or logged. Spending is guarded locally: each call reserves its estimated maximum cost before it is sent, and the game asks before going past `[budget]` caps ($2 per session, $10 per campaign by default; prices per model under `[pricing]`). The status panel shows the spend. Since M2 play makes no model calls: floors, cast, quests and dialogue are authored. The model returns in M3 as one floor adjustment per floor transition (about $0.02). `demo` always uses the mock.
 

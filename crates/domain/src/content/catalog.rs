@@ -150,6 +150,9 @@ pub struct BossDef {
     pub species: String,
     pub appearance: String,
     pub voice: String,
+    /// The exit stays sealed while the boss is alive.
+    #[serde(default)]
+    pub guards_exit: bool,
     /// Modifiers a `boss_modifier` knob may pick.
     #[serde(default, rename = "modifier")]
     pub modifiers: Vec<BossModifier>,

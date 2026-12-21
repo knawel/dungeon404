@@ -414,6 +414,7 @@ impl App {
             )),
             Line::from(format!("XP {}", p.xp)),
             Line::from(location),
+            Line::from(exit_status(world)),
             Line::from(""),
         ];
         let inventory: Vec<_> = world.inventory().collect();
@@ -447,7 +448,13 @@ impl App {
             lines.push(Line::from(format!("Task: {what} ({place}) -> {giver}")));
         }
         for c in world.characters().filter(|c| c.tier != Tier::Generic) {
-            let status = if c.is_alive() { "" } else { " (dead)" };
+            let status = if !c.is_alive() {
+                " (dead)".to_owned()
+            } else if c.is_hostile() {
+                format!(" {}/{}", c.mechanics.hp, c.mechanics.max_hp)
+            } else {
+                String::new()
+            };
             lines.push(Line::from(format!(
                 "{} {}{}",
                 glyph(c),
@@ -483,6 +490,18 @@ impl App {
             Style::new().fg(Color::DarkGray),
         ));
         lines
+    }
+}
+
+/// What stands between the player and the exit.
+fn exit_status(world: &World) -> String {
+    if !world.exit_unlocked() {
+        let pass = content::item_template(world.exit_pass()).map_or("a pass", |t| t.name.as_str());
+        format!("Exit: needs {pass}")
+    } else if let Some(boss) = world.guarding_boss() {
+        format!("Exit: sealed by {}", boss.identity.name)
+    } else {
+        "Exit: open".to_owned()
     }
 }
 

@@ -1,8 +1,8 @@
-version intake-m2.2
+version intake-m2.3
 9a2b6c4151c55b11  world/factions.toml
 3b88ea2f3fa68c8e  mechanics/rules.toml
-0ef1a53028391cf6  mechanics/archetypes.toml
+a6893227b19adca5  mechanics/archetypes.toml
 01c2682472a5a6fd  mechanics/items.toml
-bc7a2b5f214cac56  floors/intake/floor.toml
+fea3b90cafaada76  floors/intake/floor.toml
 1f7502986781a22f  floors/intake/dialogue.toml
 8b294900b9a9e3ba  floors/intake/knobs.toml

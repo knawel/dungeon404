@@ -388,6 +388,16 @@ impl World {
     pub fn exit_unlocked(&self) -> bool {
         self.inventory().any(|i| i.template == self.exit_pass)
     }
+
+    /// The floor boss, while it is alive and the floor says it guards the
+    /// exit.
+    pub fn guarding_boss(&self) -> Option<&Character> {
+        let boss = &content::floor().boss;
+        if !boss.guards_exit {
+            return None;
+        }
+        self.character_by_key(&boss.key).filter(|c| c.is_alive())
+    }
     pub fn flags(&self) -> impl Iterator<Item = &str> {
         self.flags.iter().map(String::as_str)
     }
@@ -488,13 +498,17 @@ impl World {
         )
     }
 
-    /// Characters only block the very next step: planning around distant
-    /// moving characters makes two walkers mirror each other forever.
+    /// Friendly characters never move, so they are walls wherever they
+    /// stand. Hostiles only block the very next step: planning around
+    /// distant moving characters makes two walkers mirror each other
+    /// forever.
     fn is_free_for_walking(&self, from: Pos, p: Pos) -> bool {
         let t = self.map.tile(p);
         t.is_traversable()
             && t != Tile::Hazard
-            && !(p.is_adjacent(from) && self.living_character_at(p).is_some())
+            && self
+                .living_character_at(p)
+                .is_none_or(|c| c.is_hostile() && !p.is_adjacent(from))
     }
 
     /// Hash of the canonical serialization of the whole state.
@@ -910,6 +924,12 @@ impl Tx<'_> {
             let pass =
                 content::item_template(&self.world.exit_pass).map_or("a pass", |t| t.name.as_str());
             return Err(DomainError::ExitLocked(format!("{pass} required")));
+        }
+        if let Some(boss) = self.world.guarding_boss() {
+            return Err(DomainError::ExitLocked(format!(
+                "{} is still operational",
+                boss.identity.name
+            )));
         }
         self.emit(DomainEvent::FloorCompleted)
     }

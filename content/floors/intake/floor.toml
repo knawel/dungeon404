@@ -35,6 +35,8 @@ name = "Supervisor Unit 7"
 species = "administrative automaton"
 appearance = "A filing cabinet on treads, wearing a lanyard that says ASK ME ABOUT COMPLIANCE."
 voice = "Speaks only in form numbers, at volume."
+# The checkpoint stays sealed until the supervisor is decommissioned.
+guards_exit = true
 
 # Modifiers the `boss_modifier` knob may pick (bounded stat bonuses).
 [[boss.modifier]]

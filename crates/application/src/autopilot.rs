@@ -4,10 +4,10 @@
 
 use std::collections::BTreeSet;
 
-use dungeon404_domain::content::Effect;
+use dungeon404_domain::content::{self, Effect};
 use dungeon404_domain::{
-    CharacterId, Direction, ItemId, ItemLocation, PlayerCommand, Pos, QuestPrimitive, QuestStatus,
-    World, map::Tile,
+    CharacterId, Direction, ItemId, ItemKind, ItemLocation, PlayerCommand, Pos, QuestPrimitive,
+    QuestStatus, World, map::Tile,
 };
 use dungeon404_narrative::NarrativePurpose;
 
@@ -16,7 +16,9 @@ use crate::ports::{JournalStore, NarrativeProvider};
 use crate::presentation::describe_all;
 use crate::session::{GameSession, NarrativeOutcome};
 
-const MAX_STEPS: usize = 600;
+const MAX_STEPS: usize = 800;
+/// Heal in a fight when hit points drop to this or below.
+const HEAL_AT: u16 = 9;
 /// Choices per conversation before the pilot walks away.
 const MAX_CHOICES: usize = 8;
 
@@ -36,8 +38,8 @@ struct Pilot<'a, S: JournalStore> {
 }
 
 /// One conversation with each authored character, the floor's clues, the
-/// quests handed out in conversation, the exit pass, and the exit (past the
-/// boss).
+/// quests handed out in conversation, the floor's consumables, the exit
+/// pass, the boss (healing when low), and the exit.
 pub fn run<S: JournalStore>(
     session: &mut GameSession<S>,
     provider: &dyn NarrativeProvider,
@@ -93,7 +95,23 @@ impl<S: JournalStore> Pilot<'_, S> {
         }
     }
 
-    /// Attack an adjacent hostile, if any. Returns whether it acted.
+    /// The carried consumable that heals best without waste, if any.
+    fn best_heal(&self) -> Option<ItemId> {
+        let p = self.world().player();
+        let missing = p.max_hp.saturating_sub(p.hp);
+        self.world()
+            .inventory()
+            .filter_map(|i| match content::item_template(&i.template)?.kind {
+                ItemKind::Consumable { heal } => Some((heal, i.id)),
+                _ => None,
+            })
+            // Smallest heal that covers the loss, else the largest.
+            .min_by_key(|(heal, id)| (*heal < missing, heal.abs_diff(missing), *id))
+            .map(|(_, id)| id)
+    }
+
+    /// Attack an adjacent hostile, if any, healing first when low.
+    /// Returns whether it acted.
     fn fight_adjacent(&mut self) -> Result<bool, AppError> {
         let me = self.world().player().position;
         let dir = Direction::ALL.into_iter().find(|d| {
@@ -101,10 +119,15 @@ impl<S: JournalStore> Pilot<'_, S> {
                 .and_then(|p| self.world().living_character_at(p))
                 .is_some_and(|c| c.is_hostile())
         });
-        match dir {
-            Some(dir) => self.act(PlayerCommand::Move { dir }).map(|()| true),
-            None => Ok(false),
+        let Some(dir) = dir else {
+            return Ok(false);
+        };
+        if self.world().player().hp <= HEAL_AT
+            && let Some(item) = self.best_heal()
+        {
+            return self.act(PlayerCommand::Use { item }).map(|()| true);
         }
+        self.act(PlayerCommand::Move { dir }).map(|()| true)
     }
 
     /// Walk onto (or next to) the position given by `target`.
@@ -273,7 +296,28 @@ impl<S: JournalStore> Pilot<'_, S> {
                 self.act(PlayerCommand::Give { item, to: giver })?;
             }
         }
-        // The exit pass, then the exit.
+        // Consumables lying on the floor, while there is room.
+        let capacity = content::rules().limits.inventory_capacity;
+        let supplies: Vec<ItemId> = self
+            .world()
+            .items()
+            .filter(|i| matches!(i.location, ItemLocation::Floor { .. }))
+            .filter(|i| {
+                content::item_template(&i.template)
+                    .is_some_and(|t| matches!(t.kind, ItemKind::Consumable { .. }))
+            })
+            .map(|i| i.id)
+            .collect();
+        for item in supplies {
+            // Keep one slot for the exit pass.
+            if self.world().inventory().count() + 1 >= capacity {
+                break;
+            }
+            if let Some(end) = self.fetch(item)? {
+                return Ok(end);
+            }
+        }
+        // The exit pass, then the boss, then the exit.
         let pass = self
             .world()
             .items()
@@ -289,6 +333,26 @@ impl<S: JournalStore> Pilot<'_, S> {
                     return Ok(end);
                 }
                 self.act(PlayerCommand::PickUp)?;
+            }
+        }
+        if let Some(boss) = self.world().guarding_boss().map(|b| b.id) {
+            let at = move |w: &World| {
+                w.character(boss)
+                    .filter(|c| c.is_alive())
+                    .map(|c| c.position)
+            };
+            // `go` fights whatever is adjacent on the way; keep at it until
+            // the boss is down.
+            while at(self.world()).is_some() {
+                match self.go(at, true)? {
+                    // Killed on the way: `go` lost its target.
+                    Some(AutopilotEnd::Stuck(_)) if at(self.world()).is_none() => break,
+                    Some(end) => return Ok(end),
+                    None => {}
+                }
+                if !self.fight_adjacent()? {
+                    break;
+                }
             }
         }
         let exit = |w: &World| {
