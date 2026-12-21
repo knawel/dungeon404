@@ -1,36 +1,29 @@
-# Character lifecycle — v2.0
+# Characters — v3.0
 
-## Authority and tiers
-| Tier | Creation | Required profile | Lifetime |
-|---|---|---|---|
-| Central figure | Authored anchor; campaign initialization fills permitted gaps | Full motives, limits, secrets, relationships | Campaign |
-| Major NPC / boss | Floor preparation, before clues or encounter | Full profile, goals, capabilities, clue and encounter affordances | Campaign |
-| Minor NPC | On demand before first interaction | Identity, role, voice, immediate motive, knowledge | Persistent after introduction |
-| Generic enemy | Seeded mechanical template | Species, stats, equipment, AI policy | Encounter; persist meaningful consequences |
+## Tiers
+| Tier | Source | Lifetime |
+|---|---|---|
+| Central figure (announcer, administrators, recurring faction leads) | Authored | Campaign |
+| Floor NPC and boss | Authored per floor | Campaign (state persists) |
+| Generic enemy | Deterministic template | Encounter; meaningful consequences persist |
 
-Tier is narrative importance, not combat power. A central figure may be weak; a generic enemy may be dangerous. Authored anchors cannot be contradicted. Generated characters are committed once, not recreated per conversation. A floor boss is not guaranteed to be hostile or require combat.
+All named characters are authored. Adaptation cannot create characters. Tier is narrative importance, not combat power. A boss is not guaranteed to be hostile or to require combat.
 
-## Data contract (conceptual; implement minimal typed subset first)
-- `CharacterId`, `ArchetypeId`, `FactionId`, `LocationId`, tier, lifecycle status (alive, dead, missing), profile revision.
-- Identity: name, species, appearance, background facts, voice, authored anchors. Stable once committed; corrections require explicit canonical events, not overwritten prose.
-- Psychology: 2–4 stable traits, core values, fears, public motive, private motive, boundaries, short and long goals. Optional bounded trait scores are presentation aids, not required psychological simulation.
-- Mechanics: engine-derived level, stats, inventory, abilities, resistances, position, action policy. LLM proposes supported archetype and flavor; never assigns unrestricted power or rewards.
-- Dynamic state: injuries, resources, relationships, obligations, beliefs, memories, goal status. Facts and beliefs have provenance, visibility and event references; a false belief is not a world fact.
-- Death is canonical. No resurrection unless a supported rule and explicit event permit it. Missing is not dead. Returning NPCs reuse IDs and recorded history.
+## Data contract
+- Stable `CharacterId`, faction, tier, lifecycle status (alive, dead, missing), home floor and location.
+- Authored profile: name, species, appearance, voice notes, public and private motive, secrets, and the dialogue tree ID.
+- Mechanics: level, stats, inventory, abilities and AI policy from templates.
+- Dynamic state, as journal events: relationship to the player (and to other named characters where authored), memories of player actions, obligations, goal status, injuries, and the current disposition and presence knobs.
+- Death is canonical. No resurrection unless a supported rule and an explicit event permit it. Missing is not dead. Returning NPCs keep their ID and history.
 
-## Generation and promotion
-Generate a batch of major profiles and relationship edges during floor preparation. Validate uniqueness, faction membership, location, resource and ability references, and lore compatibility before commit. Minor NPC generation is triggered by discovery or meaningful interaction; generic combat needs no inference. If unavailable, use an existing committed NPC or defer introduction; do not silently fabricate a major profile.
+## Recurring characters
+A character may appear on several floors. Their later dialogue reads their memories through conditions. Adaptation may set their disposition and presence and fill marked text slots, but never rewrites their profile or history.
 
-Promotion triggers: repeated meaningful interactions, rescue, betrayal, promises, quest participation, faction significance. Use simple event counters and explicit director requests; do not require a fixed score. Promotion adds compatible depth to the existing profile, never rewrites established facts or grants free stats. Demotion reduces context priority, not persistence. NPCs may become allies, rivals or companions without predetermined arcs.
-
-## Agency and evolution
-Each major NPC has a goal and a feasible next action or explicit idle state. At narrative beats the director may propose bounded actions (travel, negotiate, investigate, transfer owned resources, communicate). Rust checks location, time, knowledge, permissions and costs. Resolve using normal rules; NPCs may fail. Personality changes require a causal event and bounded update, not arbitrary regeneration. Relationships are directional and may be asymmetric. Dialogue can deceive but cannot implicitly transfer items or reveal unknown facts as knowledge.
-
-## Bosses and companions
-Prepare boss identity, motives, supported encounter archetype and at least one discoverable clue before the encounter. Provide alternative resolutions where mechanically feasible; do not guarantee all bosses can be negotiated with. Secrets needed for twists must be committed before clues that depend on them. Do not invent a new combat ability at runtime; select and parameterize supported primitives within balance bounds. Companions retain goals and may refuse, leave or disagree; MVP supports allied NPCs without full companion inventory UI.
+## Bosses
+Each boss has an authored encounter archetype, a list of allowed modifiers, at least one clue placed earlier on the floor, and alternative resolutions where mechanically supported. Adaptation picks a modifier from the list only.
 
 ## Player character
-Player chooses supported class/species/stats and optional background. Free text is untrusted flavor; proposed background facts require confirmation and validation, never free mechanical advantages. Player controls their own decisions; director cannot dictate thoughts or irreversible actions.
+The player chooses a supported class, species and stats. Free-text background is untrusted flavour with no mechanical effect. The game never dictates the player's thoughts or irreversible actions.
 
 ## MVP acceptance
-Five initial NPCs, at least one major encounter, one on-demand minor NPC and one promotion fixture. Test repeated dialogue identity, death persistence, knowledge isolation, goal failure, bounded personality changes and promotion preserving facts. Full social simulation and trait tuning are deferred.
+Five NPCs per floor, two of them recurring across floors. Tests: identity and state persist across save/load and floors; dead characters stay dead and cannot be set present by an adjustment; dialogue conditions read memories correctly; disposition knobs change available dialogue; knowledge isolation between characters.

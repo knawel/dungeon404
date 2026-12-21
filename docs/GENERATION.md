@@ -1,28 +1,28 @@
-# Content generation strategy — v2.0
+# Content and adaptation strategy — v3.0
 
 ## Ownership and timing
 | Content | When | Authority |
 |---|---|---|
-| Lore, tone, rules, broad arcs | Development | Authored versioned content |
-| Campaign secrets and central cast | New campaign | LLM proposal + validation |
-| Floor theme, local cast, boss, clues | Floor preparation | Hybrid |
-| Map and encounter placement | Floor preparation | Seeded engine; LLM requests supported affordances |
-| Minor NPCs | Discovery / interaction | Hybrid |
-| Generic enemies, loot, stats | Spawn / reward | Engine |
-| Quests, dialogue, twists | Meaningful narrative triggers | Hybrid |
-| NPC intentions | Narrative beats | LLM proposal; engine resolution |
-| Ending | Eligible resolution beat | Hybrid; engine-supported conditions |
+| Lore, tone, rules, factions | Development | Authored |
+| Floors: layout template, cast, quests, boss, dialogue, knobs | Development (model drafts allowed, human-reviewed) | Authored |
+| Map variation and encounter placement inside a template | Floor entry | Seeded engine |
+| Generic enemies, loot rolls, stats | Spawn / reward | Engine |
+| Knob values and text slots for the next floor | Floor transition | Model proposal or fallback adjuster; Rust validation |
+| Recap episode | Floor transition | Model or authored default |
 
-## Lifecycle and commitments
-Authored content is immutable within a campaign version. At initialization commit campaign-specific hidden facts, central character anchors and initial faction state. Floor preparation creates a feasible map and cast in a bounded batch: director proposes requirements, engine constructs/validates map and supported encounter templates, director may repair once. Commit floor package atomically before revealing clues or entering. No mandatory full-campaign plot tree. Future plans remain tentative; committed secrets are canonical. Prefetch next floor only when useful; discard or revalidate stale packages.
+## Adaptation lifecycle
+1. When the exit becomes reachable, the application builds a provisional floor report and starts the adaptation request (prefetch), with an idempotency key per floor transition.
+2. On exit, the final report is built. If it differs from the provisional one in a way that matters to the adjustment, the prefetched result is revalidated, and if needed discarded and requested again.
+3. The adjustment is validated and committed atomically together with the floor transition. If the provider fails, retries are exhausted or the budget is spent, the fallback adjuster's result is committed instead; the player is never blocked.
+4. The intermission screen shows the recap, achievements, sponsor offers and loot box while any remaining work completes.
 
-On demand, generate a character or quest only when a trigger requires it. Use stable IDs and idempotency keys; retries cannot create duplicates. Persist exact accepted text, model/prompt/schema versions and events. Replay never regenerates content. Reject contradictions, unsupported mechanics, impossible paths, excess reward budgets and unauthorized revelations. Never expose uncommitted text. If generation fails, retry within budget, defer or offer save/quit at required gates.
+Replay never calls the model; accepted adjustments and their text are stored in the journal.
 
-## Content organization (planned, not implemented)
-`content/world/` lore and factions; `content/characters/` central anchors, NPC and boss archetypes; `content/mechanics/` species, classes, abilities, items; `content/narrative/` directions, constraints and tone. TOML or JSON versioned data validated on load. Do not create large content libraries before M1. Prompts and JSON schemas are versioned separately from game content. LLM cannot write files or executable mechanics.
+## Development-time drafting
+A model may draft dialogue, line variants, rumours and achievements while authoring. Drafts are edited by a human and committed as ordinary content files. This tool is not part of the game binary and has no access to saves.
 
-## Generation quality
-Prepare only enough future content to support foreshadowing and coherent choices. Major twists need established causes and clues; no forced outcomes or arbitrary retcons. Keep at most two active major threads in MVP. Use meaningful distinct solutions where supported. Character generation and floor preparation use primary creative model; summaries may use cheaper model only after factual preservation evaluation. No model call for ordinary combat or movement.
+## Content organization
+`content/world/` lore and factions; `content/floors/<floor>/` layout template, cast, dialogue, quests, boss and knobs; `content/mechanics/` classes, abilities, items, enemies and loot tables. Versioned TOML or JSON, validated on load. Prompts and JSON schemas are versioned separately in `prompts/`.
 
 ## Acceptance
-Campaign initialization and floor preparation are idempotent; same accepted journal reproduces cast and map; two campaigns can differ without violating lore; boss clue precedes encounter; on-demand character persists; no impossible quest accepted; invalid floor package leaves previous state intact. Use mock fixtures before paid evaluation.
+Content validation rejects broken references, unreachable exits and unsolvable main quests. Defaults alone produce a playable floor. Model and fallback adjustments are idempotent per transition. An invalid adjustment leaves state unchanged. The same journal reproduces the same floors. Two playthroughs with different choices produce visibly different next floors, with both the model and the fallback adjuster. Use mock fixtures before paid evaluation.

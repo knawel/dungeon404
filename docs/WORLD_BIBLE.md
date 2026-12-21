@@ -14,11 +14,11 @@ Humanity has been acquired by an interstellar corporation through a disputed ins
 Maintenance Collective: wants autonomy and safe working conditions; controls repair routes and technical knowledge. Broadcast Office: wants ratings and contract compliance; controls announcements and sponsor access. Neither is uniformly good or evil. Their secrets and individual NPC motives may be generated subject to canon.
 
 ## Initial floor
-Department of Intake: abandoned offices, service corridors, archive and exit checkpoint. Five NPC archetypes: clerk, technician, competitor, guard, broker. The director names and develops them. Mechanical constraints: exits require an achievable condition; no invented teleportation or invincible enemies; new content must use supported templates. Hidden truths are generated and committed as needed; the immutable premise cannot be rewritten.
+Department of Intake: abandoned offices, service corridors, archive and exit checkpoint. Five NPCs, authored from the archetypes clerk, technician, competitor, guard and broker. Mechanical constraints: exits require an achievable condition; no invented teleportation or invincible enemies; new content must use supported templates. Hidden truths are generated and committed as needed; the immutable premise cannot be rewritten.
 
 ## Style examples (original)
 Achievement: "Per My Last Stabbing" — You resolved a workplace dispute without scheduling a follow-up meeting.
 Announcement: "Your appeal has been escalated to a department that does not exist."
 
-## Authored anchors versus campaign canon
-The immutable premise, faction public goals and competition rules are authored anchors. Central administrator role and institutional limits remain stable; names, personal motives, hidden alliances and campaign-specific secrets may be generated within these constraints. The five first-floor archetypes are slots, not fixed biographies. Prepare major NPCs and boss before entry; minor characters may emerge later. No authored mandatory betrayal or final antagonist outcome. The engine's supported abilities and resolution conditions constrain all generated content.
+## Authored content versus adaptation
+Since v3.0 (ADR 0005) the premise, factions, competition rules, floors, cast, bosses and main quests are all authored. Between floors, adaptation may only set declared knobs and fill marked text slots based on the player's record. It cannot add characters, secrets or mechanics, or remove the main path. The tone may resemble other game-show dungeon fiction, but all names, characters and events here are original.

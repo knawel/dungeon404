@@ -1,24 +1,52 @@
-# Generative narrative design
+# Narrative design — v3.0
 
-Do not author branching quest trees. Author rules, motives, affordances and broad arcs. The director proposes the next few beats, not a fixed future. Replan when player actions invalidate assumptions. A planned twist is tentative until accepted; a committed hidden fact is canonical even before revelation.
+The story is authored. Each floor has a hand-made main quest, cast, boss and dialogue. Choices do not select branches; they change state (relationships, quest outcomes, deaths, inventory), and authored content reads that state through conditions and knobs. Between floors one adaptation beat personalises the next floor within the limits the author declared. See docs/adr/0005-authored-spine-adaptive-floors.md.
 
-## Roles (logical prompts, not autonomous agents)
-Director: plans escalation, foreshadowing, reversals and closure at major milestones. Game Master: generates immediate encounters and achievable quests. Actor: dialogue using only NPC knowledge and voice. Administrator: contextual achievements and satire, never mechanical rewards. Editor: checks continuity, summarizes and flags contradictions; cannot overwrite canon. Start with Director/GM combined and Actor/Administrator combined; split only after evaluation.
+## Authored floor
+A floor contains:
+- a layout template (fixed rooms plus seeded variation from the `map_gen` stream), an exit condition and hazards;
+- a cast of named characters with profiles, dialogue trees and quests;
+- a main quest that is always completable, and optional side quests;
+- a boss with an encounter archetype, a list of allowed modifiers and at least one discoverable clue before the encounter;
+- announcer lines, achievements and loot tables;
+- a knob declaration (see below).
 
-## Memory and context
-Store immutable facts with IDs, provenance event, visibility, subject and scope. Store beliefs separately (may be false), player discoveries separately, NPC commitments and relationships, open threads with stakes, clues, last touch and resolution conditions. Track narrative phase, tension, joke history and unresolved promises. Retrieve by current entities, location, active quests and linked threads; include relevant hidden facts only for director/editor. Actor receives knowledge-filtered view. Summaries are derived and never replace facts. Start with SQL indexes and recency; no embeddings required. Context budget: target 4k input tokens per call, prioritize canon and constraints over prose history; fail safely if essential context cannot fit.
+Dialogue is a tree of nodes with conditions (flags, relationships, quest state, items carried, knob values) and effects (typed commands such as give item, start quest, change relationship). Lines can have alternative variants and rewritable slots. Effects are validated on content load, and they run through the same domain commands as everything else.
+
+## Knobs
+A knob is a named, typed parameter that an authored floor exposes to adaptation. Every knob has a finite domain and a default, and defaults alone must produce a good floor. Initial kinds:
+- `disposition` of an NPC (hostile, wary, neutral, friendly, devoted);
+- `presence` of a non-essential NPC (absent, present, in a named alternative room);
+- `side_quest` offer (offered or not, from an authored list);
+- `line_variant` choice for a marked dialogue line;
+- `rumour_pool` selection;
+- `sponsor_offer` and `loot_bias` from authored item templates within the floor reward budget;
+- `boss_modifier` from the boss's authored list;
+- `text_slot`: bounded rewritable text (greeting, rumour, sponsor pitch, recap episode, achievement caption), with a length limit and an authored default.
+
+Main-quest givers, the exit and the boss's presence are not knobs.
+
+## Floor report
+When the player exits, Rust builds a factual report from the journal. It is the only input to adaptation, besides the next floor's knob declaration and the authored bible:
+- quests completed, failed or ignored, and how they were resolved;
+- characters helped, harmed, betrayed, killed or spared; relationship changes;
+- achievements earned; faction standing;
+- an inventory profile: notable items by ID and dominant item tags;
+- notable player habits computed by rules (for example "avoided combat", "looted everything").
+
+The report contains facts only, no prose interpretation.
+
+## Floor adjustment
+The provider returns a typed adjustment: a value for some or all knobs of the next floor, text for text slots and a short recap. Rust validates domains, references, lengths, reward budgets, main-path reachability and consistency with committed events (a dead NPC cannot be present). Invalid adjustments get one repair attempt; otherwise the fallback adjuster runs. Accepted adjustments are committed atomically before the next floor is revealed, with their source (model or fallback), model, prompt and schema version.
+
+## Fallback adjuster
+A deterministic rule set maps report facts to knob values (for example: betrayed this NPC's ally → `wary`; carries fire items → fire-synergy sponsor offer). Text slots keep their authored defaults. It must always produce a valid adjustment.
+
+## Memory
+Characters remember through journal events: what the player did to them and in front of them. Dialogue conditions query these facts. Store facts, beliefs (possibly false) and player discoveries separately. No embeddings or retrieval system is needed.
 
 ## Pacing
-Floor arcs: introduction, complication, escalation, reversal, resolution. Not mandatory event order; track pressure and unresolved questions. Limit new threads while old ones remain open. Every major twist must connect to an established motive or clue; avoid retroactive contradictions, arbitrary rescues and endless cliffhangers. Provide multiple mechanically distinct solutions where plausible. Player can ignore a quest, fail, negotiate or leave; do not force predetermined outcomes. Track consequences rather than branching scripts.
-
-## Example proposal (illustrative, schema to be implemented)
-```json
-{"schema_version":1,"request_id":"r42","base_revision":18,"presentation":"The clerk slides a sealed envelope across the desk.","intents":[{"type":"offer_quest","primitive":"retrieve","giver_id":"npc_clerk","target_template":"sealed_report","location_id":"archive","reward_tier":"standard"}],"thread_updates":[{"type":"open","temporary_id":"missing_report","stakes":"A faction's audit may expose fraud"}]}
-```
-Validator checks giver alive, target and location valid or constructible, reachable route, reward tier allowed, no duplicate quest, thread budget, and no secret leakage. Engine creates IDs, chooses stats and rewards. Reject whole proposal if invalid. The final schema should use discriminated variants, explicit required fields and bounded arrays; no free-form mutation payloads.
+Floor arc: arrival, complication, escalation, boss, resolution, intermission. Delayed consequences are authored as conditions on later floors that read earlier facts, plus knobs that adaptation can set. Every reveal must be prepared by an earlier clue.
 
 ## Tone
-Original dry bureaucratic satire, absurd achievements, occasional sincere character moments. Humour should react to actual actions, not repeat stock insults. Avoid copying a living author's distinctive wording or existing characters. Keep dialogue concise for terminal UI. Do not reveal hidden facts in achievements. No automatic jokes on every turn.
-
-## Character-driven development
-Prepare major cast and boss motives before floor entry; generate minor NPCs on demand and persist their identity. Director selects developments based on actual goals, faction conflict and player choices. Promote recurring minor NPCs by adding compatible depth, not replacing their biography. Boss clues depend on committed hidden facts; encounter outcomes remain open. Independent NPC intentions use WORLD_SIMULATION.md; dialogue uses knowledge-filtered CHARACTERS.md profiles. GENERATION.md defines timing and ownership. Never use a future planned twist as a canonical fact.
+Original, energetic game-show satire: a sardonic system announcer, sponsors, loot boxes, absurd achievements, bureaucratic cruelty and occasional sincere moments. Humour reacts to what the player actually did. Keep lines short for a terminal. Do not copy existing characters, catchphrases or plots, and describe the tone in our own words in prompts. Achievements never reveal hidden facts.

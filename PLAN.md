@@ -1,35 +1,69 @@
 # PLAN.md — Dungeon404
 
-Status: v2.0 design specification; M0 implemented 2026-12-17 (see docs/M0_REPORT.md). Revised 2026-12-17.
+Status: v3.0 design specification, 2026-12-21. Replaces the v2.0 runtime-generation design; see docs/adr/0005-authored-spine-adaptive-floors.md. M0 and M1 are implemented (docs/M0_REPORT.md, docs/M1_REPORT.md).
 
 ## Vision
-A native terminal RPG with tactical turn-based combat, exploration, equipment, skills, factions, absurd humour and a dynamically generated campaign. Humanity is trapped in a corporate entertainment dungeon; its administration is unreliable, but the game rules are not. Players can fight, negotiate, investigate and exploit legal or environmental rules. Decisions have persistent consequences. Each campaign may develop a different plot, not merely select a different authored branch.
+A native terminal RPG with tactical turn-based combat, exploration, loot and absurd humour. Humanity has been enrolled in a corporate, televised dungeon. Its administration is unreliable, but the game rules are not. Each floor is a hand-made adventure with a cast, a main quest and a boss. Between floors the show adapts to you: NPCs remember what you did, sponsors pitch to your build, the recap mocks your choices, and the next floor shifts within authored limits. Play is instant during a floor. The LLM works only at floor transitions.
 
 ## Design pillars
-Mechanical depth first; meaningful agency; original satire; coherent long-term mysteries; bounded generative narrative; native distribution. Death/reload policy is provisional (normal saves in MVP). No mandatory online call per turn. Full dynamic story requires an LLM; a mock provider supports development and replay.
+- Fun and pace first: no waiting during a floor.
+- An authored spine with meaningful variation.
+- Consequences that persist as state, not as branch trees.
+- Original game-show satire: no copied characters, dialogue, floors or plots from existing works.
+- Rust is the authority over all mechanics and canon. Model output is untrusted data, validated before it is committed.
+- Fully playable offline. The provider adds personal flavour and never gates progress.
+
+## Core loop
+1. Play an authored floor: explore, fight, talk through authored dialogue, take quests, and collect loot.
+2. Reach the exit. Rust builds a factual floor report: choices, quest outcomes, relationships, achievements and an inventory profile.
+3. Adaptation: one provider call, prefetched once the exit becomes reachable, proposes a typed floor adjustment. The adjustment sets values for the knobs the next floor declares and fills rewritable text slots. Rust validates it and commits it atomically. If the provider is unavailable, a deterministic fallback adjuster runs instead.
+4. Intermission: recap episode, achievements, sponsor offers and a loot box. Then the next floor, with its adjustments applied.
 
 ## Roadmap
 | Milestone | Deliverable | Acceptance gate |
 |---|---|---|
-| M0 | Workspace, domain contracts, mock provider, SQLite journal, basic TUI | Native build; replay fixture; dependency boundaries; no credentials required |
-| M1 | Tiny playable dungeon and real OpenAI integration | Move, fight, talk, save; generated floor cast and quest accepted via typed validation; stable NPC identity; outage does not corrupt save |
-| M2 | Narrative memory, character lifecycle and bounded world simulation | Two factions, five initial NPCs, on-demand NPC, promotion, independent intentions, persistent secrets and twists; three divergent recorded test campaigns |
-| M3 | RPG depth | Equipment, four provisional classes, skills, status effects, negotiation, reward budgets and quest solvability |
-| M4 | First complete floor | 30–60 minute playable arc with setup, escalation and resolution; no authored branch tree; human playtest |
-| M5 | Multi-floor campaign | Delayed consequences, returning NPCs, closure of major threads, long-run eval and save migrations |
+| M0 ✔ | Workspace, domain contracts, mock provider, SQLite journal, basic TUI | Native build; replay fixture; dependency boundaries |
+| M1 ✔ | Small playable dungeon and real OpenAI integration | Move, fight, talk, save; typed validation of model output; outage does not corrupt the save (manual TUI run outstanding) |
+| M2 | Authored content pipeline and first offline floor | Versioned `content/` format validated on load. Authored cast, dialogue trees with conditions, quests, items and boss. Knob declarations. One floor playable from start to finish with no provider. Per-dialogue model calls removed. |
+| M3 | Floor transition adaptation | Floor report, floor-adjustment schema and validator, prefetch with staleness revalidation, fallback adjuster, intermission screen. Two floors in which the choices on floor 1 visibly change floor 2. Replay works without model calls. |
+| M4 | RPG depth | Equipment, four provisional classes, skills, status effects, negotiation, sponsor and loot-box economy with reward budgets, inventory-driven synergy knobs |
+| M5 | Short campaign | Three to four complete floors with recurring NPCs and delayed consequences, a closing finale, a human playtest of 1–3 hours, and save migrations |
 | M6 | Distribution | Linux/macOS/Windows CI builds, user configuration, documentation, cost controls and terminal compatibility |
 
-## MVP scope
-One small map with rooms, doors, hazards and exit; player and five NPCs; two factions; three enemy archetypes; ten items; basic melee/ranged combat, inventory, XP and dialogue. Three reusable quest primitives: retrieve, investigate, negotiate (combat optional). One major mystery, two open threads maximum initially. One director call per significant beat, not per action. Aim for 30–60 minutes; expand only after narrative quality is demonstrated.
+## MVP scope (M2–M3)
+- Two authored floors, each a seeded layout inside an authored template, with rooms, doors, hazards and an exit.
+- Five NPCs per floor (two recurring across floors), two factions, three enemy archetypes, about fifteen items, and one boss per floor.
+- Basic melee and ranged combat, inventory, XP, authored dialogue and achievements.
+- Quest primitives: retrieve, investigate and negotiate. Combat is optional.
+- Adaptation knobs, roughly ten per floor: NPC disposition and availability, side-quest offers, line variants, rumour pool, sponsor offers, loot table bias, boss modifier and announcer slots.
+- One model call per floor transition. No model calls during a floor.
+
+## Limits on adaptation
+An adjustment may change attitudes, availability, side content, rewards, text in slots marked rewritable, and boss modifiers chosen from authored lists. It may not:
+- block the main quest or the exit;
+- contradict committed events or bring the dead back;
+- invent mechanics, items or abilities outside authored templates;
+- exceed the floor's reward budget.
+
+Inventory-driven knobs favour synergy over hidden counters.
 
 ## Architecture and content
-See docs/ARCHITECTURE.md for authority and transactions; docs/NARRATIVE.md for story memory and generation; docs/WORLD_BIBLE.md for original setting; docs/OPENAI.md for model routing and API; docs/TESTING.md for gates. Keep the engine reusable but do not build a generic framework before the first playable floor.
+- docs/ARCHITECTURE.md: authority and transactions.
+- docs/WORLD_BIBLE.md: original setting.
+- docs/OPENAI.md: model routing and the API.
+- docs/TESTING.md: gates.
+- docs/NARRATIVE.md: authored floors, knobs, floor report and adjustment.
+- docs/GENERATION.md: content ownership and the adaptation lifecycle.
+- docs/CHARACTERS.md and docs/WORLD_SIMULATION.md: characters and world state.
+
+M1 code for the v2.0 floor package and per-dialogue calls is removed or adapted in M2–M3. Content lives in `content/` as TOML or JSON, versioned and validated on load. Prompts and schemas are versioned separately. A model may draft content at development time, but drafts are edited by a human and committed as ordinary content. Keep the engine reusable, but do not build a generic framework before the second floor works.
 
 ## Non-goals
-Multiplayer, graphics engine, voice, unrestricted tool-using agents, full offline narrative parity, procedurally generated arbitrary mechanics, model fine-tuning, vector DB, and monetization are out of MVP scope.
+Multiplayer, a graphics engine, voice, live LLM dialogue during play, per-turn or per-dialogue inference, runtime generation of a new plot, unrestricted tool-using agents, procedurally generated arbitrary mechanics, model fine-tuning, a vector DB and monetization.
 
 ## Open decisions
-Final game title, class balance, death policy, campaign length, commercial licensing and distribution model, model quality thresholds after playtests. API costs and model access must be checked before release.
-
-## v2.0 implementation limits
-M0 establishes typed boundaries and fixtures only. M1 validates floor preparation and stable character profiles with real API. M2 adds promotion, knowledge-filtered dialogue, bounded NPC/faction actions and boss foreshadowing. M4 evaluates a complete floor with a supported resolution. Do not implement continuous agents, full companion management or off-floor economy before playtests. See docs/CHARACTERS.md, docs/WORLD_SIMULATION.md and docs/GENERATION.md for contracts. A campaign seed controls mechanics, not fresh LLM output; compare recorded journals for replay.
+- Final game title, class balance, death policy and the number of floors in the first campaign.
+- The size of the knob vocabulary (to be reviewed after the first complete floor).
+- Whether rare, optional free-form dialogue returns after M5 (it would need its own ADR).
+- Commercial licensing and the distribution model.
+- API costs and model access must be checked before release.
