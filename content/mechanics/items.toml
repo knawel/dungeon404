@@ -1,0 +1,73 @@
+# Item templates. `kind` is "key", "document", "curio", "note" or
+# { consumable = { heal = N } }. `quest_target` items may be retrieve targets.
+
+[[item]]
+key = "checkpoint_pass"
+name = "Checkpoint pass"
+kind = "key"
+glyph = "="
+
+[[item]]
+key = "maintenance_keycard"
+name = "Maintenance keycard"
+kind = "key"
+quest_target = true
+glyph = "="
+
+[[item]]
+key = "sealed_report"
+name = "Sealed report"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "audit_ledger"
+name = "Audit ledger"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "signed_waiver"
+name = "Signed waiver"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "sponsor_contract"
+name = "Sponsor contract"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "ration_bar"
+name = "Ration bar"
+kind = { consumable = { heal = 4 } }
+glyph = "!"
+
+[[item]]
+key = "first_aid_kit"
+name = "First-aid kit"
+kind = { consumable = { heal = 8 } }
+glyph = "!"
+
+[[item]]
+key = "memo"
+name = "Unsent memo"
+kind = "note"
+glyph = "?"
+
+[[item]]
+key = "complimentary_mug"
+name = "Complimentary mug"
+kind = "curio"
+glyph = "~"
+
+[[item]]
+key = "motivational_poster"
+name = "Motivational poster"
+kind = "curio"
+glyph = "~"

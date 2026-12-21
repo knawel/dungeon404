@@ -48,20 +48,18 @@ pub struct FloorBrief {
 fn floor_brief(world: &World) -> FloorBrief {
     use dungeon404_domain::{content, map::Affordance};
     FloorBrief {
-        cast_slots: content::FLOOR_CAST_SLOTS
-            .iter()
-            .map(|s| (*s).to_owned())
-            .collect(),
-        major_count: content::FLOOR_MAJORS,
+        cast_slots: content::floor().cast_slots.clone(),
+        major_count: content::floor().majors,
         requestable_affordances: Affordance::ALL
             .into_iter()
             .filter(|a| world.room_for_affordance(*a).is_some())
             .map(|a| a.key().to_owned())
             .collect(),
-        quest_items: content::ITEMS
+        quest_items: content::catalog()
+            .items
             .iter()
             .filter(|t| t.quest_target)
-            .map(|t| t.key.to_owned())
+            .map(|t| t.key.clone())
             .collect(),
         reward_tiers: ["minor", "standard", "major"].map(str::to_owned).to_vec(),
         max_open_threads: dungeon404_domain::world::limits::MAX_OPEN_THREADS,
@@ -198,7 +196,7 @@ pub fn build_context(world: &World, purpose: &NarrativePurpose) -> ContextView {
     ContextView {
         revision: world.revision().get(),
         turn: world.turn().get(),
-        floor: dungeon404_domain::content::FLOOR_NAME.to_owned(),
+        floor: dungeon404_domain::content::floor().name.clone(),
         player: PlayerView {
             hp: world.player().hp,
             max_hp: world.player().max_hp,
@@ -217,10 +215,11 @@ pub fn build_context(world: &World, purpose: &NarrativePurpose) -> ContextView {
             .map(|t| t.stakes.clone())
             .collect(),
         archetypes: if director {
-            dungeon404_domain::content::ARCHETYPES
+            dungeon404_domain::content::catalog()
+                .archetypes
                 .iter()
                 .filter(|a| !a.narrative_tiers.is_empty())
-                .map(|a| a.key.to_owned())
+                .map(|a| a.key.clone())
                 .collect()
         } else {
             Vec::new()

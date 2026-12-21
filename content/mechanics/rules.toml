@@ -1,0 +1,11 @@
+# Player starting statistics and global limits (classes arrive in M4).
+
+[player]
+max_hp = 20
+attack_bonus = 3
+armor = 1
+damage_die = 6
+
+[limits]
+inventory_capacity = 8
+max_active_quests = 3

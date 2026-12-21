@@ -101,7 +101,8 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
                 .map()
                 .location(location)
                 .map_or("somewhere", |l| l.name.as_str());
-            let what = content::item_template(&item.template).map_or("an item", |t| t.name);
+            let what =
+                content::item_template(&item.template).map_or("an item", |t| t.name.as_str());
             format!(
                 "Task from {}: bring the {} from the {} ({:?} reward).",
                 party_name(world, Party::Character(quest.giver)),

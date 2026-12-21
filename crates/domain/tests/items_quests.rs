@@ -1,6 +1,6 @@
 //! Slice 2 rules: items, inventory, XP, exit condition, retrieve quests.
 
-use dungeon404_domain::content::{self, EXIT_PASS, FLOOR_REWARD_BUDGET};
+use dungeon404_domain::content;
 use dungeon404_domain::*;
 
 fn act(w: &mut World, c: PlayerCommand) -> Result<Committed, DomainError> {
@@ -92,8 +92,8 @@ fn introduce_with_quest(w: &mut World, reward: RewardTier, location: LocationId)
 fn genesis_places_pass_and_items_outside_lobby() {
     for seed in 0..20 {
         let w = World::new_campaign(seed).expect("floor");
-        assert_eq!(w.items().count(), 1 + content::GENESIS_ITEMS.len());
-        assert!(w.items().any(|i| i.template == EXIT_PASS));
+        assert_eq!(w.items().count(), 1 + content::floor().genesis_items.len());
+        assert!(w.items().any(|i| i.template == content::floor().exit_pass));
         for i in w.items() {
             let ItemLocation::Floor { at } = i.location else {
                 panic!("item not on floor")
@@ -120,7 +120,7 @@ fn exit_requires_the_pass() {
         act(&mut w, PlayerCommand::Descend),
         Err(DomainError::ExitLocked(_))
     ));
-    let pass = item_pos(&w, EXIT_PASS);
+    let pass = item_pos(&w, &content::floor().exit_pass);
     goto(&mut w, pass, false);
     act(&mut w, PlayerCommand::PickUp).expect("pick up pass");
     assert!(w.exit_unlocked());
@@ -267,7 +267,7 @@ fn quest_rules_reject_bad_offers() {
     for _ in 0..2 {
         introduce_with_quest(&mut w, RewardTier::Major, archive);
     }
-    assert_eq!(2 * RewardTier::Major.xp(), FLOOR_REWARD_BUDGET);
+    assert_eq!(2 * RewardTier::Major.xp(), content::floor().reward_budget);
     let cmd = Command::Narrative(NarrativeBatch {
         request_id: RequestId::parse("over").expect("id"),
         base_revision: w.revision(),
@@ -288,7 +288,7 @@ fn quest_rules_reject_bad_offers() {
     let c = batch(
         &w,
         "b",
-        EXIT_PASS,
+        &content::floor().exit_pass,
         CharRef::Id(CharacterId::new(2)),
         RewardTier::Minor,
     );

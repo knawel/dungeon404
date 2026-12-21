@@ -385,7 +385,8 @@ impl App {
         .areas(top);
 
         frame.render_widget(
-            Paragraph::new(map_lines(world)).block(Block::bordered().title(content::FLOOR_NAME)),
+            Paragraph::new(map_lines(world))
+                .block(Block::bordered().title(content::floor().name.as_str())),
             map_area,
         );
         frame.render_widget(
@@ -457,7 +458,7 @@ impl App {
                 Style::new().add_modifier(Modifier::BOLD),
             ));
             for (n, item) in (1..).zip(inventory) {
-                let name = content::item_template(&item.template).map_or("?", |t| t.name);
+                let name = content::item_template(&item.template).map_or("?", |t| t.name.as_str());
                 lines.push(Line::from(format!("{n} {name}")));
             }
             lines.push(Line::from(""));
@@ -470,7 +471,7 @@ impl App {
             let what = world
                 .item(item)
                 .and_then(|i| content::item_template(&i.template))
-                .map_or("?", |t| t.name);
+                .map_or("?", |t| t.name.as_str());
             let giver = world
                 .character(q.giver)
                 .map_or("?", |c| c.identity.name.as_str());

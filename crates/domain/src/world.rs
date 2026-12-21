@@ -138,7 +138,8 @@ impl World {
     }
 
     fn genesis(seed: u64, map: Map, start: Pos, mut rng_map: RngStream) -> Self {
-        let factions = content::FACTIONS
+        let factions = content::catalog()
+            .factions
             .iter()
             .zip(1u32..)
             .map(|(def, n)| {
@@ -158,10 +159,10 @@ impl World {
 
         let mut characters = BTreeMap::new();
         let spawn_cells = map
-            .location_by_affordance(content::ENEMY_SPAWN)
+            .location_by_affordance(content::floor().enemy_spawn)
             .map(|l| map.floor_cells(l.id))
             .unwrap_or_default();
-        let drone = content::archetype("maintenance_drone");
+        let drone = content::archetype(&content::floor().enemy);
         if let (Some(drone), Ok(len)) = (drone, u32::try_from(spawn_cells.len())) {
             let pick = usize::try_from(rng_map.below(len.max(1))).unwrap_or(0);
             if let Some(&position) = spawn_cells.get(pick) {
@@ -170,7 +171,7 @@ impl World {
                     id,
                     Character {
                         id,
-                        archetype: ArchetypeId::new(drone.key),
+                        archetype: ArchetypeId::new(drone.key.as_str()),
                         tier: Tier::Generic,
                         status: LifecycleStatus::Alive,
                         profile_revision: 1,
@@ -200,11 +201,11 @@ impl World {
             map,
             player: Player {
                 position: start,
-                hp: content::PLAYER_MAX_HP,
-                max_hp: content::PLAYER_MAX_HP,
-                attack_bonus: content::PLAYER_ATTACK_BONUS,
-                armor: content::PLAYER_ARMOR,
-                damage_die: content::PLAYER_DAMAGE_DIE,
+                hp: content::rules().player.max_hp,
+                max_hp: content::rules().player.max_hp,
+                attack_bonus: content::rules().player.attack_bonus,
+                armor: content::rules().player.armor,
+                damage_die: content::rules().player.damage_die,
                 xp: 0,
             },
             characters,
@@ -218,7 +219,7 @@ impl World {
             rng_map,
             items,
             quests: BTreeMap::new(),
-            exit_pass: content::EXIT_PASS.to_owned(),
+            exit_pass: content::floor().exit_pass.clone(),
             floor_prepared: false,
             floor_theme: None,
             floor_completed: false,
@@ -611,19 +612,20 @@ impl World {
 fn check_package(p: &Package) -> Result<(), DomainError> {
     let mut got: Vec<&str> = p.cast.iter().map(|(a, _)| a.as_str()).collect();
     got.sort_unstable();
-    let mut want = content::FLOOR_CAST_SLOTS.to_vec();
+    let slots = &content::floor().cast_slots;
+    let mut want: Vec<&str> = slots.iter().map(String::as_str).collect();
     want.sort_unstable();
     if got != want {
         return Err(invalid(format!(
             "the cast must fill the slots {} once each",
-            content::FLOOR_CAST_SLOTS.join(", ")
+            slots.join(", ")
         )));
     }
     let majors = p.cast.iter().filter(|(_, t)| *t == Tier::Major).count();
-    if majors != content::FLOOR_MAJORS {
+    if majors != content::floor().majors {
         return Err(invalid(format!(
             "the cast needs exactly {} major character(s), got {majors}",
-            content::FLOOR_MAJORS
+            content::floor().majors
         )));
     }
     if p.quests == 0 {
@@ -655,7 +657,7 @@ fn place_genesis_items(
     let mut cells = spare_cells(map, start, |p| characters.values().any(|c| c.position == p));
     let mut items = BTreeMap::new();
     let templates =
-        std::iter::once(content::EXIT_PASS).chain(content::GENESIS_ITEMS.iter().copied());
+        std::iter::once(&content::floor().exit_pass).chain(&content::floor().genesis_items);
     for (n, template) in (1u32..).zip(templates) {
         let Ok(len) = u32::try_from(cells.len()) else {
             break;
@@ -816,7 +818,7 @@ impl Tx<'_> {
             .next()
             .map(|i| i.id)
             .ok_or(DomainError::NothingHere)?;
-        if self.world.inventory().count() >= content::INVENTORY_CAPACITY {
+        if self.world.inventory().count() >= content::rules().limits.inventory_capacity {
             return Err(DomainError::InventoryFull);
         }
         self.emit(DomainEvent::ItemPickedUp { item, at })
@@ -888,7 +890,8 @@ impl Tx<'_> {
             return Err(DomainError::NotOnExit);
         }
         if !self.world.exit_unlocked() {
-            let pass = content::item_template(&self.world.exit_pass).map_or("a pass", |t| t.name);
+            let pass =
+                content::item_template(&self.world.exit_pass).map_or("a pass", |t| t.name.as_str());
             return Err(DomainError::ExitLocked(format!("{pass} required")));
         }
         self.emit(DomainEvent::FloorCompleted)
@@ -1143,7 +1146,7 @@ impl Tx<'_> {
                 self.emit(DomainEvent::CluePlaced {
                     item: Item {
                         id,
-                        template: content::CLUE_TEMPLATE.to_owned(),
+                        template: content::floor().clue_template.clone(),
                         location: ItemLocation::Floor { at },
                         inscription: Some(Inscription {
                             fact,
@@ -1407,7 +1410,9 @@ impl Tx<'_> {
             return Err(invalid(format!("{item_template:?} is not a quest item")));
         }
         let active = |q: &&Quest| q.status == QuestStatus::Active;
-        if self.world.quests.values().filter(active).count() >= content::MAX_ACTIVE_QUESTS {
+        if self.world.quests.values().filter(active).count()
+            >= content::rules().limits.max_active_quests
+        {
             return Err(invalid("too many active quests"));
         }
         if self
@@ -1426,7 +1431,7 @@ impl Tx<'_> {
             .filter(|q| q.status != QuestStatus::Failed)
             .map(|q| q.reward.xp())
             .sum();
-        if committed.saturating_add(reward.xp()) > content::FLOOR_REWARD_BUDGET {
+        if committed.saturating_add(reward.xp()) > content::floor().reward_budget {
             return Err(invalid("floor reward budget exceeded"));
         }
         let at = self.free_item_cell(location)?;

@@ -1,0 +1,17 @@
+# Floor 1: Department of Intake.
+
+name = "Department of Intake"
+# Exit condition: carry this item to the checkpoint.
+exit_pass = "checkpoint_pass"
+# Items scattered at genesis besides the pass (placed in non-lobby rooms).
+genesis_items = ["ration_bar", "first_aid_kit", "complimentary_mug"]
+# Affordance of the room where the floor's generic enemy spawns.
+enemy_spawn = "archive"
+enemy = "maintenance_drone"
+# Total quest XP the floor may award.
+reward_budget = 100
+# Item template that carries clues.
+clue_template = "memo"
+# Cast: one character per archetype slot; exactly `majors` of them major.
+cast_slots = ["clerk", "technician", "competitor", "guard", "broker"]
+majors = 1

@@ -20,10 +20,11 @@ pub enum ItemKind {
     Note,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Authored item template, loaded from `content/mechanics/items.toml`.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemTemplate {
-    pub key: &'static str,
-    pub name: &'static str,
+    pub key: String,
+    pub name: String,
     pub kind: ItemKind,
     /// May be the target of a retrieve quest.
     pub quest_target: bool,

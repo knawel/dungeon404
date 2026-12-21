@@ -1,0 +1,11 @@
+# Initial factions (docs/WORLD_BIBLE.md). Public goals are authored anchors.
+
+[[faction]]
+key = "maintenance_collective"
+name = "Maintenance Collective"
+public_goal = "Autonomy and safe working conditions for the people who keep the dungeon running."
+
+[[faction]]
+key = "broadcast_office"
+name = "Broadcast Office"
+public_goal = "Ratings, sponsor satisfaction and strict contract compliance."
