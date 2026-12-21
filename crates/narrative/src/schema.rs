@@ -1,7 +1,6 @@
 //! Strict JSON schemas for model output, one per purpose (ADR 0002 §4).
 //!
-//! The model writes only the proposal *body*: `presentation` (omitted for
-//! floor preparation, which is hidden from the player) and `intents`. The
+//! The model writes only the proposal *body*: `presentation` and `intents`. The
 //! provider adapter wraps the body in the envelope (`schema_version`,
 //! `request_id`, `base_revision`) of the request it sent, and
 //! [`crate::parse_proposal`] then parses the result as usual, so serde and
@@ -21,34 +20,12 @@ use crate::purpose::NarrativePurpose;
 /// the actor's context carries no item catalogue.
 pub fn intent_types(purpose: &NarrativePurpose) -> &'static [&'static str] {
     match purpose {
-        NarrativePurpose::FloorPreparation => &[
-            "prepare_floor",
-            "request_affordance",
-            "introduce_character",
-            "add_secret",
-            "place_clue",
-            "open_thread",
-            "add_belief",
-            "adjust_relationship",
-            "offer_quest",
-        ],
-        NarrativePurpose::Opening => &[
-            "introduce_character",
-            "dialogue",
-            "add_secret",
-            "add_belief",
-            "adjust_relationship",
-            "open_thread",
-        ],
         NarrativePurpose::Dialogue { .. } => &[
             "dialogue",
             "add_belief",
             "adjust_relationship",
             "reveal_fact",
         ],
-        NarrativePurpose::CampaignPreparation
-        | NarrativePurpose::CharacterPromotion { .. }
-        | NarrativePurpose::NpcIntentBatch => &[],
     }
 }
 
@@ -68,54 +45,21 @@ pub fn body_schema(purpose: &NarrativePurpose) -> Option<Value> {
         .map(|t| intent_schema(t))
         .collect();
     let intents = json!({"type": "array", "items": {"anyOf": intents}});
-    Some(if *purpose == NarrativePurpose::FloorPreparation {
-        object(&[("intents", intents)])
-    } else {
-        object(&[
-            (
-                "presentation",
-                described(
-                    string(),
-                    "Player-facing narration, shown only after the engine accepts the proposal.",
-                ),
+    Some(object(&[
+        (
+            "presentation",
+            described(
+                string(),
+                "Player-facing narration, shown only after the engine accepts the proposal.",
             ),
-            ("intents", intents),
-        ])
-    })
+        ),
+        ("intents", intents),
+    ]))
 }
 
 fn intent_schema(kind: &str) -> Value {
     let ty = ("type", json!({"type": "string", "enum": [kind]}));
     let fields: Vec<(&str, Value)> = match kind {
-        "prepare_floor" => vec![("theme", string())],
-        "request_affordance" => vec![("affordance", string())],
-        "place_clue" => vec![
-            ("secret", string()),
-            ("location", string()),
-            ("text", string()),
-        ],
-        "introduce_character" => vec![
-            ("ref", string()),
-            ("archetype", string()),
-            ("tier", enumeration(&["major", "minor"])),
-            ("name", string()),
-            ("species", string()),
-            ("appearance", string()),
-            ("voice", string()),
-            ("traits", json!({"type": "array", "items": string()})),
-            ("public_motive", string()),
-            ("private_motive", string()),
-            ("short_goal", nullable_string()),
-            ("long_goal", nullable_string()),
-            ("faction", nullable_string()),
-            ("location", string()),
-        ],
-        "add_secret" => vec![
-            ("ref", nullable_string()),
-            ("subject", nullable_string()),
-            ("statement", string()),
-            ("known_by", json!({"type": "array", "items": string()})),
-        ],
         "reveal_fact" => vec![("fact", string())],
         "add_belief" => vec![("holder", string()), ("statement", string())],
         "adjust_relationship" => vec![
@@ -123,7 +67,6 @@ fn intent_schema(kind: &str) -> Value {
             ("to", string()),
             ("delta", json!({"type": "integer"})),
         ],
-        "open_thread" => vec![("ref", nullable_string()), ("stakes", string())],
         "dialogue" => vec![("speaker", string()), ("line", string())],
         "offer_quest" => vec![
             ("ref", nullable_string()),

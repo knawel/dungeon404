@@ -48,12 +48,6 @@ enum ItemAction {
     Give,
 }
 
-/// Shown when a required beat (floor preparation) fails (ADR 0002 §2).
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct FloorGate {
-    reason: String,
-}
-
 struct App {
     session: GameSession<SqliteJournal>,
     worker: NarrativeWorker,
@@ -64,7 +58,6 @@ struct App {
     /// The beat being generated; player input waits for it.
     beat: Option<Beat>,
     queued: VecDeque<NarrativePurpose>,
-    gate: Option<FloorGate>,
     /// Local spending guard of a paid provider.
     budget: Option<Arc<BudgetLedger>>,
     /// A beat refused by the budget guard, waiting for the player's approval.
@@ -88,7 +81,6 @@ pub fn run(
         item_prompt: None,
         beat: None,
         queued: VecDeque::new(),
-        gate: None,
         budget,
         approval: None,
         tick: 0,
@@ -98,7 +90,6 @@ pub fn run(
     let history = app.session.recent_events(40)?;
     let lines = describe_all(app.session.world(), &history);
     app.push(lines);
-    app.enter_floor();
     let result = ratatui::run(|terminal| app.event_loop(terminal));
     app.shutdown();
     result?;
@@ -110,15 +101,6 @@ impl App {
         self.log.extend(lines);
         let excess = self.log.len().saturating_sub(MAX_LOG);
         self.log.drain(..excess);
-    }
-
-    /// Prepare the floor if needed, otherwise play the opening if it is due.
-    fn enter_floor(&mut self) {
-        if self.session.needs_floor_preparation() {
-            self.start_beat(NarrativePurpose::FloorPreparation);
-        } else if self.session.needs_opening() {
-            self.start_beat(NarrativePurpose::Opening);
-        }
     }
 
     fn start_beat(&mut self, purpose: NarrativePurpose) {
@@ -163,20 +145,11 @@ impl App {
             NarrativeOutcome::Accepted(c) => {
                 let lines = describe_all(self.session.world(), &c.events);
                 self.push(lines);
-                if purpose == NarrativePurpose::FloorPreparation && self.session.needs_opening() {
-                    self.queued.push_front(NarrativePurpose::Opening);
-                }
             }
             NarrativeOutcome::Failed(ProviderError::BudgetExceeded) if self.budget.is_some() => {
                 self.queued.clear();
                 self.approval = Some(purpose);
                 return;
-            }
-            other if purpose == NarrativePurpose::FloorPreparation => {
-                self.queued.clear();
-                self.gate = Some(FloorGate {
-                    reason: outcome_note(&other),
-                });
             }
             // Optional beats: a UI-only notice; nothing is committed.
             other => self.push([format!("[story unavailable: {}]", outcome_note(&other))]),
@@ -230,25 +203,8 @@ impl App {
                 }
                 KeyCode::Char('n') | KeyCode::Esc => {
                     self.approval = None;
-                    if purpose == NarrativePurpose::FloorPreparation {
-                        self.gate = Some(FloorGate {
-                            reason: "spending cap reached".into(),
-                        });
-                    } else {
-                        self.push(["[story unavailable: spending cap reached]".to_owned()]);
-                    }
+                    self.push(["[story unavailable: spending cap reached]".to_owned()]);
                 }
-                _ => {}
-            }
-            return;
-        }
-        if self.gate.is_some() {
-            match code {
-                KeyCode::Char('r') => {
-                    self.gate = None;
-                    self.enter_floor();
-                }
-                KeyCode::Char('s' | 'q') | KeyCode::Esc => self.quit = true,
                 _ => {}
             }
             return;
@@ -258,14 +214,8 @@ impl App {
                 KeyCode::Char('q') => self.quit = true,
                 KeyCode::Esc => {
                     self.queued.clear();
-                    match self.skip_beat("skipped by player") {
-                        Some(NarrativePurpose::FloorPreparation) => {
-                            self.gate = Some(FloorGate {
-                                reason: "preparation was cancelled".into(),
-                            });
-                        }
-                        Some(_) => self.push(["[story skipped]".to_owned()]),
-                        None => {}
+                    if self.skip_beat("skipped by player").is_some() {
+                        self.push(["[story skipped]".to_owned()]);
                     }
                 }
                 _ => self.status = "The story is still being written. Esc skips it.".into(),
@@ -424,9 +374,7 @@ impl App {
             Paragraph::new(help).style(Style::new().fg(Color::Yellow)),
             footer,
         );
-        if let Some(gate) = &self.gate {
-            draw_gate(frame, gate);
-        } else if self.approval.is_some()
+        if self.approval.is_some()
             && let Some(budget) = &self.budget
         {
             draw_approval(frame, budget);
@@ -580,21 +528,6 @@ fn draw_dialog(frame: &mut Frame, title: &str, lines: Vec<Line<'static>>) {
             .block(Block::bordered().title(title.to_owned())),
         rect,
     );
-}
-
-fn draw_gate(frame: &mut Frame, gate: &FloorGate) {
-    let lines = vec![
-        Line::from("The floor could not be prepared."),
-        Line::styled(gate.reason.clone(), Style::new().fg(Color::DarkGray)),
-        Line::from(""),
-        Line::from("[r] Retry"),
-        Line::styled(
-            "[k] Keep playing the current floor (no earlier floor yet)",
-            Style::new().fg(Color::DarkGray),
-        ),
-        Line::from("[s] Save and quit (every action is already saved)"),
-    ];
-    draw_dialog(frame, "Floor preparation", lines);
 }
 
 fn glyph(c: &Character) -> char {

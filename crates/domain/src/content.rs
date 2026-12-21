@@ -7,8 +7,9 @@
 mod catalog;
 
 pub use catalog::{
-    Archetype, Catalog, ContentError, EMBEDDED, EMBEDDED_MANIFEST, FactionDef, FloorDef, Limits,
-    PlayerStats, Rules, Sources, catalog, manifest,
+    Archetype, BossDef, CastDef, Catalog, ClueDef, ContentError, EMBEDDED, EMBEDDED_MANIFEST,
+    FactionDef, FloorDef, LayoutDef, Limits, PlayerStats, QuestDef, Rules, SecretDef, Sources,
+    catalog, manifest,
 };
 
 use crate::geometry::Pos;
@@ -18,7 +19,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "intake-m1.1";
+pub const CONTENT_VERSION: &str = "intake-m2.0";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)

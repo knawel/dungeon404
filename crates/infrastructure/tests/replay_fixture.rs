@@ -29,7 +29,7 @@ struct Fixture {
 }
 
 fn fixture_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/replay_v2.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/replay_v3.json")
 }
 
 fn record_scenario() -> Fixture {
@@ -43,8 +43,9 @@ fn record_scenario() -> Fixture {
         .entries_after(campaign.id, WorldRevision::GENESIS)
         .expect("entries");
     Fixture {
-        description: "M1 replay fixture (generated floor): mock opening, four conversations, \
-                      pathfinding and combat with seed 404. Replayed without any provider."
+        description: "M2 replay fixture (authored floor, seeded layout): four mock \
+                      conversations, both authored quests, pathfinding and combat including \
+                      the boss, with seed 404. Replayed without any provider."
             .into(),
         campaign,
         final_hash: s.world().state_hash().expect("hash"),

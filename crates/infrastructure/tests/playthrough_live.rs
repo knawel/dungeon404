@@ -10,9 +10,12 @@
 //!     --test playthrough_live -- --ignored --nocapture
 //! ```
 //!
+//! Since ADR 0005 the floor is authored, so the run starts with no model
+//! call; the floor package and opening steps of the M1 run are gone. M2
+//! slice 5 reduces this test further once dialogue is authored.
+//!
 //! A scripted player goes through the gate checklist on a journal file, the
-//! way the TUI does: a new campaign; the generated floor package; the
-//! opening; a conversation with a major character; save and load (a fresh
+//! way the TUI does: a new campaign; a conversation with a major character; save and load (a fresh
 //! store and session from the file); a second conversation with the same
 //! character, whose profile must not change; a fight; the generated quest;
 //! a beat whose connection drops mid-request (canon and journal unchanged,
@@ -172,10 +175,8 @@ impl Run {
             log(format!("  . {line}"));
         }
         for t in out.triggers {
-            let label = match &t {
-                NarrativePurpose::Dialogue { speaker } => format!("dialogue {speaker}"),
-                other => format!("{other:?}"),
-            };
+            let NarrativePurpose::Dialogue { speaker } = &t;
+            let label = format!("dialogue {speaker}");
             self.beat(t, &label);
         }
     }
@@ -338,14 +339,8 @@ fn live_gate_playthrough() {
         steps: 0,
     };
 
-    // 1. Floor package and opening.
-    log("== floor preparation");
-    let out = run.beat(NarrativePurpose::FloorPreparation, "floor package");
-    assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
-    log(format!(
-        "theme: {}",
-        run.world().floor_theme().unwrap_or("?")
-    ));
+    // 1. The authored floor (ADR 0005): no model call before play.
+    log("== authored floor");
     for c in run.world().characters().filter(|c| c.tier != Tier::Generic) {
         log(format!(
             "  {} {} ({:?}, {}, hostile: {})",
@@ -359,10 +354,6 @@ fn live_gate_playthrough() {
     let hostiles = run.world().characters().filter(|c| c.is_hostile()).count();
     let quests = run.world().quests().count();
     log(format!("hostiles: {hostiles}; quests: {quests}"));
-    if run.session.needs_opening() {
-        log("== opening");
-        run.beat(NarrativePurpose::Opening, "opening");
-    }
 
     // 2. Talk to a major character, save and load, talk again.
     let npc: CharacterId = run

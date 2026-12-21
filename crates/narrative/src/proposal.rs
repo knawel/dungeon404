@@ -4,13 +4,12 @@
 //! textual forms `player`, `c<N>` (character), `k<N>` (fact) and `@name`
 //! (temporary reference defined earlier in the same proposal).
 
-use dungeon404_domain::{RewardTier, Tier};
+use dungeon404_domain::RewardTier;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub const MAX_RAW_BYTES: usize = 32 * 1024;
-/// Floor packages are the largest proposals (cast, secrets, clue, quest).
-pub const MAX_INTENTS: usize = 24;
+pub const MAX_INTENTS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,51 +22,9 @@ pub struct NarrativeProposal {
     pub intents: Vec<ProposedIntent>,
 }
 
-// Short-lived parse DTO: keeping variants inline keeps the internally tagged
-// wire shape flat; the size difference costs nothing measurable here.
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", deny_unknown_fields)]
 pub enum ProposedIntent {
-    /// Floor preparation only, and first: names the floor's theme.
-    PrepareFloor {
-        theme: String,
-    },
-    /// Floor preparation only: turn a spare office into this affordance.
-    RequestAffordance {
-        affordance: String,
-    },
-    /// Floor preparation only: a readable note pointing to a secret.
-    PlaceClue {
-        secret: String,
-        location: String,
-        text: String,
-    },
-    IntroduceCharacter {
-        #[serde(rename = "ref")]
-        reference: String,
-        archetype: String,
-        tier: Tier,
-        name: String,
-        species: String,
-        appearance: String,
-        voice: String,
-        traits: Vec<String>,
-        public_motive: String,
-        private_motive: String,
-        /// Required for major characters.
-        short_goal: Option<String>,
-        long_goal: Option<String>,
-        faction: Option<String>,
-        location: String,
-    },
-    AddSecret {
-        #[serde(rename = "ref")]
-        reference: Option<String>,
-        subject: Option<String>,
-        statement: String,
-        known_by: Vec<String>,
-    },
     RevealFact {
         fact: String,
     },
@@ -79,11 +36,6 @@ pub enum ProposedIntent {
         from: String,
         to: String,
         delta: i8,
-    },
-    OpenThread {
-        #[serde(rename = "ref")]
-        reference: Option<String>,
-        stakes: String,
     },
     Dialogue {
         speaker: String,

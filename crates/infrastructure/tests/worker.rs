@@ -63,6 +63,12 @@ fn session(seed: u64) -> GameSession<SqliteJournal> {
     GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign")
 }
 
+/// A dialogue with the authored clerk.
+fn talk(s: &GameSession<SqliteJournal>) -> NarrativePurpose {
+    let speaker = s.world().character_by_key("clerk").expect("clerk").id;
+    NarrativePurpose::Dialogue { speaker }
+}
+
 #[test]
 fn beats_complete_through_the_worker() {
     let mut s = session(21);
@@ -71,10 +77,7 @@ fn beats_complete_through_the_worker() {
         WorkerConfig::default(),
     )
     .expect("runtime");
-    for purpose in [
-        NarrativePurpose::FloorPreparation,
-        NarrativePurpose::Opening,
-    ] {
+    for purpose in [talk(&s), talk(&s)] {
         let mut beat = s.start_beat(purpose, BeatPolicy::default()).expect("start");
         let outcome = loop {
             w.submit(beat.request().clone());
@@ -89,7 +92,7 @@ fn beats_complete_through_the_worker() {
             "{outcome:?}"
         );
     }
-    assert!(!s.needs_floor_preparation());
+    assert_eq!(s.world().committed_request_count(), 2);
     assert_eq!(w.in_flight(), 0);
     s.verify_journal().expect("replays without a provider");
 }
@@ -110,7 +113,7 @@ fn slow_requests_time_out() {
     );
     let s = session(22);
     let mut s = s;
-    let req = s.begin_narrative(NarrativePurpose::Opening).expect("req");
+    let req = s.begin_narrative(talk(&s)).expect("req");
     w.submit(req);
     let d = w.recv_timeout(WAIT).expect("delivered");
     assert_eq!(d.response, Err(ProviderError::Timeout));
@@ -124,7 +127,7 @@ fn transient_failures_are_retried_within_bounds() {
     });
     let mut w = worker(Arc::clone(&probe), WorkerConfig::default());
     let mut s = session(23);
-    w.submit(s.begin_narrative(NarrativePurpose::Opening).expect("req"));
+    w.submit(s.begin_narrative(talk(&s)).expect("req"));
     assert!(w.recv_timeout(WAIT).expect("delivered").response.is_ok());
     assert_eq!(probe.calls.load(Ordering::SeqCst), 2);
 
@@ -134,7 +137,7 @@ fn transient_failures_are_retried_within_bounds() {
         ..Probe::default()
     });
     let mut w = worker(Arc::clone(&probe), WorkerConfig::default());
-    w.submit(s.begin_narrative(NarrativePurpose::Opening).expect("req"));
+    w.submit(s.begin_narrative(talk(&s)).expect("req"));
     assert!(matches!(
         w.recv_timeout(WAIT).expect("delivered").response,
         Err(ProviderError::Unavailable(_))
@@ -157,7 +160,7 @@ fn concurrency_is_capped() {
     );
     let mut s = session(24);
     for _ in 0..5 {
-        w.submit(s.begin_narrative(NarrativePurpose::Opening).expect("req"));
+        w.submit(s.begin_narrative(talk(&s)).expect("req"));
     }
     for _ in 0..5 {
         assert!(w.recv_timeout(WAIT).is_some());
@@ -174,13 +177,13 @@ fn aborted_requests_are_never_delivered() {
     });
     let mut w = worker(Arc::clone(&probe), WorkerConfig::default());
     let mut s = session(25);
-    let req = s.begin_narrative(NarrativePurpose::Opening).expect("req");
+    let req = s.begin_narrative(talk(&s)).expect("req");
     let id = req.request_id.clone();
     w.submit(req);
     w.abort(&id);
     assert_eq!(w.in_flight(), 0);
     assert!(w.recv_timeout(Duration::from_millis(400)).is_none());
     // Dropping the worker with work in flight returns promptly.
-    w.submit(s.begin_narrative(NarrativePurpose::Opening).expect("req"));
+    w.submit(s.begin_narrative(talk(&s)).expect("req"));
     drop(w);
 }

@@ -26,7 +26,7 @@ pub mod simulation;
 pub mod world;
 
 pub use character::{
-    ActionPolicy, Character, CharacterSpec, Identity, LifecycleStatus, Mechanics, Psychology, Tier,
+    ActionPolicy, Character, Identity, LifecycleStatus, Mechanics, Psychology, Tier,
 };
 pub use command::{
     CharRef, Command, FactRef, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef,

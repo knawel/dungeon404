@@ -12,28 +12,6 @@ fn rid(s: &str) -> RequestId {
     RequestId::parse(s).expect("valid request id")
 }
 
-fn spec(name: &str, archetype: &str, location: u32) -> CharacterSpec {
-    CharacterSpec {
-        archetype: ArchetypeId::new(archetype),
-        tier: Tier::Minor,
-        identity: Identity {
-            name: name.into(),
-            species: "human".into(),
-            appearance: "Ink-stained cuffs and a lanyard of expired badges.".into(),
-            voice: "clipped, apologetic".into(),
-        },
-        psychology: Psychology {
-            traits: vec!["meticulous".into(), "tired".into()],
-            public_motive: "Process every arrival before the shift ends.".into(),
-            private_motive: "Find out who signed the acquisition order.".into(),
-            short_goal: None,
-            long_goal: None,
-        },
-        faction: Some(FactionId::new(2)),
-        location: LocationRef::Id(LocationId::new(location)),
-    }
-}
-
 fn batch(world: &World, id: &str, commands: Vec<NarrativeCommand>) -> Command {
     Command::Narrative(NarrativeBatch {
         request_id: rid(id),
@@ -47,37 +25,31 @@ fn temp(s: &str) -> TempRef {
     TempRef(s.into())
 }
 
-fn introduce_clerk(world: &mut World) -> CharacterId {
+/// Commit a hidden fact about the authored clerk and a line of dialogue.
+fn clerk_batch(world: &mut World) -> CharacterId {
+    let clerk = common::cast(world, "clerk");
     let cmd = batch(
         world,
         "intro-1",
         vec![
-            NarrativeCommand::IntroduceCharacter {
-                temp: temp("@clerk"),
-                spec: Box::new(spec("Wendel Ashgrove", "clerk", 1)),
-            },
             NarrativeCommand::CommitFact {
                 temp: Some(temp("@secret")),
-                subject: Some(CharRef::Temp(temp("@clerk"))),
-                statement: "Wendel stamped the acquisition order without reading it.".into(),
+                subject: Some(CharRef::Id(clerk)),
+                statement: "She stamped the acquisition order without reading it.".into(),
                 visibility: Visibility::Hidden,
-                known_by: vec![CharRef::Temp(temp("@clerk"))],
+                known_by: vec![CharRef::Id(clerk)],
+            },
+            NarrativeCommand::RevealFactToPlayer {
+                fact: FactRef::Temp(temp("@secret")),
             },
             NarrativeCommand::Dialogue {
-                speaker: CharRef::Temp(temp("@clerk")),
+                speaker: CharRef::Id(clerk),
                 line: "Next. Form 404-B, in triplicate.".into(),
             },
         ],
     );
-    let committed = world.execute(&cmd).expect("valid batch");
-    committed
-        .events
-        .iter()
-        .find_map(|e| match e {
-            DomainEvent::CharacterIntroduced { character, .. } => Some(character.id),
-            _ => None,
-        })
-        .expect("character introduced")
+    world.execute(&cmd).expect("valid batch");
+    clerk
 }
 
 #[test]
@@ -141,7 +113,7 @@ fn hazards_hurt_without_a_roll() {
 #[test]
 fn pathfinding_reaches_characters_on_generated_floors() {
     for seed in 0..30 {
-        let mut w = common::prepared_campaign(seed);
+        let mut w = common::campaign(seed);
         for _ in 0..200 {
             let target = w.characters().next().expect("drone").position;
             let Some(dir) = w.step_toward_adjacent(target) else {
@@ -161,24 +133,20 @@ fn pathfinding_reaches_characters_on_generated_floors() {
 
 #[test]
 fn narrative_batch_allocates_ids_and_resolves_temps() {
-    let mut w = World::new_test_campaign(3);
-    let id = introduce_clerk(&mut w);
-    let clerk = w.character(id).expect("committed");
-    assert_eq!(clerk.tier, Tier::Minor);
-    assert_eq!(clerk.mechanics.max_hp, 10, "stats come from the archetype");
-    let fact = w.facts().next().expect("fact");
+    let mut w = common::campaign(3);
+    let facts = w.facts().count();
+    let id = clerk_batch(&mut w);
+    assert_eq!(w.facts().count(), facts + 1);
+    let fact = w.facts().next_back().expect("fact");
     assert_eq!(fact.subject, Some(id));
     assert!(fact.known_by.contains(&id));
-    assert!(
-        !w.player_knows(fact.id),
-        "hidden facts are not player knowledge"
-    );
+    assert!(w.player_knows(fact.id), "the temp resolved to the new fact");
     assert!(w.is_request_committed(&rid("intro-1")));
 }
 
 #[test]
 fn stale_and_duplicate_batches_are_rejected() {
-    let mut w = World::new_test_campaign(3);
+    let mut w = common::campaign(3);
     let stale = batch(&w, "late", vec![]);
     w.execute(&Command::Player(PlayerCommand::Wait))
         .expect("wait");
@@ -187,7 +155,7 @@ fn stale_and_duplicate_batches_are_rejected() {
         Err(DomainError::StaleRevision { .. })
     ));
 
-    introduce_clerk(&mut w);
+    clerk_batch(&mut w);
     let again = batch(&w, "intro-1", vec![]);
     assert_eq!(
         w.execute(&again),
@@ -197,15 +165,16 @@ fn stale_and_duplicate_batches_are_rejected() {
 
 #[test]
 fn invalid_command_rolls_back_whole_batch() {
-    let mut w = World::new_test_campaign(3);
+    let mut w = common::campaign(3);
     let before = w.state_hash().ok();
+    let clerk = common::cast(&w, "clerk");
     let cmd = batch(
         &w,
         "bad",
         vec![
-            NarrativeCommand::IntroduceCharacter {
-                temp: temp("@a"),
-                spec: Box::new(spec("Ok Person", "clerk", 1)),
+            NarrativeCommand::Dialogue {
+                speaker: CharRef::Id(clerk),
+                line: "Hello".into(),
             },
             NarrativeCommand::Dialogue {
                 speaker: CharRef::Temp(temp("@missing")),
@@ -218,51 +187,11 @@ fn invalid_command_rolls_back_whole_batch() {
         Err(DomainError::UnresolvedRef(_))
     ));
     assert_eq!(w.state_hash().ok(), before);
-    assert_eq!(w.characters().count(), 1);
 }
 
 #[test]
-fn narrative_cannot_introduce_generic_or_unknown_archetypes() {
+fn presentation_text_is_clean() {
     let mut w = World::new_test_campaign(3);
-    for (arch, tier) in [
-        ("maintenance_drone", Tier::Minor),
-        ("dragon", Tier::Minor),
-        ("clerk", Tier::Central),
-    ] {
-        let mut s = spec("Someone", arch, 1);
-        s.tier = tier;
-        let cmd = batch(
-            &w,
-            "x",
-            vec![NarrativeCommand::IntroduceCharacter {
-                temp: temp("@x"),
-                spec: Box::new(s),
-            }],
-        );
-        assert!(
-            matches!(w.execute(&cmd), Err(DomainError::InvalidNarrative(_))),
-            "{arch}"
-        );
-    }
-}
-
-#[test]
-fn names_are_unique_and_text_is_clean() {
-    let mut w = World::new_test_campaign(3);
-    introduce_clerk(&mut w);
-    let dup = batch(
-        &w,
-        "dup",
-        vec![NarrativeCommand::IntroduceCharacter {
-            temp: temp("@b"),
-            spec: Box::new(spec("wendel ashgrove", "guard", 4)),
-        }],
-    );
-    assert!(matches!(
-        w.execute(&dup),
-        Err(DomainError::InvalidNarrative(_))
-    ));
-
     let mut evil = batch(&w, "evil", vec![]);
     if let Command::Narrative(b) = &mut evil {
         b.presentation = "\u{1b}[2Jgotcha".into();
@@ -292,8 +221,8 @@ fn thread_budget_is_enforced() {
 
 #[test]
 fn relationships_are_directional_and_bounded() {
-    let mut w = World::new_test_campaign(3);
-    let id = introduce_clerk(&mut w);
+    let mut w = common::campaign(3);
+    let id = common::cast(&w, "clerk");
     let adjust = |w: &World, req: &str, delta: i8| {
         batch(
             w,
@@ -318,14 +247,12 @@ fn relationships_are_directional_and_bounded() {
 
 #[test]
 fn talking_counts_interactions() {
-    let mut w = World::new_test_campaign(3);
-    let id = introduce_clerk(&mut w);
+    let mut w = common::campaign(3);
+    let id = common::cast(&w, "clerk");
     let pos = w.character(id).expect("clerk").position;
-    // Clerk is placed at the first free lobby cell (1,1); player is at (2,2).
-    assert_eq!(pos, Pos::new(1, 1));
     let talk = Command::Player(PlayerCommand::Talk { target: id });
     assert_eq!(w.execute(&talk), Err(DomainError::NotAdjacent(id)));
-    w.execute(&mv(Direction::North)).expect("move to (2,1)");
+    common::goto(&mut w, pos, true);
     let c = w.execute(&talk).expect("adjacent");
     assert!(
         c.events
@@ -399,7 +326,6 @@ fn death_is_canonical() {
 #[test]
 fn snapshot_round_trip_resumes_identically() {
     let mut a = World::new_test_campaign(9);
-    introduce_clerk(&mut a);
     for _ in 0..3 {
         a.execute(&Command::Player(PlayerCommand::Wait))
             .expect("wait");

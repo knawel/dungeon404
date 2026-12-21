@@ -13,9 +13,10 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::character::{ActionPolicy, Tier};
+use crate::character::{ActionPolicy, Identity, Psychology, Tier};
 use crate::item::{ItemKind, ItemTemplate};
 use crate::map::Affordance;
+use crate::quest::RewardTier;
 
 /// Raw text of each content file, by path relative to `content/`.
 #[derive(Debug, Clone, Copy)]
@@ -81,8 +82,6 @@ pub struct FactionDef {
 pub struct Archetype {
     pub key: String,
     pub label: String,
-    /// Tiers that may be created from this archetype by narrative commands.
-    pub narrative_tiers: Vec<Tier>,
     pub max_hp: u16,
     pub attack_bonus: u8,
     pub armor: u8,
@@ -119,6 +118,87 @@ pub struct Rules {
     pub limits: Limits,
 }
 
+/// Seeded layout bounds for a floor.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LayoutDef {
+    pub width: u16,
+    pub height: u16,
+    pub min_rooms: u8,
+    pub max_rooms: u8,
+    pub hazards: u8,
+    /// Rooms that must exist besides the lobby and checkpoint.
+    pub required_rooms: Vec<Affordance>,
+}
+
+/// The floor boss: a hostile authored character.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BossDef {
+    pub key: String,
+    pub archetype: String,
+    pub room: Affordance,
+    pub name: String,
+    pub species: String,
+    pub appearance: String,
+    pub voice: String,
+}
+
+/// An authored, named character of a floor.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CastDef {
+    /// Stable content key; dialogue and quests refer to it.
+    pub key: String,
+    pub archetype: String,
+    pub tier: Tier,
+    pub room: Affordance,
+    /// Overrides the archetype's default faction.
+    #[serde(default)]
+    pub faction: Option<String>,
+    pub identity: Identity,
+    pub psychology: Psychology,
+}
+
+/// A hidden fact committed at genesis.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecretDef {
+    pub key: String,
+    /// Cast key of the character the secret is about.
+    #[serde(default)]
+    pub subject: Option<String>,
+    pub statement: String,
+    /// Cast keys of characters who know it.
+    #[serde(default)]
+    pub known_by: Vec<String>,
+}
+
+/// A readable note that reveals a secret.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClueDef {
+    pub secret: String,
+    pub room: Affordance,
+    pub text: String,
+}
+
+/// A retrieve quest offered at genesis.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestDef {
+    pub key: String,
+    /// Cast key of the giver.
+    pub giver: String,
+    /// Quest-target item template, placed by the engine in `room`.
+    pub item: String,
+    pub room: Affordance,
+    pub reward: RewardTier,
+    /// The floor's main quest (exactly one).
+    #[serde(default)]
+    pub main: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FloorDef {
@@ -135,10 +215,27 @@ pub struct FloorDef {
     pub reward_budget: u32,
     /// Item template that carries clues.
     pub clue_template: String,
-    /// One cast member per archetype slot.
-    pub cast_slots: Vec<String>,
-    /// Exactly this many cast members are major.
-    pub majors: usize,
+    pub layout: LayoutDef,
+    pub boss: BossDef,
+    pub cast: Vec<CastDef>,
+    #[serde(default, rename = "secret")]
+    pub secrets: Vec<SecretDef>,
+    #[serde(default, rename = "clue")]
+    pub clues: Vec<ClueDef>,
+    #[serde(default, rename = "quest")]
+    pub quests: Vec<QuestDef>,
+}
+
+impl FloorDef {
+    pub fn cast_member(&self, key: &str) -> Option<&CastDef> {
+        self.cast.iter().find(|c| c.key == key)
+    }
+
+    /// Rooms every generated layout of this floor contains.
+    pub fn has_room(&self, room: Affordance) -> bool {
+        matches!(room, Affordance::Lobby | Affordance::Checkpoint)
+            || self.layout.required_rooms.contains(&room)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -286,46 +383,135 @@ impl Catalog {
     fn validate_floor(&self) -> Result<(), ContentError> {
         let f = &self.floor;
         let owner = "floors/intake";
+        let bad = |msg: String| Err(ContentError::Invalid(format!("{owner}: {msg}")));
         let pass = self.require_item(owner, &f.exit_pass)?;
         if pass.quest_target || pass.kind != ItemKind::Key {
-            return Err(ContentError::Invalid(format!(
-                "{owner}: exit pass {} must be a key that is not a quest target",
+            return bad(format!(
+                "exit pass {} must be a key that is not a quest target",
                 f.exit_pass
-            )));
+            ));
         }
         for key in &f.genesis_items {
             self.require_item(owner, key)?;
         }
         if self.require_item(owner, &f.clue_template)?.kind != ItemKind::Note {
-            return Err(ContentError::Invalid(format!(
-                "{owner}: clue template {} must be a note",
-                f.clue_template
-            )));
+            return bad(format!("clue template {} must be a note", f.clue_template));
+        }
+        if !f.has_room(f.enemy_spawn) {
+            return bad(format!(
+                "enemy spawn {} is not a floor room",
+                f.enemy_spawn.key()
+            ));
         }
         let enemy = self.require_archetype(owner, &f.enemy)?;
         if enemy.policy != ActionPolicy::HostileMelee {
-            return Err(ContentError::Invalid(format!(
-                "{owner}: enemy {} must be hostile",
-                f.enemy
-            )));
+            return bad(format!("enemy {} must be hostile", f.enemy));
         }
-        unique("cast slot", f.cast_slots.iter().map(String::as_str))?;
-        for slot in &f.cast_slots {
-            let a = self.require_archetype(owner, slot)?;
-            if !a.narrative_tiers.contains(&Tier::Major)
-                || !a.narrative_tiers.contains(&Tier::Minor)
-            {
-                return Err(ContentError::Invalid(format!(
-                    "{owner}: cast slot {slot} must allow major and minor tiers"
-                )));
+
+        let l = &f.layout;
+        unique("required room", l.required_rooms.iter().map(|a| a.key()))?;
+        if l.required_rooms.iter().any(|a| !a.is_requestable())
+            || usize::from(l.min_rooms) < l.required_rooms.len() + 2
+            || l.max_rooms < l.min_rooms
+            || l.width < 20
+            || l.height < 12
+        {
+            return bad("unsatisfiable layout".into());
+        }
+
+        let b = &f.boss;
+        let boss = self.require_archetype(owner, &b.archetype)?;
+        if boss.policy != ActionPolicy::HostileMelee {
+            return bad(format!("boss {} must be hostile", b.archetype));
+        }
+        if !f.has_room(b.room) {
+            return bad(format!("boss room {} is not a floor room", b.room.key()));
+        }
+
+        unique(
+            "character",
+            f.cast
+                .iter()
+                .map(|c| c.key.as_str())
+                .chain(std::iter::once(b.key.as_str())),
+        )?;
+        for c in &f.cast {
+            let a = self.require_archetype(&c.key, &c.archetype)?;
+            if a.policy != ActionPolicy::Passive {
+                return bad(format!("cast member {} must be passive", c.key));
+            }
+            if !matches!(c.tier, Tier::Major | Tier::Minor) {
+                return bad(format!("cast member {} must be major or minor", c.key));
+            }
+            if !f.has_room(c.room) {
+                return bad(format!("{} stands in a room the floor lacks", c.key));
+            }
+            if let Some(fac) = &c.faction {
+                self.require_faction(&c.key, fac)?;
+            }
+            let p = &c.psychology;
+            if !(2..=4).contains(&p.traits.len()) {
+                return bad(format!("{} needs 2-4 traits", c.key));
+            }
+            if c.tier == Tier::Major && (p.short_goal.is_none() || p.long_goal.is_none()) {
+                return bad(format!("major {} needs short and long goals", c.key));
             }
         }
-        if f.majors > f.cast_slots.len() {
-            return Err(ContentError::Invalid(format!(
-                "{owner}: more majors than cast slots"
-            )));
+
+        unique("secret", f.secrets.iter().map(|s| s.key.as_str()))?;
+        for s in &f.secrets {
+            for who in s.subject.iter().chain(&s.known_by) {
+                self.require_cast(&s.key, who)?;
+            }
+        }
+        for c in &f.clues {
+            if !f.secrets.iter().any(|s| s.key == c.secret) {
+                return Err(ContentError::UnknownRef {
+                    owner: "clue".into(),
+                    kind: "secret",
+                    key: c.secret.clone(),
+                });
+            }
+            if !f.has_room(c.room) {
+                return bad(format!(
+                    "clue for {} is in a room the floor lacks",
+                    c.secret
+                ));
+            }
+        }
+
+        unique("quest", f.quests.iter().map(|q| q.key.as_str()))?;
+        unique("quest giver", f.quests.iter().map(|q| q.giver.as_str()))?;
+        if f.quests.iter().filter(|q| q.main).count() != 1 {
+            return bad("exactly one quest must be the main quest".into());
+        }
+        if f.quests.len() > self.rules.limits.max_active_quests {
+            return bad("more quests than may be active at once".into());
+        }
+        let total: u32 = f.quests.iter().map(|q| q.reward.xp()).sum();
+        if total > f.reward_budget {
+            return bad(format!("quest rewards {total} exceed the budget"));
+        }
+        for q in &f.quests {
+            self.require_cast(&q.key, &q.giver)?;
+            if !self.require_item(&q.key, &q.item)?.quest_target {
+                return bad(format!("quest {} item is not a quest target", q.key));
+            }
+            if !f.has_room(q.room) {
+                return bad(format!("quest {} item is in a room the floor lacks", q.key));
+            }
         }
         Ok(())
+    }
+
+    fn require_cast(&self, owner: &str, key: &str) -> Result<&CastDef, ContentError> {
+        self.floor
+            .cast_member(key)
+            .ok_or_else(|| ContentError::UnknownRef {
+                owner: owner.to_owned(),
+                kind: "cast member",
+                key: key.to_owned(),
+            })
     }
 
     fn require_item(&self, owner: &str, key: &str) -> Result<&ItemTemplate, ContentError> {
@@ -386,7 +572,8 @@ mod tests {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
         assert_eq!(c.items.len(), 11);
         assert_eq!(c.factions.len(), 2);
-        assert_eq!(c.floor.cast_slots.len(), 5);
+        assert_eq!(c.floor.cast.len(), 5);
+        assert_eq!(c.floor.quests.iter().filter(|q| q.main).count(), 1);
     }
 
     #[test]
@@ -415,6 +602,20 @@ mod tests {
         Box::leak(s.into_boxed_str())
     }
 
+    /// The embedded floor with one text replacement (which must apply).
+    fn floor_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
+        assert!(EMBEDDED.floor.contains(from), "{from}");
+        with(|s| s.floor = leak(EMBEDDED.floor.replacen(from, to, 1)))
+    }
+
+    fn is_invalid(r: &Result<Catalog, ContentError>) -> bool {
+        matches!(r, Err(ContentError::Invalid(_)))
+    }
+
+    fn unknown(r: &Result<Catalog, ContentError>, what: &str) -> bool {
+        matches!(r, Err(ContentError::UnknownRef { kind, .. }) if *kind == what)
+    }
+
     #[test]
     fn rejects_unknown_fields() {
         let r = with(|s| s.rules = leak(format!("{}\nsurprise = 1\n", EMBEDDED.rules)));
@@ -432,20 +633,26 @@ mod tests {
                 key: "memo".into()
             })
         );
+        let r = floor_with("key = \"broker\"", "key = \"clerk\"");
+        assert!(
+            matches!(
+                r,
+                Err(ContentError::Duplicate {
+                    kind: "character",
+                    ..
+                })
+            ),
+            "{r:?}"
+        );
     }
 
     #[test]
     fn rejects_broken_references() {
-        let r = with(|s| {
-            s.floor = leak(EMBEDDED.floor.replace(
-                "exit_pass = \"checkpoint_pass\"",
-                "exit_pass = \"golden_ticket\"",
-            ));
-        });
-        assert!(
-            matches!(r, Err(ContentError::UnknownRef { kind: "item", .. })),
-            "{r:?}"
+        let r = floor_with(
+            "exit_pass = \"checkpoint_pass\"",
+            "exit_pass = \"golden_ticket\"",
         );
+        assert!(unknown(&r, "item"), "{r:?}");
 
         let r = with(|s| {
             s.archetypes = leak(
@@ -454,48 +661,48 @@ mod tests {
                     .replace("\"maintenance_collective\"", "\"night_shift\""),
             );
         });
-        assert!(
-            matches!(
-                r,
-                Err(ContentError::UnknownRef {
-                    kind: "faction",
-                    ..
-                })
-            ),
-            "{r:?}"
-        );
+        assert!(unknown(&r, "faction"), "{r:?}");
 
-        let r = with(|s| s.floor = leak(EMBEDDED.floor.replace("\"broker\"]", "\"wizard\"]")));
-        assert!(
-            matches!(
-                r,
-                Err(ContentError::UnknownRef {
-                    kind: "archetype",
-                    ..
-                })
-            ),
-            "{r:?}"
-        );
+        let r = floor_with("archetype = \"broker\"", "archetype = \"wizard\"");
+        assert!(unknown(&r, "archetype"), "{r:?}");
+
+        let r = floor_with("giver = \"technician\"", "giver = \"ghost\"");
+        assert!(unknown(&r, "cast member"), "{r:?}");
+
+        let r = floor_with("secret = \"prisk_quota\"", "secret = \"nothing\"");
+        assert!(unknown(&r, "secret"), "{r:?}");
     }
 
     #[test]
     fn rejects_semantic_errors() {
-        let r = with(|s| {
-            s.floor = leak(
-                EMBEDDED
-                    .floor
-                    .replace("clue_template = \"memo\"", "clue_template = \"ration_bar\""),
-            );
-        });
-        assert!(matches!(r, Err(ContentError::Invalid(_))), "{r:?}");
-
-        let r = with(|s| {
-            s.floor = leak(
-                EMBEDDED
-                    .floor
-                    .replace("enemy = \"maintenance_drone\"", "enemy = \"clerk\""),
-            );
-        });
-        assert!(matches!(r, Err(ContentError::Invalid(_))), "{r:?}");
+        // Clue template must be a note.
+        let r = floor_with("clue_template = \"memo\"", "clue_template = \"ration_bar\"");
+        assert!(is_invalid(&r), "{r:?}");
+        // The floor enemy and the boss must be hostile.
+        let r = floor_with("enemy = \"maintenance_drone\"", "enemy = \"clerk\"");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = floor_with("archetype = \"intake_supervisor\"", "archetype = \"clerk\"");
+        assert!(is_invalid(&r), "{r:?}");
+        // Cast members must be passive.
+        let r = floor_with(
+            "archetype = \"broker\"",
+            "archetype = \"maintenance_drone\"",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // Exactly one main quest.
+        let r = floor_with("reward = \"minor\"", "reward = \"minor\"\nmain = true");
+        assert!(is_invalid(&r), "{r:?}");
+        // A room the layout does not guarantee.
+        let r = floor_with("room = \"storage\"", "room = \"vault\"");
+        assert!(is_invalid(&r), "{r:?}");
+        // Rewards above the floor budget.
+        let r = floor_with("reward_budget = 100", "reward_budget = 20");
+        assert!(is_invalid(&r), "{r:?}");
+        // A major character without goals.
+        let r = floor_with(
+            "short_goal = \"Recover her audit ledger before anyone else reads it.\"\n",
+            "",
+        );
+        assert!(is_invalid(&r), "{r:?}");
     }
 }

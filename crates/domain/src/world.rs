@@ -31,8 +31,6 @@ use crate::rng::{RngStream, StreamKind};
 /// narrative layer already checked.
 pub mod limits {
     pub const MAX_BATCH_COMMANDS: usize = 12;
-    /// A floor package carries the whole cast, secrets, clues and a quest.
-    pub const MAX_PACKAGE_COMMANDS: usize = 24;
     pub const MAX_OPEN_THREADS: usize = 2;
     pub const MAX_NAME: usize = 40;
     pub const MAX_SHORT_TEXT: usize = 80;
@@ -40,11 +38,11 @@ pub mod limits {
     pub const MAX_STATEMENT: usize = 280;
     pub const MAX_LINE: usize = 400;
     pub const MAX_PRESENTATION: usize = 800;
-    pub const MIN_TRAITS: usize = 2;
-    pub const MAX_TRAITS: usize = 4;
     pub const MAX_RELATIONSHIP_DELTA: i8 = 3;
     /// Hostile enemies notice the player within this Manhattan distance.
     pub const ENEMY_SIGHT: u32 = 8;
+    /// Layouts tried before genesis gives up on fitting the authored floor.
+    pub const GENESIS_ATTEMPTS: u32 = 16;
     /// Fixed damage for stepping on a hazard (no roll).
     pub const HAZARD_DAMAGE: u16 = 1;
 }
@@ -105,36 +103,63 @@ pub struct World {
     quests: BTreeMap<QuestId, Quest>,
     /// Item template the player must carry to leave the floor.
     exit_pass: String,
-    /// Set by an accepted floor package; nothing else happens before it.
-    floor_prepared: bool,
-    floor_theme: Option<String>,
     floor_completed: bool,
     rng_combat: RngStream,
 }
 
 impl World {
-    /// Deterministic campaign genesis: the first floor is generated from the
-    /// seed's map stream.
+    /// Deterministic campaign genesis: the first floor's layout is generated
+    /// from the seed's map stream, then its authored cast, boss, secrets,
+    /// clues and quests are placed. Genesis is not journaled; replay rebuilds
+    /// it from the seed and the content version.
     pub fn new_campaign(seed: u64) -> Result<Self, DomainError> {
-        let mut rng_map = RngStream::new(seed, StreamKind::MapGen);
-        let floor = crate::mapgen::generate(&mut rng_map, &crate::mapgen::FloorSpec::intake())?;
-        Ok(Self::genesis(seed, floor.map, floor.start, rng_map))
+        Self::author_genesis(seed).map(|(world, _)| world)
     }
 
-    /// Genesis on the small authored layout, already counted as prepared
-    /// (no cast). For rule tests that need fixed positions; never used for
-    /// campaigns.
+    /// How many layouts genesis discarded for `seed` before the authored
+    /// floor fit (diagnostics for content authors and tests).
+    #[doc(hidden)]
+    pub fn discarded_layouts(seed: u64) -> Result<u32, DomainError> {
+        Self::author_genesis(seed).map(|(_, discarded)| discarded)
+    }
+
+    /// A layout whose rooms cannot hold the authored floor solvably is
+    /// discarded; the next attempt continues the same map stream, so the
+    /// result stays a pure function of the seed.
+    fn author_genesis(seed: u64) -> Result<(Self, u32), DomainError> {
+        let mut rng_map = RngStream::new(seed, StreamKind::MapGen);
+        let spec = crate::mapgen::FloorSpec::from_layout(&content::floor().layout);
+        let mut last = None;
+        for attempt in 0..limits::GENESIS_ATTEMPTS {
+            let floor = crate::mapgen::generate(&mut rng_map, &spec)?;
+            let mut world = Self::genesis(seed, floor.map, floor.start, rng_map);
+            let mut tx = Tx {
+                world: &mut world,
+                events: Vec::new(),
+                temps: BTreeMap::new(),
+            };
+            match tx.author_floor(content::floor()) {
+                Ok(()) => return Ok((world, attempt)),
+                Err(e) => {
+                    rng_map = world.rng_map;
+                    last = Some(e);
+                }
+            }
+        }
+        Err(last.unwrap_or_else(|| DomainError::Corrupt("no genesis attempt".into())))
+    }
+
+    /// Genesis on the small authored layout, without the authored cast. For
+    /// rule tests that need fixed positions; never used for campaigns.
     #[doc(hidden)]
     pub fn new_test_campaign(seed: u64) -> Self {
         let rng_map = RngStream::new(seed, StreamKind::MapGen);
-        let mut world = Self::genesis(
+        Self::genesis(
             seed,
             content::test_floor(),
             content::TEST_PLAYER_START,
             rng_map,
-        );
-        world.floor_prepared = true;
-        world
+        )
     }
 
     fn genesis(seed: u64, map: Map, start: Pos, mut rng_map: RngStream) -> Self {
@@ -171,6 +196,7 @@ impl World {
                     id,
                     Character {
                         id,
+                        key: None,
                         archetype: ArchetypeId::new(drone.key.as_str()),
                         tier: Tier::Generic,
                         status: LifecycleStatus::Alive,
@@ -220,8 +246,6 @@ impl World {
             items,
             quests: BTreeMap::new(),
             exit_pass: content::floor().exit_pass.clone(),
-            floor_prepared: false,
-            floor_theme: None,
             floor_completed: false,
             rng_combat: RngStream::new(seed, StreamKind::Combat),
         }
@@ -234,7 +258,6 @@ impl World {
             world: &mut next,
             events: Vec::new(),
             temps: BTreeMap::new(),
-            package: None,
         };
         match command {
             Command::Player(c) => tx.player(c)?,
@@ -350,28 +373,17 @@ impl World {
     pub fn is_floor_completed(&self) -> bool {
         self.floor_completed
     }
-    pub fn is_floor_prepared(&self) -> bool {
-        self.floor_prepared
+    /// The living character with this content key.
+    pub fn character_by_key(&self, key: &str) -> Option<&Character> {
+        self.characters
+            .values()
+            .find(|c| c.key.as_deref() == Some(key))
     }
-    pub fn floor_theme(&self) -> Option<&str> {
-        self.floor_theme.as_deref()
+
+    pub fn quest_by_key(&self, key: &str) -> Option<&Quest> {
+        self.quests.values().find(|q| q.key.as_deref() == Some(key))
     }
-    /// The spare office a request for `affordance` would turn into, if any:
-    /// the lowest-numbered generated office other than the required one.
-    pub fn room_for_affordance(&self, affordance: Affordance) -> Option<LocationId> {
-        if !affordance.is_requestable() || affordance == Affordance::Office {
-            return None;
-        }
-        if self.map.location_by_affordance(affordance).is_some() {
-            return None;
-        }
-        self.map
-            .locations()
-            .iter()
-            .find(|l| l.affordance == Affordance::Office && l.key != Affordance::Office.key())
-            .map(|l| l.id)
-    }
-    /// Whether the exit condition currently holds.
+
     pub fn exit_unlocked(&self) -> bool {
         self.inventory().any(|i| i.template == self.exit_pass)
     }
@@ -394,7 +406,13 @@ impl World {
         }
         self.map.first_step(
             from,
-            |p| p.is_adjacent(target) && self.is_free_for_walking(from, p),
+            // A goal cell must be empty: characters elsewhere only block
+            // the next step, but standing on one is impossible.
+            |p| {
+                p.is_adjacent(target)
+                    && self.is_free_for_walking(from, p)
+                    && self.living_character_at(p).is_none()
+            },
             |p| self.is_free_for_walking(from, p),
         )
     }
@@ -567,18 +585,6 @@ impl World {
                     .status = QuestStatus::Completed;
             }
             DomainEvent::FloorCompleted => self.floor_completed = true,
-            DomainEvent::FloorPrepared { theme } => {
-                self.floor_prepared = true;
-                self.floor_theme = Some(theme.clone());
-            }
-            DomainEvent::LocationRepurposed {
-                location,
-                affordance,
-            } => {
-                if !self.map.repurpose(*location, *affordance) {
-                    return Err(DomainError::Corrupt(format!("unknown location {location}")));
-                }
-            }
             DomainEvent::CluePlaced { item } => {
                 if self.items.contains_key(&item.id) {
                     return Err(DomainError::Corrupt("duplicate item".into()));
@@ -604,37 +610,6 @@ impl World {
             .get_mut(&id)
             .ok_or(DomainError::UnknownCharacter(id))
     }
-}
-
-/// Floor package rules: the cast fills every archetype slot exactly once,
-/// with the configured number of majors, and the floor offers at least one
-/// quest and one clue.
-fn check_package(p: &Package) -> Result<(), DomainError> {
-    let mut got: Vec<&str> = p.cast.iter().map(|(a, _)| a.as_str()).collect();
-    got.sort_unstable();
-    let slots = &content::floor().cast_slots;
-    let mut want: Vec<&str> = slots.iter().map(String::as_str).collect();
-    want.sort_unstable();
-    if got != want {
-        return Err(invalid(format!(
-            "the cast must fill the slots {} once each",
-            slots.join(", ")
-        )));
-    }
-    let majors = p.cast.iter().filter(|(_, t)| *t == Tier::Major).count();
-    if majors != content::floor().majors {
-        return Err(invalid(format!(
-            "the cast needs exactly {} major character(s), got {majors}",
-            content::floor().majors
-        )));
-    }
-    if p.quests == 0 {
-        return Err(invalid("a floor package needs a quest"));
-    }
-    if p.clues == 0 {
-        return Err(invalid("a floor package needs a clue"));
-    }
-    Ok(())
 }
 
 /// Free floor cells of rooms other than the lobby and checkpoint.
@@ -680,6 +655,10 @@ fn place_genesis_items(
     items
 }
 
+fn authored_archetype(key: &str) -> Result<&'static Archetype, DomainError> {
+    content::archetype(key).ok_or_else(|| DomainError::Corrupt(format!("unknown archetype {key}")))
+}
+
 fn mechanics_from(a: &Archetype) -> Mechanics {
     Mechanics {
         hp: a.max_hp,
@@ -698,7 +677,6 @@ fn next_key<K: Copy + Ord>(map: &BTreeMap<K, impl Sized>, get: impl Fn(K) -> u32
 
 #[derive(Debug, Clone, Copy)]
 enum Resolved {
-    Character(CharacterId),
     Fact(FactId),
     /// Quests are not referenced by later M1 commands; reserved like threads.
     Quest,
@@ -712,17 +690,6 @@ struct Tx<'w> {
     world: &'w mut World,
     events: Vec<DomainEvent>,
     temps: BTreeMap<TempRef, Resolved>,
-    /// Present while a floor package batch executes.
-    package: Option<Package>,
-}
-
-/// What a floor package has created so far, checked when the batch ends.
-#[derive(Debug, Default)]
-struct Package {
-    theme: String,
-    cast: Vec<(String, Tier)>,
-    quests: usize,
-    clues: usize,
 }
 
 struct CombatStats {
@@ -743,9 +710,6 @@ impl Tx<'_> {
     fn player(&mut self, command: &PlayerCommand) -> Result<(), DomainError> {
         if self.world.player.is_defeated() {
             return Err(DomainError::PlayerDefeated);
-        }
-        if !self.world.floor_prepared {
-            return Err(DomainError::FloorNotPrepared);
         }
         if self.world.floor_completed {
             return Err(DomainError::FloorCompleted);
@@ -1042,26 +1006,8 @@ impl Tx<'_> {
         if self.world.committed_requests.contains(&batch.request_id) {
             return Err(DomainError::DuplicateRequest(batch.request_id.clone()));
         }
-        let package = matches!(
-            batch.commands.first(),
-            Some(NarrativeCommand::PrepareFloor { .. })
-        );
-        if package && self.world.floor_prepared {
-            return Err(invalid("the floor is already prepared"));
-        }
-        if !package && !self.world.floor_prepared {
-            return Err(DomainError::FloorNotPrepared);
-        }
-        let max = if package {
-            limits::MAX_PACKAGE_COMMANDS
-        } else {
-            limits::MAX_BATCH_COMMANDS
-        };
-        if batch.commands.len() > max {
+        if batch.commands.len() > limits::MAX_BATCH_COMMANDS {
             return Err(invalid("too many commands in one batch"));
-        }
-        if package {
-            self.package = Some(Package::default());
         }
         // Presentation may be empty (e.g. a beat that is only dialogue).
         if !batch.presentation.is_empty() {
@@ -1075,17 +1021,8 @@ impl Tx<'_> {
             revision: self.world.revision.next()?,
             request: Some(batch.request_id.clone()),
         };
-        for (n, command) in batch.commands.iter().enumerate() {
-            if n > 0 && matches!(command, NarrativeCommand::PrepareFloor { .. }) {
-                return Err(invalid("prepare_floor must come first"));
-            }
+        for command in &batch.commands {
             self.narrative_command(command, &provenance)?;
-        }
-        if let Some(package) = self.package.take() {
-            check_package(&package)?;
-            self.emit(DomainEvent::FloorPrepared {
-                theme: package.theme,
-            })?;
         }
         self.emit(DomainEvent::NarrativePresented {
             request: batch.request_id.clone(),
@@ -1099,158 +1036,6 @@ impl Tx<'_> {
         provenance: &Provenance,
     ) -> Result<(), DomainError> {
         match command {
-            NarrativeCommand::PrepareFloor { theme } => {
-                check_text("theme", theme, limits::MAX_SHORT_TEXT)?;
-                let package = self
-                    .package
-                    .as_mut()
-                    .ok_or_else(|| invalid("prepare_floor must come first"))?;
-                package.theme = theme.clone();
-                Ok(())
-            }
-            NarrativeCommand::RequestAffordance { affordance } => {
-                self.require_package("request_affordance")?;
-                let location = self.world.room_for_affordance(*affordance).ok_or_else(|| {
-                    invalid(format!("no spare room can become a {}", affordance.key()))
-                })?;
-                self.emit(DomainEvent::LocationRepurposed {
-                    location,
-                    affordance: *affordance,
-                })
-            }
-            NarrativeCommand::PlaceClue {
-                fact,
-                location,
-                text,
-            } => {
-                self.require_package("place_clue")?;
-                let fact = self.resolve_fact(fact)?;
-                let hidden = self
-                    .world
-                    .fact(fact)
-                    .is_some_and(|f| f.visibility == Visibility::Hidden);
-                if !hidden || self.world.player_knows(fact) {
-                    return Err(invalid(format!(
-                        "a clue must point to a hidden fact, not {fact}"
-                    )));
-                }
-                check_text("clue", text, limits::MAX_STATEMENT)?;
-                let location = self.resolve_location(location)?;
-                let at = self.free_item_cell(location)?;
-                let id = next_key(&self.world.items, ItemId::get)
-                    .map(ItemId::new)
-                    .ok_or(DomainError::Overflow("item id"))?;
-                if let Some(p) = self.package.as_mut() {
-                    p.clues += 1;
-                }
-                self.emit(DomainEvent::CluePlaced {
-                    item: Item {
-                        id,
-                        template: content::floor().clue_template.clone(),
-                        location: ItemLocation::Floor { at },
-                        inscription: Some(Inscription {
-                            fact,
-                            text: text.clone(),
-                        }),
-                    },
-                })
-            }
-            NarrativeCommand::IntroduceCharacter { temp, spec } => {
-                self.claim_temp(temp)?;
-                let archetype = content::archetype(spec.archetype.as_str())
-                    .ok_or_else(|| invalid(format!("unknown archetype {}", spec.archetype)))?;
-                if !archetype.narrative_tiers.contains(&spec.tier) {
-                    return Err(invalid(format!(
-                        "archetype {} cannot be introduced as {:?}",
-                        archetype.key, spec.tier
-                    )));
-                }
-                let id = &spec.identity;
-                check_text("name", &id.name, limits::MAX_NAME)?;
-                check_text("species", &id.species, limits::MAX_SHORT_TEXT)?;
-                check_text("appearance", &id.appearance, limits::MAX_MOTIVE)?;
-                check_text("voice", &id.voice, limits::MAX_SHORT_TEXT)?;
-                let lower = id.name.trim().to_lowercase();
-                if self
-                    .world
-                    .characters
-                    .values()
-                    .any(|c| c.identity.name.trim().to_lowercase() == lower)
-                {
-                    return Err(invalid(format!("name {:?} is already taken", id.name)));
-                }
-                let psy = &spec.psychology;
-                if !(limits::MIN_TRAITS..=limits::MAX_TRAITS).contains(&psy.traits.len()) {
-                    return Err(invalid("a character needs 2-4 traits"));
-                }
-                for t in &psy.traits {
-                    check_text("trait", t, limits::MAX_SHORT_TEXT)?;
-                }
-                check_text("public motive", &psy.public_motive, limits::MAX_MOTIVE)?;
-                check_text("private motive", &psy.private_motive, limits::MAX_MOTIVE)?;
-                for goal in [&psy.short_goal, &psy.long_goal].into_iter().flatten() {
-                    check_text("goal", goal, limits::MAX_MOTIVE)?;
-                }
-                match spec.tier {
-                    Tier::Minor => {}
-                    Tier::Major => {
-                        self.require_package("a major character")?;
-                        if psy.short_goal.is_none() || psy.long_goal.is_none() {
-                            return Err(invalid("a major character needs short and long goals"));
-                        }
-                    }
-                    Tier::Central | Tier::Generic => {
-                        return Err(invalid(format!(
-                            "tier {:?} cannot be introduced",
-                            spec.tier
-                        )));
-                    }
-                }
-                if let Some(f) = spec.faction
-                    && !self.world.factions.contains_key(&f)
-                {
-                    return Err(invalid(format!("unknown faction {f}")));
-                }
-                let location = self.resolve_location(&spec.location)?;
-                // First free cell (stable order) where a standing character
-                // does not cut anything off.
-                let position = self
-                    .world
-                    .map
-                    .floor_cells(location)
-                    .into_iter()
-                    .find(|p| {
-                        *p != self.world.player.position
-                            && self.world.living_character_at(*p).is_none()
-                            && self.world.items_at(*p).next().is_none()
-                            && self.world.floor_solvable_with(Some(*p))
-                    })
-                    .ok_or_else(|| invalid(format!("no free space in {location}")))?;
-                if let Some(p) = self.package.as_mut() {
-                    p.cast.push((spec.archetype.to_string(), spec.tier));
-                }
-                let new_id = next_key(&self.world.characters, CharacterId::get)
-                    .map(CharacterId::new)
-                    .ok_or(DomainError::Overflow("character id"))?;
-                let character = Character {
-                    id: new_id,
-                    archetype: spec.archetype.clone(),
-                    tier: spec.tier,
-                    status: LifecycleStatus::Alive,
-                    profile_revision: 1,
-                    identity: spec.identity.clone(),
-                    psychology: Some(spec.psychology.clone()),
-                    mechanics: mechanics_from(archetype),
-                    faction: spec.faction,
-                    position,
-                    interactions: 0,
-                };
-                self.temps.insert(temp.clone(), Resolved::Character(new_id));
-                self.emit(DomainEvent::CharacterIntroduced {
-                    temp: temp.clone(),
-                    character: Box::new(character),
-                })
-            }
             NarrativeCommand::CommitFact {
                 temp,
                 subject,
@@ -1279,6 +1064,7 @@ impl Tx<'_> {
                 self.emit(DomainEvent::FactCommitted {
                     fact: Fact {
                         id,
+                        key: None,
                         subject,
                         statement: statement.clone(),
                         visibility: *visibility,
@@ -1377,10 +1163,8 @@ impl Tx<'_> {
                     self.claim_temp(t)?;
                 }
                 let location = self.resolve_location(location)?;
-                self.offer_quest(giver, item_template, location, *reward, provenance)?;
-                if let Some(p) = self.package.as_mut() {
-                    p.quests += 1;
-                }
+                let giver = self.resolve_char(giver, true)?;
+                self.offer_quest(None, giver, item_template, location, *reward, provenance)?;
                 if let Some(t) = temp {
                     self.temps.insert(t.clone(), Resolved::Quest);
                 }
@@ -1389,15 +1173,196 @@ impl Tx<'_> {
         }
     }
 
+    // ----- authored floor (genesis) ----------------------------------------
+
+    /// Place the floor's authored boss, cast, secrets, clues and quests.
+    /// Runs once at genesis; content validation guarantees the references,
+    /// and placement keeps the floor solvable or fails.
+    fn author_floor(&mut self, floor: &content::FloorDef) -> Result<(), DomainError> {
+        let provenance = Provenance {
+            revision: WorldRevision::GENESIS,
+            request: None,
+        };
+        let room = |w: &World, a: Affordance| {
+            w.map
+                .location_by_affordance(a)
+                .map(|l| l.id)
+                .ok_or_else(|| DomainError::Corrupt(format!("floor has no {}", a.key())))
+        };
+
+        let b = &floor.boss;
+        let archetype = authored_archetype(&b.archetype)?;
+        let location = room(self.world, b.room)?;
+        self.place_authored(
+            Some(&b.key),
+            archetype,
+            Tier::Major,
+            Identity {
+                name: b.name.clone(),
+                species: b.species.clone(),
+                appearance: b.appearance.clone(),
+                voice: b.voice.clone(),
+            },
+            None,
+            archetype.default_faction.as_deref(),
+            location,
+        )?;
+
+        for c in &floor.cast {
+            let archetype = authored_archetype(&c.archetype)?;
+            let location = room(self.world, c.room)?;
+            let faction = c
+                .faction
+                .as_deref()
+                .or(archetype.default_faction.as_deref());
+            self.place_authored(
+                Some(&c.key),
+                archetype,
+                c.tier,
+                c.identity.clone(),
+                Some(c.psychology.clone()),
+                faction,
+                location,
+            )?;
+        }
+
+        let by_key = |w: &World, key: &str| {
+            w.character_by_key(key)
+                .map(|c| c.id)
+                .ok_or_else(|| DomainError::Corrupt(format!("no cast member {key}")))
+        };
+        let mut secrets = BTreeMap::new();
+        for sdef in &floor.secrets {
+            let subject = sdef
+                .subject
+                .as_deref()
+                .map(|k| by_key(self.world, k))
+                .transpose()?;
+            let known_by = sdef
+                .known_by
+                .iter()
+                .map(|k| by_key(self.world, k))
+                .collect::<Result<BTreeSet<_>, _>>()?;
+            let id = next_key(&self.world.facts, FactId::get)
+                .map(FactId::new)
+                .ok_or(DomainError::Overflow("fact id"))?;
+            secrets.insert(sdef.key.as_str(), id);
+            self.emit(DomainEvent::FactCommitted {
+                fact: Fact {
+                    id,
+                    key: Some(sdef.key.clone()),
+                    subject,
+                    statement: sdef.statement.clone(),
+                    visibility: Visibility::Hidden,
+                    known_by,
+                    provenance: provenance.clone(),
+                },
+            })?;
+        }
+
+        for clue in &floor.clues {
+            let fact = *secrets
+                .get(clue.secret.as_str())
+                .ok_or_else(|| DomainError::Corrupt(format!("no secret {}", clue.secret)))?;
+            let location = room(self.world, clue.room)?;
+            let at = self.free_item_cell(location)?;
+            let id = next_key(&self.world.items, ItemId::get)
+                .map(ItemId::new)
+                .ok_or(DomainError::Overflow("item id"))?;
+            self.emit(DomainEvent::CluePlaced {
+                item: Item {
+                    id,
+                    template: floor.clue_template.clone(),
+                    location: ItemLocation::Floor { at },
+                    inscription: Some(Inscription {
+                        fact,
+                        text: clue.text.clone(),
+                    }),
+                },
+            })?;
+        }
+
+        for q in &floor.quests {
+            let giver = by_key(self.world, &q.giver)?;
+            let location = room(self.world, q.room)?;
+            self.offer_quest(
+                Some(&q.key),
+                giver,
+                &q.item,
+                location,
+                q.reward,
+                &provenance,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Put an authored character on the first free cell of `location` (stable
+    /// order) where standing there cuts nothing off.
+    #[allow(clippy::too_many_arguments)]
+    fn place_authored(
+        &mut self,
+        key: Option<&str>,
+        archetype: &Archetype,
+        tier: Tier,
+        identity: Identity,
+        psychology: Option<crate::character::Psychology>,
+        faction: Option<&str>,
+        location: LocationId,
+    ) -> Result<(), DomainError> {
+        let faction = faction
+            .map(|k| {
+                self.world
+                    .faction_by_key(k)
+                    .map(|f| f.id)
+                    .ok_or_else(|| DomainError::Corrupt(format!("unknown faction {k}")))
+            })
+            .transpose()?;
+        let hostile = archetype.policy != crate::character::ActionPolicy::Passive;
+        let position = self
+            .world
+            .map
+            .floor_cells(location)
+            .into_iter()
+            .find(|p| {
+                *p != self.world.player.position
+                    && self.world.living_character_at(*p).is_none()
+                    && self.world.items_at(*p).next().is_none()
+                    && (hostile || self.world.floor_solvable_with(Some(*p)))
+            })
+            .ok_or_else(|| DomainError::Corrupt(format!("no free space in {location}")))?;
+        let id = next_key(&self.world.characters, CharacterId::get)
+            .map(CharacterId::new)
+            .ok_or(DomainError::Overflow("character id"))?;
+        let character = Character {
+            id,
+            key: key.map(str::to_owned),
+            archetype: ArchetypeId::new(archetype.key.as_str()),
+            tier,
+            status: LifecycleStatus::Alive,
+            profile_revision: 1,
+            identity,
+            psychology,
+            mechanics: mechanics_from(archetype),
+            faction,
+            position,
+            interactions: 0,
+        };
+        self.emit(DomainEvent::CharacterIntroduced {
+            temp: TempRef(format!("@{}", key.unwrap_or("authored"))),
+            character: Box::new(character),
+        })
+    }
+
     fn offer_quest(
         &mut self,
-        giver: &CharRef,
+        key: Option<&str>,
+        giver: CharacterId,
         item_template: &str,
         location: LocationId,
         reward: crate::quest::RewardTier,
         provenance: &Provenance,
     ) -> Result<(), DomainError> {
-        let giver = self.resolve_char(giver, true)?;
         let g = self
             .world
             .character(giver)
@@ -1453,6 +1418,7 @@ impl Tx<'_> {
         self.emit(DomainEvent::QuestOffered {
             quest: Quest {
                 id: quest_id,
+                key: key.map(str::to_owned),
                 giver,
                 primitive: QuestPrimitive::Retrieve {
                     item: item_id,
@@ -1469,15 +1435,6 @@ impl Tx<'_> {
                 inscription: None,
             },
         })
-    }
-
-    fn require_package(&self, what: &str) -> Result<(), DomainError> {
-        if self.package.is_none() {
-            return Err(invalid(format!(
-                "{what} is only allowed in floor preparation"
-            )));
-        }
-        Ok(())
     }
 
     fn resolve_location(&self, r: &LocationRef) -> Result<LocationId, DomainError> {
@@ -1548,10 +1505,8 @@ impl Tx<'_> {
     fn resolve_char(&self, r: &CharRef, must_be_alive: bool) -> Result<CharacterId, DomainError> {
         let id = match r {
             CharRef::Id(id) => *id,
-            CharRef::Temp(t) => match self.temps.get(t) {
-                Some(Resolved::Character(id)) => *id,
-                _ => return Err(DomainError::UnresolvedRef(t.0.clone())),
-            },
+            // No command introduces characters any more (ADR 0005).
+            CharRef::Temp(t) => return Err(DomainError::UnresolvedRef(t.0.clone())),
         };
         let c = self
             .world

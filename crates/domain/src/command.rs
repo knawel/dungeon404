@@ -2,11 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::character::CharacterSpec;
 use crate::geometry::Direction;
 use crate::ids::{CharacterId, FactId, ItemId, LocationId, RequestId, WorldRevision};
 use crate::knowledge::Visibility;
-use crate::map::Affordance;
 use crate::quest::RewardTier;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,25 +78,6 @@ pub enum PartyRef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
 pub enum NarrativeCommand {
-    /// Starts a floor package. Must be the first command of its batch; the
-    /// whole batch is then checked against the floor package rules.
-    PrepareFloor {
-        theme: String,
-    },
-    /// Package only: turn a spare office into a requestable affordance.
-    RequestAffordance {
-        affordance: Affordance,
-    },
-    /// Package only: place a note whose text points to a hidden fact.
-    PlaceClue {
-        fact: FactRef,
-        location: LocationRef,
-        text: String,
-    },
-    IntroduceCharacter {
-        temp: TempRef,
-        spec: Box<CharacterSpec>,
-    },
     CommitFact {
         temp: Option<TempRef>,
         subject: Option<CharRef>,

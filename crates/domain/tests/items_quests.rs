@@ -1,34 +1,13 @@
-//! Slice 2 rules: items, inventory, XP, exit condition, retrieve quests.
+//! Items, inventory, XP, exit condition, retrieve quests.
 
 use dungeon404_domain::content;
 use dungeon404_domain::*;
 
+mod common;
+use common::{campaign, cast, goto};
+
 fn act(w: &mut World, c: PlayerCommand) -> Result<Committed, DomainError> {
     w.execute(&Command::Player(c))
-}
-
-/// Kill an adjacent hostile first, then step toward `target` (onto it, or next to it).
-fn goto(w: &mut World, target: Pos, adjacent: bool) {
-    for _ in 0..400 {
-        let me = w.player().position;
-        if let Some(dir) = Direction::ALL.into_iter().find(|d| {
-            me.step(*d)
-                .and_then(|p| w.living_character_at(p))
-                .is_some_and(|c| c.is_hostile())
-        }) {
-            act(w, PlayerCommand::Move { dir }).expect("attack");
-            continue;
-        }
-        let step = if adjacent {
-            w.step_toward_adjacent(target)
-        } else {
-            w.step_toward(target)
-        };
-        let Some(dir) = step else { return };
-        act(w, PlayerCommand::Move { dir }).expect("step");
-        assert!(!w.player().is_defeated(), "player died on the way");
-    }
-    panic!("never arrived");
 }
 
 fn item_pos(w: &World, template: &str) -> Pos {
@@ -48,53 +27,17 @@ fn exit_pos(w: &World) -> Pos {
         .expect("exit")
 }
 
-fn introduce_with_quest(w: &mut World, reward: RewardTier, location: LocationId) -> Committed {
-    let cmd = Command::Narrative(NarrativeBatch {
-        request_id: RequestId::parse(&format!("q{}", w.revision().get())).expect("id"),
-        base_revision: w.revision(),
-        presentation: "A clerk waves a form.".into(),
-        commands: vec![
-            NarrativeCommand::IntroduceCharacter {
-                temp: TempRef("@c".into()),
-                spec: Box::new(CharacterSpec {
-                    archetype: ArchetypeId::new("clerk"),
-                    tier: Tier::Minor,
-                    identity: Identity {
-                        name: format!("Clerk {}", w.revision().get()),
-                        species: "human".into(),
-                        appearance: "Tidy.".into(),
-                        voice: "dry".into(),
-                    },
-                    psychology: Psychology {
-                        traits: vec!["exact".into(), "weary".into()],
-                        public_motive: "Order.".into(),
-                        private_motive: "Leave.".into(),
-                        short_goal: None,
-                        long_goal: None,
-                    },
-                    faction: None,
-                    location: LocationRef::Id(LocationId::new(1)),
-                }),
-            },
-            NarrativeCommand::OfferQuest {
-                temp: Some(TempRef("@q".into())),
-                giver: CharRef::Temp(TempRef("@c".into())),
-                item_template: "sealed_report".into(),
-                location: LocationRef::Id(location),
-                reward,
-            },
-        ],
-    });
-    w.execute(&cmd).expect("quest batch")
-}
-
 #[test]
 fn genesis_places_pass_and_items_outside_lobby() {
     for seed in 0..20 {
-        let w = World::new_campaign(seed).expect("floor");
-        assert_eq!(w.items().count(), 1 + content::floor().genesis_items.len());
-        assert!(w.items().any(|i| i.template == content::floor().exit_pass));
-        for i in w.items() {
+        let w = campaign(seed);
+        let floor = content::floor();
+        let genesis: Vec<&Item> = w
+            .items()
+            .filter(|i| i.template == floor.exit_pass || floor.genesis_items.contains(&i.template))
+            .collect();
+        assert_eq!(genesis.len(), 1 + floor.genesis_items.len());
+        for i in genesis {
             let ItemLocation::Floor { at } = i.location else {
                 panic!("item not on floor")
             };
@@ -170,55 +113,52 @@ fn inventory_pickup_drop_use_and_capacity() {
     assert_eq!(w.inventory().count(), 0);
 }
 
-#[test]
-fn retrieve_quest_completes_and_awards_xp() {
-    let mut w = World::new_test_campaign(4);
+fn offer(w: &World, id: &str, template: &str, giver: CharacterId, reward: RewardTier) -> Command {
     let archive = w
         .map()
         .location_by_affordance(map::Affordance::Archive)
         .expect("archive")
         .id;
-    let c = introduce_with_quest(&mut w, RewardTier::Standard, archive);
-    let (quest, item) = c
-        .events
-        .iter()
-        .find_map(|e| match e {
-            DomainEvent::QuestOffered { quest, item } => Some((quest.clone(), item.clone())),
-            _ => None,
-        })
-        .expect("offered");
-    let ItemLocation::Floor { at } = item.location else {
-        panic!("placed on floor")
+    common::batch(
+        w,
+        id,
+        vec![NarrativeCommand::OfferQuest {
+            temp: None,
+            giver: CharRef::Id(giver),
+            item_template: template.into(),
+            location: LocationRef::Id(archive),
+            reward,
+        }],
+    )
+}
+
+#[test]
+fn retrieve_quest_completes_and_awards_xp() {
+    let mut w = campaign(4);
+    let quest = w.quest_by_key("ledger").expect("main quest").clone();
+    let QuestPrimitive::Retrieve { item, location } = quest.primitive.clone();
+    let at = match w.item(item).map(|i| i.location) {
+        Some(ItemLocation::Floor { at }) => at,
+        other => panic!("ledger not on the floor: {other:?}"),
     };
-    assert_eq!(w.map().location_at(at).map(|l| l.id), Some(archive));
+    assert_eq!(w.map().location_at(at).map(|l| l.id), Some(location));
 
     // A second quest from the same giver is refused.
-    let again = Command::Narrative(NarrativeBatch {
-        request_id: RequestId::parse("again").expect("id"),
-        base_revision: w.revision(),
-        presentation: String::new(),
-        commands: vec![NarrativeCommand::OfferQuest {
-            temp: None,
-            giver: CharRef::Id(quest.giver),
-            item_template: "audit_ledger".into(),
-            location: LocationRef::Id(archive),
-            reward: RewardTier::Minor,
-        }],
-    });
+    let again = offer(&w, "again", "sealed_report", quest.giver, RewardTier::Minor);
     assert!(matches!(
         w.execute(&again),
         Err(DomainError::InvalidNarrative(_))
     ));
 
     goto(&mut w, at, false);
-    act(&mut w, PlayerCommand::PickUp).expect("pick up report");
+    act(&mut w, PlayerCommand::PickUp).expect("pick up ledger");
     let giver_pos = w.character(quest.giver).expect("giver").position;
     goto(&mut w, giver_pos, true);
     let xp_before = w.player().xp;
     let c = act(
         &mut w,
         PlayerCommand::Give {
-            item: item.id,
+            item,
             to: quest.giver,
         },
     )
@@ -227,75 +167,46 @@ fn retrieve_quest_completes_and_awards_xp() {
         c.events
             .contains(&DomainEvent::QuestCompleted { quest: quest.id })
     );
-    assert_eq!(w.player().xp, xp_before + RewardTier::Standard.xp());
+    assert_eq!(w.player().xp, xp_before + quest.reward.xp());
     assert_eq!(
         w.quest(quest.id).map(|q| q.status),
         Some(QuestStatus::Completed)
     );
     assert_eq!(
-        w.item(item.id).map(|i| i.location),
+        w.item(item).map(|i| i.location),
         Some(ItemLocation::Character { id: quest.giver })
     );
 }
 
 #[test]
 fn quest_rules_reject_bad_offers() {
-    let mut w = World::new_test_campaign(5);
-    let archive = LocationId::new(2);
-    let batch = |w: &World, id: &str, template: &str, giver: CharRef, reward| {
-        Command::Narrative(NarrativeBatch {
-            request_id: RequestId::parse(id).expect("id"),
-            base_revision: w.revision(),
-            presentation: String::new(),
-            commands: vec![NarrativeCommand::OfferQuest {
-                temp: None,
-                giver,
-                item_template: template.into(),
-                location: LocationRef::Id(archive),
-                reward,
-            }],
-        })
-    };
-    // Generic enemies cannot give quests.
-    let drone = CharRef::Id(CharacterId::new(1));
-    let c = batch(&w, "a", "sealed_report", drone, RewardTier::Minor);
-    assert!(matches!(
-        w.execute(&c),
-        Err(DomainError::InvalidNarrative(_))
-    ));
-    // Budget: three major quests exceed the floor budget.
-    for _ in 0..2 {
-        introduce_with_quest(&mut w, RewardTier::Major, archive);
-    }
-    assert_eq!(2 * RewardTier::Major.xp(), content::floor().reward_budget);
-    let cmd = Command::Narrative(NarrativeBatch {
-        request_id: RequestId::parse("over").expect("id"),
-        base_revision: w.revision(),
-        presentation: String::new(),
-        commands: vec![NarrativeCommand::OfferQuest {
-            temp: None,
-            giver: CharRef::Id(CharacterId::new(2)),
-            item_template: "sealed_report".into(),
-            location: LocationRef::Id(archive),
-            reward: RewardTier::Minor,
-        }],
-    });
-    assert!(matches!(
-        w.execute(&cmd),
-        Err(DomainError::InvalidNarrative(_))
-    ));
+    let mut w = campaign(5);
+    let rejected =
+        |w: &mut World, c: Command| matches!(w.execute(&c), Err(DomainError::InvalidNarrative(_)));
+    // Generic enemies and the boss cannot give quests.
+    let drone = CharacterId::new(1);
+    let c = offer(&w, "a", "sealed_report", drone, RewardTier::Minor);
+    assert!(rejected(&mut w, c));
+    let boss = cast(&w, &content::floor().boss.key);
+    let c = offer(&w, "b", "sealed_report", boss, RewardTier::Minor);
+    assert!(rejected(&mut w, c));
     // Non-quest items cannot be targets.
-    let c = batch(
+    let broker = cast(&w, "broker");
+    let c = offer(
         &w,
-        "b",
+        "c",
         &content::floor().exit_pass,
-        CharRef::Id(CharacterId::new(2)),
+        broker,
         RewardTier::Minor,
     );
-    assert!(matches!(
-        w.execute(&c),
-        Err(DomainError::InvalidNarrative(_))
-    ));
+    assert!(rejected(&mut w, c));
+    // Budget: the authored quests use 35 of 100 XP; a major quest fits, but
+    // then the active-quest limit (3) is reached.
+    let c = offer(&w, "d", "sealed_report", broker, RewardTier::Major);
+    w.execute(&c).expect("within budget");
+    let guard = cast(&w, "guard");
+    let c = offer(&w, "e", "signed_waiver", guard, RewardTier::Minor);
+    assert!(rejected(&mut w, c));
 }
 
 #[test]

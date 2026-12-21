@@ -7,7 +7,6 @@
 //! world state; the application commits validated proposals.
 
 pub mod context;
-pub mod contracts;
 pub mod proposal;
 pub mod provider;
 pub mod purpose;

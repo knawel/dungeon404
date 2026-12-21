@@ -33,6 +33,9 @@ pub enum Visibility {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fact {
     pub id: FactId,
+    /// Content key of an authored secret.
+    #[serde(default)]
+    pub key: Option<String>,
     pub subject: Option<CharacterId>,
     pub statement: String,
     pub visibility: Visibility,

@@ -26,75 +26,33 @@ fn proposal(req: &NarrativeRequest, presentation: &str, intents: Value) -> Narra
     parse_proposal(&raw.to_string()).expect("well-formed")
 }
 
-fn npc(r: &str, archetype: &str, tier: &str, name: &str, location: &str) -> Value {
-    let goal = (tier == "major").then_some("Keep the queue moving.");
-    json!({"type":"introduce_character","ref":r,"archetype":archetype,"tier":tier,
-           "name":name,"species":"human","appearance":"Pressed.","voice":"flat",
-           "traits":["exact","weary"],"public_motive":"Work.","private_motive":"Rest.",
-           "short_goal":goal,"long_goal":goal,"faction":null,"location":location})
+/// The authored campaign: the clerk knows her own secret, nobody else does.
+fn authored_world() -> World {
+    World::new_campaign(5).expect("floor")
 }
 
-fn package_intents() -> Value {
-    json!([
-        {"type":"prepare_floor","theme":"A waiting room that waits back"},
-        {"type":"request_affordance","affordance":"vault"},
-        npc("@boss", "clerk", "major", "Mira Okafor", "lobby"),
-        npc("@t", "technician", "minor", "Pell Rusk", "office"),
-        npc("@p", "competitor", "minor", "Juno Vane", "archive"),
-        npc("@g", "guard", "minor", "Abel Croft", "vault"),
-        npc("@b", "broker", "minor", "Tamsin Leigh", "office"),
-        {"type":"add_secret","ref":"@ledger","subject":"@boss",
-         "statement":"Mira keeps a second ledger of arrivals who never left.",
-         "known_by":["@boss"]},
-        {"type":"place_clue","secret":"@ledger","location":"vault",
-         "text":"A page torn from a ledger: names, dates, and no departures."},
-        {"type":"offer_quest","ref":null,"giver":"@boss","primitive":"retrieve",
-         "item":"audit_ledger","location":"archive","reward_tier":"minor"}
-    ])
+fn cast(world: &World, key: &str) -> CharacterId {
+    world.character_by_key(key).expect("cast member").id
 }
 
-/// A generated campaign whose floor package went through the validator.
-fn prepared_world() -> World {
-    let mut world = World::new_campaign(5).expect("floor");
-    let req = request(&world, "prep", NarrativePurpose::FloorPreparation);
-    let v = validate(proposal(&req, "", package_intents()), &req, &world).expect("valid package");
-    world.execute(&v.into_command()).expect("commit package");
+fn secret(world: &World) -> FactId {
     world
-}
-
-fn clerk_intents() -> Value {
-    json!([
-        {"type":"introduce_character","ref":"@clerk","archetype":"clerk","tier":"minor",
-         "name":"Wendel Ashgrove","species":"human","appearance":"Ink-stained cuffs.",
-         "voice":"clipped","traits":["meticulous","tired"],
-         "public_motive":"Process arrivals.","private_motive":"Find the signatory.",
-         "faction":"broadcast_office","location":"lobby"},
-        {"type":"add_secret","ref":"@s","subject":"@clerk",
-         "statement":"Wendel stamped the acquisition order without reading it.",
-         "known_by":["@clerk"]},
-        {"type":"open_thread","ref":null,"stakes":"Who signed humanity away?"},
-        {"type":"dialogue","speaker":"@clerk","line":"Next!"}
-    ])
-}
-
-/// Commit the opening and return (world, clerk id, secret fact id).
-fn opened_world() -> (World, CharacterId, FactId) {
-    let mut world = prepared_world();
-    let req = request(&world, "open", NarrativePurpose::Opening);
-    let p = proposal(&req, "A queue of one.", clerk_intents());
-    let v = validate(p, &req, &world).expect("valid opening");
-    world.execute(&v.into_command()).expect("commit");
-    let clerk = world
-        .characters()
-        .find(|c| c.identity.name == "Wendel Ashgrove")
-        .expect("clerk")
-        .id;
-    let fact = world
         .facts()
-        .find(|f| f.statement.starts_with("Wendel"))
+        .find(|f| f.key.as_deref() == Some("prisk_quota"))
         .expect("secret")
-        .id;
-    (world, clerk, fact)
+        .id
+}
+
+fn talk(world: &World, id: &str, speaker: CharacterId) -> NarrativeRequest {
+    request(world, id, NarrativePurpose::Dialogue { speaker })
+}
+
+fn lines(speaker: CharacterId) -> Value {
+    let c = speaker.to_string();
+    json!([
+        {"type":"dialogue","speaker":c,"line":"Take a number."},
+        {"type":"adjust_relationship","from":c,"to":"player","delta":1}
+    ])
 }
 
 fn rejected(r: Result<ValidatedProposal, ValidationError>) -> Vec<String> {
@@ -105,22 +63,24 @@ fn rejected(r: Result<ValidatedProposal, ValidationError>) -> Vec<String> {
 }
 
 #[test]
-fn valid_opening_dry_runs_without_mutation() {
-    let world = prepared_world();
+fn valid_dialogue_dry_runs_without_mutation() {
+    let world = authored_world();
+    let clerk = cast(&world, "clerk");
     let before = world.state_hash().ok();
-    let req = request(&world, "open", NarrativePurpose::Opening);
-    let p = proposal(&req, "\u{1b}[31mA queue\u{1b}[0m of one.", clerk_intents());
+    let req = talk(&world, "talk", clerk);
+    let p = proposal(&req, "\u{1b}[31mShe\u{1b}[0m smiles.", lines(clerk));
     let v = validate(p, &req, &world).expect("valid");
     assert_eq!(world.state_hash().ok(), before);
-    assert_eq!(v.batch().presentation, "A queue of one.", "sanitized");
-    assert_eq!(v.batch().commands.len(), 4);
+    assert_eq!(v.batch().presentation, "She smiles.", "sanitized");
+    assert_eq!(v.batch().commands.len(), 2);
 }
 
 #[test]
 fn stale_and_mismatched_proposals_are_refused() {
-    let mut world = prepared_world();
-    let req = request(&world, "open", NarrativePurpose::Opening);
-    let p = proposal(&req, "x", clerk_intents());
+    let mut world = authored_world();
+    let clerk = cast(&world, "clerk");
+    let req = talk(&world, "talk", clerk);
+    let p = proposal(&req, "x", lines(clerk));
     world
         .execute(&Command::Player(PlayerCommand::Wait))
         .expect("wait");
@@ -129,71 +89,42 @@ fn stale_and_mismatched_proposals_are_refused() {
         Err(ValidationError::Stale { .. })
     ));
 
-    let req = request(&world, "open", NarrativePurpose::Opening);
-    let mut p = proposal(&req, "x", json!([]));
+    let req = talk(&world, "talk", clerk);
+    let mut p = proposal(&req, "x", lines(clerk));
     p.request_id = "someone-else".into();
     p.base_revision = 99;
     assert_eq!(rejected(validate(p, &req, &world)).len(), 2);
 }
 
 #[test]
-fn reserved_purposes_are_not_supported_yet() {
-    let world = prepared_world();
-    let purpose = NarrativePurpose::CharacterPromotion {
-        character: CharacterId::new(2),
-    };
-    let req = request(&world, "promo", purpose);
-    let p = proposal(&req, "x", json!([]));
-    assert_eq!(
-        validate(p, &req, &world),
-        Err(ValidationError::UnsupportedPurpose("promotion"))
-    );
-}
-
-#[test]
-fn engine_rules_reject_impossible_content() {
-    let world = prepared_world();
-    let req = request(&world, "open", NarrativePurpose::Opening);
-    let mut intents = clerk_intents();
-    intents[0]["archetype"] = json!("dragon");
-    assert!(!rejected(validate(proposal(&req, "x", intents), &req, &world)).is_empty());
-
-    let mut intents = clerk_intents();
-    intents[0]["tier"] = json!("major");
-    let issues = rejected(validate(proposal(&req, "x", intents), &req, &world));
-    assert!(
-        issues.iter().any(|i| i.contains("cannot be introduced")),
-        "{issues:?}"
-    );
-
-    let mut intents = clerk_intents();
-    intents[0]["location"] = json!("the moon");
-    assert!(!rejected(validate(proposal(&req, "x", intents), &req, &world)).is_empty());
+fn retired_intents_fail_the_strict_parser() {
+    let world = authored_world();
+    let req = talk(&world, "talk", cast(&world, "clerk"));
+    for intent in [
+        json!({"type":"prepare_floor","theme":"x"}),
+        json!({"type":"open_thread","ref":null,"stakes":"x"}),
+        json!({"type":"add_secret","ref":null,"subject":null,"statement":"x","known_by":[]}),
+    ] {
+        let raw = json!({"schema_version":1,"request_id":"talk",
+            "base_revision":req.base_revision.get(),"presentation":"x","intents":[intent]});
+        assert!(parse_proposal(&raw.to_string()).is_err());
+    }
 }
 
 #[test]
 fn dialogue_is_restricted_to_the_speaker() {
-    let (world, clerk, _) = opened_world();
-    let purpose = NarrativePurpose::Dialogue { speaker: clerk };
-    let req = request(&world, "talk", purpose);
+    let world = authored_world();
+    let clerk = cast(&world, "clerk");
+    let req = talk(&world, "talk", clerk);
     let c = clerk.to_string();
 
-    // Valid: speaker talks and warms up to the player.
-    let ok = json!([
-        {"type":"dialogue","speaker":c,"line":"Take a number."},
-        {"type":"adjust_relationship","from":c,"to":"player","delta":1}
-    ]);
-    let v = validate(proposal(&req, "", ok), &req, &world).expect("valid dialogue");
+    let v = validate(proposal(&req, "", lines(clerk)), &req, &world).expect("valid dialogue");
     assert!(v.batch().presentation.is_empty());
 
-    // Introducing characters is a director power.
-    let intro = clerk_intents();
-    let issues = rejected(validate(proposal(&req, "x", intro), &req, &world));
-    assert!(issues.iter().any(|i| i.contains("not permitted")));
-
     // Cannot speak for the player or another character.
+    let guard = cast(&world, "guard").to_string();
     let puppet = json!([
-        {"type":"dialogue","speaker":"c1","line":"Beep."},
+        {"type":"dialogue","speaker":guard,"line":"Halt."},
         {"type":"adjust_relationship","from":"player","to":c,"delta":3}
     ]);
     let issues = rejected(validate(proposal(&req, "x", puppet), &req, &world));
@@ -208,23 +139,10 @@ fn dialogue_is_restricted_to_the_speaker() {
 
 #[test]
 fn knowledge_boundaries_hold() {
-    let (mut world, clerk, secret) = opened_world();
-    // A second character who does not know the clerk's secret.
-    let req = request(&world, "guard", NarrativePurpose::Opening);
-    let guard = json!([
-        {"type":"introduce_character","ref":"@g","archetype":"guard","tier":"minor",
-         "name":"Ilse Marrow","species":"human","appearance":"Polished boots.",
-         "voice":"flat","traits":["dutiful","bored"],
-         "public_motive":"Keep the line moving.","private_motive":"Earn a transfer.",
-         "faction":"broadcast_office","location":"lobby"}
-    ]);
-    let v = validate(proposal(&req, "A guard arrives.", guard), &req, &world).expect("ok");
-    world.execute(&v.into_command()).expect("commit");
-    let guard = world
-        .characters()
-        .find(|c| c.identity.name == "Ilse Marrow")
-        .expect("guard")
-        .id;
+    let mut world = authored_world();
+    let clerk = cast(&world, "clerk");
+    let guard = cast(&world, "guard");
+    let secret = secret(&world);
 
     // Actor context is filtered by the speaker's knowledge.
     let guard_ctx = build_context(&world, &NarrativePurpose::Dialogue { speaker: guard });
@@ -232,12 +150,9 @@ fn knowledge_boundaries_hold() {
     let clerk_ctx = build_context(&world, &NarrativePurpose::Dialogue { speaker: clerk });
     assert_eq!(clerk_ctx.facts.len(), 1);
     assert!(clerk_ctx.facts[0].hidden);
-    // The director sees every fact: the package's secret and the clerk's.
-    let director_ctx = build_context(&world, &NarrativePurpose::Opening);
-    assert_eq!(director_ctx.facts.len(), 2);
 
     // The guard cannot reveal the clerk's secret.
-    let req = request(&world, "g1", NarrativePurpose::Dialogue { speaker: guard });
+    let req = talk(&world, "g1", guard);
     let leak = json!([
         {"type":"dialogue","speaker":guard.to_string(),"line":"I know things."},
         {"type":"reveal_fact","fact":secret.to_string()}
@@ -248,66 +163,52 @@ fn knowledge_boundaries_hold() {
     // Quoting the secret without revealing it is a leak.
     let quote = json!([
         {"type":"dialogue","speaker":guard.to_string(),
-         "line":"Rumour says Wendel stamped the acquisition order without reading it!"}
+         "line":"Rumour says Prisk has been marking living contestants as 'processed' to meet her quota; her audit ledger proves it!"}
     ]);
     let issues = rejected(validate(proposal(&req, "x", quote), &req, &world));
     assert!(issues.iter().any(|i| i.contains("leaks")));
 
     // The clerk may reveal it, and then may say it.
-    let req = request(&world, "c1", NarrativePurpose::Dialogue { speaker: clerk });
+    let req = talk(&world, "c1", clerk);
     let confess = json!([
         {"type":"dialogue","speaker":clerk.to_string(),
-         "line":"Fine. I stamped the acquisition order without reading it."},
+         "line":"Fine. Prisk has been marking living contestants as 'processed' to meet her quota; her audit ledger proves it. I'm Prisk."},
         {"type":"reveal_fact","fact":secret.to_string()}
     ]);
-    let v = validate(proposal(&req, "Wendel sighs.", confess), &req, &world).expect("ok");
+    let v = validate(proposal(&req, "She sighs.", confess), &req, &world).expect("ok");
     world.execute(&v.into_command()).expect("commit");
     assert!(world.player_knows(secret));
 }
 
 #[test]
-fn new_secrets_cannot_be_shown_in_the_same_beat() {
-    let world = prepared_world();
-    let req = request(&world, "open", NarrativePurpose::Opening);
-    let issues = rejected(validate(
-        proposal(
-            &req,
-            "Secretly, Wendel stamped the acquisition order without reading it.",
-            clerk_intents(),
-        ),
-        &req,
-        &world,
-    ));
-    assert!(issues.iter().any(|i| i.contains("leaks")));
-}
-
-#[test]
 fn context_view_is_bounded_and_serializable() {
-    let (world, _, _) = opened_world();
-    let ctx = build_context(&world, &NarrativePurpose::Opening);
+    let world = authored_world();
+    let ctx = build_context(
+        &world,
+        &NarrativePurpose::Dialogue {
+            speaker: cast(&world, "clerk"),
+        },
+    );
     assert!(ctx.characters.len() <= context::MAX_CONTEXT_CHARACTERS);
-    assert!(ctx.archetypes.contains(&"clerk".to_owned()));
-    assert!(!ctx.archetypes.contains(&"maintenance_drone".to_owned()));
+    assert_eq!(ctx.floor, "Department of Intake");
     let json = serde_json::to_string(&ctx).expect("serialize");
     assert!(json.len() < 16 * 1024, "context stays well within budget");
 }
 
 #[test]
 fn quests_are_validated() {
-    let (world, clerk, _) = opened_world();
-    let c = clerk.to_string();
+    let world = authored_world();
+    // The broker has no authored quest, so may offer one in dialogue.
+    let broker = cast(&world, "broker");
+    let b = broker.to_string();
     let offer = |giver: &str, item: &str, location: &str, tier: &str| {
         json!([{"type":"offer_quest","ref":"@q","giver":giver,"primitive":"retrieve",
-                "item":item,"location":location,"reward_tier":tier}])
+                "item":item,"location":location,"reward_tier":tier},
+               {"type":"dialogue","speaker":b,"line":"Fetch."}])
     };
-    // Director may offer on behalf of an existing character.
-    let req = request(&world, "q1", NarrativePurpose::Opening);
+    let req = talk(&world, "q1", broker);
     let v = validate(
-        proposal(
-            &req,
-            "Work!",
-            offer(&c, "sealed_report", "archive", "standard"),
-        ),
+        proposal(&req, "", offer(&b, "sealed_report", "archive", "standard")),
         &req,
         &world,
     )
@@ -317,114 +218,44 @@ fn quests_are_validated() {
         NarrativeCommand::OfferQuest { .. }
     ));
 
-    // Unknown primitive or tier fails the strict schema.
+    // Unknown primitive fails the strict schema.
     let raw = json!({"schema_version":1,"request_id":"q1","base_revision":req.base_revision.get(),
-        "presentation":"x","intents":[{"type":"offer_quest","ref":null,"giver":c,
+        "presentation":"x","intents":[{"type":"offer_quest","ref":null,"giver":b,
         "primitive":"assassinate","item":"sealed_report","location":"archive","reward_tier":"standard"}]});
     assert!(parse_proposal(&raw.to_string()).is_err());
 
     // Non-quest item, unknown location.
     let issues = rejected(validate(
-        proposal(&req, "x", offer(&c, "checkpoint_pass", "archive", "minor")),
+        proposal(&req, "x", offer(&b, "checkpoint_pass", "archive", "minor")),
         &req,
         &world,
     ));
     assert!(issues.iter().any(|i| i.contains("not a quest item")));
     assert!(
         !rejected(validate(
-            proposal(&req, "x", offer(&c, "sealed_report", "narnia", "minor")),
+            proposal(&req, "x", offer(&b, "sealed_report", "narnia", "minor")),
             &req,
             &world
         ))
         .is_empty()
     );
 
-    // In a dialogue, only the speaker can offer work.
-    let req = request(&world, "q2", NarrativePurpose::Dialogue { speaker: clerk });
-    let mut intents = offer("c1", "sealed_report", "archive", "minor");
-    intents
-        .as_array_mut()
-        .expect("array")
-        .push(json!({"type":"dialogue","speaker":c,"line":"Fetch."}));
-    let issues = rejected(validate(proposal(&req, "", intents), &req, &world));
-    assert!(issues.iter().any(|i| i.contains("quest giver")));
-}
-
-#[test]
-fn floor_packages_are_validated() {
-    let world = World::new_campaign(5).expect("floor");
-    let req = request(&world, "prep", NarrativePurpose::FloorPreparation);
-    assert!(
-        req.context.floor_brief.is_some(),
-        "the director gets the brief"
-    );
-    assert!(
-        req.context
-            .floor_brief
-            .as_ref()
-            .is_some_and(|b| b.requestable_affordances.contains(&"vault".to_owned()))
-    );
-
-    // Hidden: no presentation; no dialogue or reveals.
+    // Only the speaker can offer work.
+    let clerk = cast(&world, "clerk").to_string();
     let issues = rejected(validate(
-        proposal(&req, "You arrive.", package_intents()),
+        proposal(&req, "", offer(&clerk, "sealed_report", "archive", "minor")),
         &req,
         &world,
     ));
-    assert!(issues.iter().any(|i| i.contains("presentation")));
-    let mut talky = package_intents();
-    talky
-        .as_array_mut()
-        .expect("array")
-        .push(json!({"type":"dialogue","speaker":"@boss","line":"Hello."}));
-    let issues = rejected(validate(proposal(&req, "", talky), &req, &world));
-    assert!(issues.iter().any(|i| i.contains("not permitted")));
-
-    // Unknown affordance; engine rules surface through the dry run.
-    let mut odd = package_intents();
-    odd[1] = json!({"type":"request_affordance","affordance":"throne_room"});
-    let issues = rejected(validate(proposal(&req, "", odd), &req, &world));
-    assert!(issues.iter().any(|i| i.contains("affordance")));
-    let mut two_majors = package_intents();
-    two_majors[3] = npc("@t", "technician", "major", "Pell Rusk", "office");
-    let issues = rejected(validate(proposal(&req, "", two_majors), &req, &world));
-    assert!(issues.iter().any(|i| i.contains("major")), "{issues:?}");
-
-    // Package intents are refused outside floor preparation.
-    let prepared = prepared_world();
-    let req = request(&prepared, "late", NarrativePurpose::Opening);
-    let issues = rejected(validate(
-        proposal(
-            &req,
-            "x",
-            json!([{"type":"request_affordance","affordance":"storage"}]),
-        ),
-        &req,
-        &prepared,
-    ));
-    assert!(issues.iter().any(|i| i.contains("not permitted")));
-    // Majors cannot appear on demand.
-    let issues = rejected(validate(
-        proposal(
-            &req,
-            "x",
-            json!([npc("@m", "broker", "major", "Late Major", "lobby")]),
-        ),
-        &req,
-        &prepared,
-    ));
-    assert!(issues.iter().any(|i| i.contains("cannot be introduced")));
+    assert!(issues.iter().any(|i| i.contains("quest giver")));
 }
 
 // ---- Strict output schemas (schema.rs) ----
 
 fn supported_purposes(world: &World) -> Vec<NarrativePurpose> {
-    let speaker = world.characters().next().expect("a character").id;
-    vec![
-        NarrativePurpose::FloorPreparation,
-        NarrativePurpose::Opening,
-        NarrativePurpose::Dialogue { speaker },
-    ]
+    vec![NarrativePurpose::Dialogue {
+        speaker: cast(world, "clerk"),
+    }]
 }
 
 /// The smallest instance of `schema`: first enum value, empty strings
@@ -464,7 +295,7 @@ fn envelope(req: &NarrativeRequest, body: &Value) -> String {
 
 #[test]
 fn schemas_are_strict_and_pinned() {
-    let world = prepared_world();
+    let world = authored_world();
     let update = std::env::var_os("DUNGEON404_UPDATE_FIXTURES").is_some();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
     for purpose in supported_purposes(&world) {
@@ -487,8 +318,6 @@ fn schemas_are_strict_and_pinned() {
             path.display()
         );
     }
-    let reserved = NarrativePurpose::NpcIntentBatch;
-    assert!(schema::body_schema(&reserved).is_none());
 }
 
 #[test]
@@ -501,7 +330,7 @@ fn strict_checker_catches_loose_schemas() {
 
 #[test]
 fn every_schema_intent_parses_and_is_permitted() {
-    let world = prepared_world();
+    let world = authored_world();
     for purpose in supported_purposes(&world) {
         let schema = schema::body_schema(&purpose).expect("supported");
         let variants = schema["properties"]["intents"]["items"]["anyOf"]
@@ -529,38 +358,14 @@ fn every_schema_intent_parses_and_is_permitted() {
 
 #[test]
 fn fixture_bodies_conform_to_their_schemas() {
-    let floor = schema::body_schema(&NarrativePurpose::FloorPreparation).expect("floor");
-    schema::conforms(&floor, &json!({"intents": package_intents()})).expect("package");
-    let opening = schema::body_schema(&NarrativePurpose::Opening).expect("opening");
-    let body = json!({"presentation": "A queue of one.", "intents": clerk_intents()});
-    // The fixture omits the nullable goals; the strict schema requires them.
-    assert!(schema::conforms(&opening, &body).is_err());
-    let mut fixed = body.clone();
-    fixed["intents"][0]["short_goal"] = Value::Null;
-    fixed["intents"][0]["long_goal"] = Value::Null;
-    schema::conforms(&opening, &fixed).expect("opening");
+    let world = authored_world();
+    let clerk = cast(&world, "clerk");
+    let purpose = NarrativePurpose::Dialogue { speaker: clerk };
+    let schema = schema::body_schema(&purpose).expect("dialogue");
+    let body = json!({"presentation": "She smiles.", "intents": lines(clerk)});
+    schema::conforms(&schema, &body).expect("dialogue");
     // Extra keys are refused by schema and parser alike.
-    let mut extra = fixed.clone();
-    extra["intents"][3]["damage"] = json!(5);
-    assert!(schema::conforms(&opening, &extra).is_err());
-}
-
-#[test]
-fn excess_threads_are_reported_with_numbers() {
-    let world = World::new_campaign(5).expect("floor");
-    let req = request(&world, "prep", NarrativePurpose::FloorPreparation);
-    let mut intents = package_intents();
-    for n in 0..3 {
-        intents
-            .as_array_mut()
-            .expect("array")
-            .push(json!({"type":"open_thread","ref":null,"stakes":format!("Question {n}?")}));
-    }
-    let issues = rejected(validate(proposal(&req, "", intents), &req, &world));
-    assert!(
-        issues
-            .iter()
-            .any(|i| i.contains("3 proposed, 0 already open, at most 2")),
-        "{issues:?}"
-    );
+    let mut extra = body.clone();
+    extra["intents"][0]["damage"] = json!(5);
+    assert!(schema::conforms(&schema, &extra).is_err());
 }

@@ -131,29 +131,7 @@ fn live_floor_package_and_dialogue() {
         ..BeatPolicy::default()
     };
 
-    let started = Instant::now();
-    let beat = session
-        .start_beat(NarrativePurpose::FloorPreparation, policy)
-        .expect("beat");
-    let (outcome, calls) = drive(&mut session, &mut worker, beat);
-    report(
-        &format!(
-            "floor package ({}, reasoning {})",
-            settings.director.model,
-            settings.director.reasoning.as_str()
-        ),
-        &outcome,
-        calls,
-        started,
-        &budget,
-    );
-    assert!(
-        matches!(outcome, NarrativeOutcome::Accepted(_)),
-        "{outcome:?}"
-    );
-
     let world = session.world();
-    eprintln!("theme: {}", world.floor_theme().unwrap_or("?"));
     for c in world.characters().filter(|c| c.tier != Tier::Generic) {
         eprintln!(
             "  {} {} ({:?}, {})",
@@ -162,7 +140,7 @@ fn live_floor_package_and_dialogue() {
     }
     let speaker = world
         .characters()
-        .find(|c| c.tier == Tier::Major)
+        .find(|c| c.tier == Tier::Major && !c.is_hostile())
         .expect("a major character")
         .id;
 

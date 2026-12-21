@@ -91,9 +91,6 @@ fn body_for(request: &NarrativeRequest) -> String {
     for k in ["schema_version", "request_id", "base_revision"] {
         obj.remove(k);
     }
-    if request.purpose == NarrativePurpose::FloorPreparation {
-        obj.remove("presentation");
-    }
     v.to_string()
 }
 
@@ -112,7 +109,7 @@ fn rig(
     let mut session =
         GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign");
     let beat = session
-        .start_beat(NarrativePurpose::FloorPreparation, BeatPolicy::default())
+        .start_beat(talk(&session), BeatPolicy::default())
         .expect("beat");
     let (base, seen) = serve(replies(beat.request()));
     let config = Config::default();
@@ -145,6 +142,12 @@ fn rig(
     )
 }
 
+/// A dialogue with the authored clerk.
+fn talk(s: &GameSession<SqliteJournal>) -> NarrativePurpose {
+    let speaker = s.world().character_by_key("clerk").expect("clerk").id;
+    NarrativePurpose::Dialogue { speaker }
+}
+
 fn drive(rig: &mut Rig, mut beat: dungeon404_application::Beat) -> NarrativeOutcome {
     loop {
         rig.worker.submit(beat.request().clone());
@@ -167,7 +170,7 @@ fn generous() -> Caps {
 }
 
 #[test]
-fn floor_package_commits_through_http_and_is_billed() {
+fn dialogue_commits_through_http_and_is_billed() {
     let (mut r, beat) = rig(31, generous(), |req| {
         vec![(200, "", completed(&body_for(req)))]
     });
@@ -176,7 +179,7 @@ fn floor_package_commits_through_http_and_is_billed() {
         matches!(outcome, NarrativeOutcome::Accepted(_)),
         "{outcome:?}"
     );
-    assert!(!r.session.needs_floor_preparation());
+    assert_eq!(r.session.world().committed_request_count(), 1);
 
     let seen = r.seen.lock().expect("seen").clone();
     assert_eq!(seen.len(), 1);
@@ -221,7 +224,7 @@ fn authentication_failure_is_final_and_not_billed() {
         "no retry on auth errors"
     );
     assert_eq!(r.budget.spend().expect("spend").session, 0);
-    assert!(r.session.needs_floor_preparation());
+    assert_eq!(r.session.world().committed_request_count(), 0);
 }
 
 #[test]
@@ -244,12 +247,12 @@ fn rate_limit_waits_for_retry_after_then_succeeds() {
 }
 
 #[test]
-fn invalid_package_gets_one_repair_with_reasons() {
+fn invalid_dialogue_gets_one_repair_with_reasons() {
     // The world does not change between attempts, so the valid body built
     // for the first request also answers the repair.
     let (mut r, beat) = rig(34, generous(), |req| {
         vec![
-            (200, "", completed(r#"{"intents":[]}"#)),
+            (200, "", completed(r#"{"presentation":"x","intents":[]}"#)),
             (200, "", completed(&body_for(req))),
         ]
     });
@@ -284,10 +287,11 @@ fn budget_cap_refuses_before_sending() {
     );
     assert!(r.seen.lock().expect("seen").is_empty(), "nothing was sent");
     r.budget.approve_raise();
-    // 0.002 is still below the floor package estimate (5000 output tokens).
+    // 0.002 is still below the dialogue estimate (1500 output tokens).
+    let purpose = talk(&r.session);
     let beat = r
         .session
-        .start_beat(NarrativePurpose::FloorPreparation, BeatPolicy::SINGLE)
+        .start_beat(purpose, BeatPolicy::SINGLE)
         .expect("beat");
     assert_eq!(
         drive(&mut r, beat),

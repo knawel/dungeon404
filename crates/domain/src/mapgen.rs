@@ -23,16 +23,21 @@ pub struct FloorSpec {
 }
 
 impl FloorSpec {
-    /// The Department of Intake: archive and offices are authored requirements.
-    pub fn intake() -> Self {
+    /// Bounds from an authored floor layout.
+    pub fn from_layout(layout: &crate::content::LayoutDef) -> Self {
         Self {
-            width: 44,
-            height: 18,
-            min_rooms: 6,
-            max_rooms: 8,
-            required: vec![Affordance::Archive, Affordance::Office],
-            hazards: 3,
+            width: layout.width,
+            height: layout.height,
+            min_rooms: layout.min_rooms,
+            max_rooms: layout.max_rooms,
+            required: layout.required_rooms.clone(),
+            hazards: layout.hazards,
         }
+    }
+
+    /// The Department of Intake as authored in `content/`.
+    pub fn intake() -> Self {
+        Self::from_layout(&crate::content::floor().layout)
     }
 }
 

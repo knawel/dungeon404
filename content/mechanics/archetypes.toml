@@ -1,11 +1,8 @@
 # Mechanical templates for characters and enemies.
-# `narrative_tiers` lists the tiers a narrative command may create from the
-# archetype; empty means engine-spawned only.
 
 [[archetype]]
 key = "clerk"
 label = "Intake clerk"
-narrative_tiers = ["major", "minor"]
 max_hp = 10
 attack_bonus = 1
 armor = 1
@@ -18,7 +15,6 @@ xp = 20
 [[archetype]]
 key = "technician"
 label = "Technician"
-narrative_tiers = ["major", "minor"]
 max_hp = 10
 attack_bonus = 1
 armor = 1
@@ -31,7 +27,6 @@ xp = 20
 [[archetype]]
 key = "competitor"
 label = "Competitor"
-narrative_tiers = ["major", "minor"]
 max_hp = 10
 attack_bonus = 1
 armor = 1
@@ -43,7 +38,6 @@ xp = 20
 [[archetype]]
 key = "guard"
 label = "Checkpoint guard"
-narrative_tiers = ["major", "minor"]
 max_hp = 10
 attack_bonus = 1
 armor = 1
@@ -56,7 +50,6 @@ xp = 20
 [[archetype]]
 key = "broker"
 label = "Sponsor broker"
-narrative_tiers = ["major", "minor"]
 max_hp = 10
 attack_bonus = 1
 armor = 1
@@ -68,7 +61,6 @@ xp = 20
 [[archetype]]
 key = "maintenance_drone"
 label = "Maintenance drone"
-narrative_tiers = []
 max_hp = 6
 attack_bonus = 2
 armor = 1
@@ -76,3 +68,15 @@ damage_die = 3
 policy = "hostile_melee"
 glyph = "d"
 xp = 15
+
+[[archetype]]
+key = "intake_supervisor"
+label = "Intake Supervisor Unit"
+max_hp = 18
+attack_bonus = 3
+armor = 2
+damage_die = 6
+policy = "hostile_melee"
+default_faction = "broadcast_office"
+glyph = "S"
+xp = 60

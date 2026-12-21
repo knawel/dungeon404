@@ -135,15 +135,6 @@ impl<S: JournalStore> Pilot<'_, S> {
     }
 
     fn run(&mut self) -> Result<AutopilotEnd, AppError> {
-        if self.session.needs_floor_preparation() {
-            self.beat(NarrativePurpose::FloorPreparation)?;
-            if self.session.needs_floor_preparation() {
-                return Ok(AutopilotEnd::Stuck("floor preparation failed"));
-            }
-        }
-        if self.session.needs_opening() {
-            self.beat(NarrativePurpose::Opening)?;
-        }
         let friend: Option<CharacterId> = self
             .world()
             .characters()

@@ -1,17 +1,140 @@
 # Floor 1: Department of Intake.
+#
+# Contestants arrive here first. The Broadcast Office runs the paperwork; the
+# Maintenance Collective runs everything that actually works. The exit is the
+# checkpoint, guarded by the floor boss.
 
 name = "Department of Intake"
 # Exit condition: carry this item to the checkpoint.
 exit_pass = "checkpoint_pass"
 # Items scattered at genesis besides the pass (placed in non-lobby rooms).
 genesis_items = ["ration_bar", "first_aid_kit", "complimentary_mug"]
-# Affordance of the room where the floor's generic enemy spawns.
+# Room affordance where the floor's generic enemy spawns, and its archetype.
 enemy_spawn = "archive"
 enemy = "maintenance_drone"
 # Total quest XP the floor may award.
 reward_budget = 100
 # Item template that carries clues.
 clue_template = "memo"
-# Cast: one character per archetype slot; exactly `majors` of them major.
-cast_slots = ["clerk", "technician", "competitor", "guard", "broker"]
-majors = 1
+
+# Seeded layout bounds. Lobby and checkpoint are always present; the required
+# rooms are assigned nearest-first, the rest become numbered offices.
+[layout]
+width = 44
+height = 18
+min_rooms = 6
+max_rooms = 8
+hazards = 3
+required_rooms = ["archive", "office", "storage"]
+
+[boss]
+key = "supervisor"
+archetype = "intake_supervisor"
+room = "checkpoint"
+name = "Supervisor Unit 7"
+species = "administrative automaton"
+appearance = "A filing cabinet on treads, wearing a lanyard that says ASK ME ABOUT COMPLIANCE."
+voice = "Speaks only in form numbers, at volume."
+
+[[cast]]
+key = "clerk"
+archetype = "clerk"
+tier = "major"
+room = "office"
+[cast.identity]
+name = "Wendeline Prisk"
+species = "human"
+appearance = "Cardigan, three pens behind one ear, a smile rehearsed for cameras that are always on."
+voice = "Brisk, cheerful, ends threats with 'have a productive day'."
+[cast.psychology]
+traits = ["meticulous", "ambitious", "frightened of audits"]
+public_motive = "Process every contestant quickly and correctly."
+private_motive = "Keep her quota numbers looking perfect, whatever it takes."
+short_goal = "Recover her audit ledger before anyone else reads it."
+long_goal = "Be promoted off the intake floor before the numbers are checked."
+
+[[cast]]
+key = "technician"
+archetype = "technician"
+tier = "minor"
+room = "storage"
+[cast.identity]
+name = "Oskar Vell"
+species = "human"
+appearance = "Overalls with more patches than overall, a headlamp he never switches off."
+voice = "Slow, dry, explains everything with a plumbing metaphor."
+[cast.psychology]
+traits = ["practical", "suspicious of management"]
+public_motive = "Keep the floor's machinery from killing anyone by accident."
+private_motive = "Prove the Collective can run the floor without the Broadcast Office."
+
+[[cast]]
+key = "competitor"
+archetype = "competitor"
+tier = "minor"
+room = "lobby"
+[cast.identity]
+name = "Dani Ferreira"
+species = "human"
+appearance = "Tracksuit, sponsor stickers already peeling, a clipboard she stole from somewhere."
+voice = "Fast, upbeat, treats every sentence as a pitch to the audience."
+[cast.psychology]
+traits = ["opportunistic", "generous when watched"]
+public_motive = "Get through intake with the best ratings of the season."
+private_motive = "Find out which contestants the sponsors are betting against."
+
+[[cast]]
+key = "guard"
+archetype = "guard"
+tier = "minor"
+room = "office"
+[cast.identity]
+name = "Holloway Pike"
+species = "human"
+appearance = "A uniform two sizes too formal, a whistle on a chain, a lunchbox labelled EVIDENCE."
+voice = "Recites regulations, then quietly adds what he actually thinks."
+[cast.psychology]
+traits = ["dutiful", "tired"]
+public_motive = "Make sure nobody leaves the floor without a valid checkpoint pass."
+private_motive = "Survive until his transfer request is approved."
+
+[[cast]]
+key = "broker"
+archetype = "broker"
+tier = "minor"
+room = "lobby"
+[cast.identity]
+name = "Felix Arbogast"
+species = "human"
+appearance = "A suit the colour of a sponsor logo, a smile with terms and conditions."
+voice = "Smooth, never finishes a sentence without mentioning a partner brand."
+[cast.psychology]
+traits = ["charming", "mercenary"]
+public_motive = "Match promising contestants with generous sponsors."
+private_motive = "Collect commission from both sides of every deal."
+
+[[secret]]
+key = "prisk_quota"
+subject = "clerk"
+statement = "Prisk has been marking living contestants as 'processed' to meet her quota; her audit ledger proves it."
+known_by = ["clerk"]
+
+[[clue]]
+secret = "prisk_quota"
+room = "archive"
+text = "W. - Audit arrives next cycle. The ledger must not be found in your office. Lose it somewhere boring. - Management"
+
+[[quest]]
+key = "ledger"
+giver = "clerk"
+item = "audit_ledger"
+room = "archive"
+reward = "standard"
+main = true
+
+[[quest]]
+key = "keycard"
+giver = "technician"
+item = "maintenance_keycard"
+room = "office"
+reward = "minor"

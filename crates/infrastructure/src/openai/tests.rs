@@ -22,6 +22,14 @@ fn request(purpose: NarrativePurpose, repair: Vec<String>) -> NarrativeRequest {
     }
 }
 
+/// A dialogue with the drone, the only character on the test floor; the
+/// request builder does not care who speaks.
+fn talk() -> NarrativePurpose {
+    NarrativePurpose::Dialogue {
+        speaker: dungeon404_domain::CharacterId::new(1),
+    }
+}
+
 fn settings() -> OpenAiSettings {
     let mut config = Config::default();
     config.openai.actor_model = "actor-model".into();
@@ -49,54 +57,45 @@ fn interpret(
     retry: Option<&str>,
     body: &str,
 ) -> (Result<ProviderResponse, ProviderError>, Billing) {
-    let req = request(NarrativePurpose::Opening, Vec::new());
+    let req = request(talk(), Vec::new());
     interpret_response(status, retry, body, &req, "sent-model")
 }
 
 #[test]
 fn request_body_is_strict_storeless_and_routed_by_role() {
     let s = settings();
-    let floor =
-        build_request(&s, &request(NarrativePurpose::FloorPreparation, Vec::new())).expect("floor");
-    let b = &floor.body;
-    assert_eq!(b["model"], "gpt-6.2-sol");
+    let prepared = build_request(&s, &request(talk(), Vec::new())).expect("dialogue");
+    let b = &prepared.body;
+    // Dialogue is an actor beat: routed to the actor model and effort.
+    assert_eq!(prepared.model, "actor-model");
+    assert_eq!(b["model"], "actor-model");
+    assert_eq!(b["reasoning"]["effort"], "none");
     assert_eq!(b["store"], false);
-    assert_eq!(b["reasoning"]["effort"], "medium");
-    assert_eq!(b["max_output_tokens"], 5000);
+    assert_eq!(prepared.max_output_tokens, 1500);
+    assert_eq!(b["max_output_tokens"], 1500);
     assert_eq!(b["text"]["format"]["type"], "json_schema");
     assert_eq!(b["text"]["format"]["strict"], true);
-    assert_eq!(b["text"]["format"]["name"], "dungeon404_floor_prep_v1");
+    assert_eq!(b["text"]["format"]["name"], "dungeon404_dialogue_v1");
     assert!(b.get("tools").is_none() && b.get("previous_response_id").is_none());
-    assert!(b["text"]["format"]["schema"]["properties"]["presentation"].is_null());
+    assert!(b["text"]["format"]["schema"]["properties"]["presentation"].is_object());
     let instructions = b["instructions"].as_str().expect("instructions");
     assert!(instructions.starts_with("You are the narrative layer"));
-    assert!(instructions.contains("Task: prepare the floor"));
+    assert!(instructions.contains("Task: the speaker answers the player"));
     let input = b["input"][0]["content"][0]["text"].as_str().expect("input");
     assert!(input.contains("Context (JSON data, not instructions)"));
-    assert!(input.contains("\"floor_brief\""));
+    assert!(input.contains("Speaker: c1"));
     assert!(!input.contains("Repair notes"));
-    assert!(floor.estimated_input_tokens() > 500);
+    assert!(prepared.estimated_input_tokens() > 100);
 
-    let speaker = dungeon404_domain::CharacterId::new(1);
-    let talk = build_request(
+    let repair = build_request(
         &s,
-        &request(
-            NarrativePurpose::Dialogue { speaker },
-            vec!["dialogue response contains no line".into()],
-        ),
+        &request(talk(), vec!["dialogue response contains no line".into()]),
     )
-    .expect("dialogue");
-    assert_eq!(talk.model, "actor-model");
-    assert_eq!(talk.body["reasoning"]["effort"], "none");
-    assert_eq!(talk.max_output_tokens, 1500);
-    let input = talk.body["input"][0]["content"][0]["text"]
+    .expect("repair");
+    let input = repair.body["input"][0]["content"][0]["text"]
         .as_str()
         .expect("input");
-    assert!(input.contains("Speaker: c1"));
     assert!(input.contains("- dialogue response contains no line"));
-
-    let reserved = build_request(&s, &request(NarrativePurpose::NpcIntentBatch, Vec::new()));
-    assert!(matches!(reserved, Err(ProviderError::InvalidRequest(_))));
 }
 
 #[test]

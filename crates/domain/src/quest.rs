@@ -44,6 +44,9 @@ pub enum QuestStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quest {
     pub id: QuestId,
+    /// Content key of an authored quest.
+    #[serde(default)]
+    pub key: Option<String>,
     pub giver: CharacterId,
     pub primitive: QuestPrimitive,
     pub reward: RewardTier,

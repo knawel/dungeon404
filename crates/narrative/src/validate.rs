@@ -3,9 +3,8 @@
 use std::collections::BTreeSet;
 
 use dungeon404_domain::{
-    ArchetypeId, CharRef, CharacterId, CharacterSpec, Command, DomainError, FactId, FactRef,
-    Identity, LocationRef, NarrativeBatch, NarrativeCommand, PartyRef, Psychology, RequestId,
-    TempRef, Tier, Visibility, World, WorldRevision, map::Affordance,
+    CharRef, CharacterId, Command, DomainError, FactId, FactRef, LocationRef, NarrativeBatch,
+    NarrativeCommand, PartyRef, RequestId, TempRef, Visibility, World, WorldRevision,
 };
 use thiserror::Error;
 
@@ -15,8 +14,6 @@ use crate::purpose::NarrativePurpose;
 use crate::request::NarrativeRequest;
 use crate::sanitize::sanitize;
 
-/// Maximum minor characters an opening beat may introduce.
-pub const MAX_OPENING_INTRODUCTIONS: usize = 2;
 /// Hidden-fact statements shorter than this are not used for leak detection.
 const LEAK_MIN_CHARS: usize = 12;
 
@@ -88,9 +85,7 @@ pub fn validate(
         issues: Vec::new(),
         commands: Vec::new(),
         revealed: BTreeSet::new(),
-        new_secrets: Vec::new(),
         spoken: Vec::new(),
-        introductions: 0,
     };
     if proposal.schema_version != SCHEMA_VERSION {
         v.issue(format!("schema_version {}", proposal.schema_version));
@@ -102,29 +97,10 @@ pub fn validate(
         v.issue("base_revision does not match the request");
     }
     let presentation = sanitize(&proposal.presentation, true);
-    if request.purpose == NarrativePurpose::FloorPreparation && !presentation.is_empty() {
-        v.issue("floor preparation is hidden from the player; presentation must be empty");
-    }
-    // Checked up front with numbers, so a repair request can fix it; the
-    // engine's own check stops at the first excess thread.
-    let new_threads = proposal
-        .intents
-        .iter()
-        .filter(|i| matches!(i, ProposedIntent::OpenThread { .. }))
-        .count();
-    let open = world.open_thread_count();
-    let max = dungeon404_domain::world::limits::MAX_OPEN_THREADS;
-    if open + new_threads > max {
-        v.issue(format!(
-            "too many open_thread intents: {new_threads} proposed, {open} already open, at most {max} may be open"
-        ));
-    }
     for intent in proposal.intents {
         v.intent(intent);
     }
-    if let NarrativePurpose::Dialogue { .. } = request.purpose
-        && v.spoken.is_empty()
-    {
+    if v.spoken.is_empty() {
         v.issue("dialogue response contains no line");
     }
     v.check_leaks(&presentation);
@@ -157,11 +133,8 @@ struct Validator<'a> {
     commands: Vec<NarrativeCommand>,
     /// Facts revealed by this proposal (may be leaked in text).
     revealed: BTreeSet<String>,
-    /// Statements of secrets created by this proposal.
-    new_secrets: Vec<String>,
     /// Dialogue lines, for leak checks.
     spoken: Vec<String>,
-    introductions: usize,
 }
 
 impl Validator<'_> {
@@ -172,7 +145,6 @@ impl Validator<'_> {
     fn speaker(&self) -> Option<CharacterId> {
         match self.purpose {
             NarrativePurpose::Dialogue { speaker } => Some(*speaker),
-            _ => None,
         }
     }
 
@@ -185,9 +157,6 @@ impl Validator<'_> {
     }
 
     fn char_ref(&mut self, raw: &str) -> Option<CharRef> {
-        if raw.starts_with('@') {
-            return Some(CharRef::Temp(TempRef(raw.to_owned())));
-        }
         match CharacterId::parse_ref(raw) {
             Some(id) if self.world.character(id).is_some() => Some(CharRef::Id(id)),
             _ => {
@@ -219,22 +188,7 @@ impl Validator<'_> {
     }
 
     fn allowed(&mut self, intent: &ProposedIntent) -> bool {
-        let package_only = matches!(
-            intent,
-            ProposedIntent::PrepareFloor { .. }
-                | ProposedIntent::RequestAffordance { .. }
-                | ProposedIntent::PlaceClue { .. }
-        );
         let allowed = matches!(
-            (self.purpose, intent),
-            (NarrativePurpose::FloorPreparation, _) if !matches!(
-                intent,
-                ProposedIntent::Dialogue { .. } | ProposedIntent::RevealFact { .. }
-            )
-        ) || matches!(
-            (self.purpose, intent),
-            (NarrativePurpose::Opening, _) if !package_only
-        ) || matches!(
             (self.purpose, intent),
             (
                 NarrativePurpose::Dialogue { .. },
@@ -268,117 +222,6 @@ impl Validator<'_> {
             return;
         }
         match intent {
-            ProposedIntent::PrepareFloor { theme } => {
-                let theme = self.text("theme", &theme);
-                self.commands.push(NarrativeCommand::PrepareFloor { theme });
-            }
-            ProposedIntent::RequestAffordance { affordance } => {
-                match Affordance::from_key(&affordance).filter(|a| a.is_requestable()) {
-                    Some(affordance) => self
-                        .commands
-                        .push(NarrativeCommand::RequestAffordance { affordance }),
-                    None => self.issue(format!("unknown affordance {:?}", short(&affordance))),
-                }
-            }
-            ProposedIntent::PlaceClue {
-                secret,
-                location,
-                text,
-            } => {
-                let text = self.text("clue text", &text);
-                if let Some(fact) = self.fact_ref(&secret) {
-                    self.commands.push(NarrativeCommand::PlaceClue {
-                        fact,
-                        location: LocationRef::Key(location),
-                        text,
-                    });
-                }
-            }
-            ProposedIntent::IntroduceCharacter {
-                reference,
-                archetype,
-                tier,
-                name,
-                species,
-                appearance,
-                voice,
-                traits,
-                public_motive,
-                private_motive,
-                short_goal,
-                long_goal,
-                faction,
-                location,
-            } => {
-                let preparing = *self.purpose == NarrativePurpose::FloorPreparation;
-                self.introductions += 1;
-                if !preparing && self.introductions > MAX_OPENING_INTRODUCTIONS {
-                    self.issue("too many introductions in one beat");
-                }
-                // Major profiles are prepared with the floor package.
-                if !(tier == Tier::Minor || preparing && tier == Tier::Major) {
-                    self.issue(format!(
-                        "tier {tier:?} cannot be introduced by {}",
-                        self.purpose.label()
-                    ));
-                }
-                let faction = match faction.as_deref() {
-                    None => None,
-                    Some(key) => match self.world.faction_by_key(key) {
-                        Some(f) => Some(f.id),
-                        None => {
-                            self.issue(format!("unknown faction {:?}", short(key)));
-                            None
-                        }
-                    },
-                };
-                // Location keys are resolved by the engine at commit time,
-                // so rooms requested earlier in a package can be named.
-                let location = LocationRef::Key(location);
-                let identity = Identity {
-                    name: self.text("name", &name),
-                    species: self.text("species", &species),
-                    appearance: self.text("appearance", &appearance),
-                    voice: self.text("voice", &voice),
-                };
-                let traits = traits.iter().map(|t| self.text("trait", t)).collect();
-                let psychology = Psychology {
-                    traits,
-                    public_motive: self.text("public_motive", &public_motive),
-                    private_motive: self.text("private_motive", &private_motive),
-                    short_goal: short_goal.map(|g| self.text("short_goal", &g)),
-                    long_goal: long_goal.map(|g| self.text("long_goal", &g)),
-                };
-                self.commands.push(NarrativeCommand::IntroduceCharacter {
-                    temp: TempRef(reference),
-                    spec: Box::new(CharacterSpec {
-                        archetype: ArchetypeId::new(archetype),
-                        tier,
-                        identity,
-                        psychology,
-                        faction,
-                        location,
-                    }),
-                });
-            }
-            ProposedIntent::AddSecret {
-                reference,
-                subject,
-                statement,
-                known_by,
-            } => {
-                let statement = self.text("statement", &statement);
-                let subject = subject.as_deref().and_then(|s| self.char_ref(s));
-                let known_by = known_by.iter().filter_map(|k| self.char_ref(k)).collect();
-                self.new_secrets.push(statement.clone());
-                self.commands.push(NarrativeCommand::CommitFact {
-                    temp: reference.map(TempRef),
-                    subject,
-                    statement,
-                    visibility: Visibility::Hidden,
-                    known_by,
-                });
-            }
             ProposedIntent::RevealFact { fact } => {
                 let Some(fact_ref) = self.fact_ref(&fact) else {
                     return;
@@ -424,13 +267,6 @@ impl Validator<'_> {
                     self.commands
                         .push(NarrativeCommand::AdjustRelationship { from, to, delta });
                 }
-            }
-            ProposedIntent::OpenThread { reference, stakes } => {
-                let stakes = self.text("stakes", &stakes);
-                self.commands.push(NarrativeCommand::OpenThread {
-                    temp: reference.map(TempRef),
-                    stakes,
-                });
             }
             ProposedIntent::Dialogue { speaker, line } => {
                 let speaker_ref = self.char_ref(&speaker);
@@ -478,7 +314,7 @@ impl Validator<'_> {
             .chain(self.spoken.iter().cloned())
             .map(|t| normalize(&t))
             .collect();
-        let mut secrets: Vec<(String, String)> = self
+        let secrets: Vec<(String, String)> = self
             .world
             .facts()
             .filter(|f| {
@@ -486,11 +322,6 @@ impl Validator<'_> {
             })
             .map(|f| (f.id.to_string(), normalize(&f.statement)))
             .collect();
-        secrets.extend(
-            self.new_secrets
-                .iter()
-                .map(|s| ("new secret".to_owned(), normalize(s))),
-        );
         for (id, secret) in secrets {
             if secret.chars().count() >= LEAK_MIN_CHARS
                 && visible.iter().any(|v| v.contains(&secret))

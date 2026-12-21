@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use dungeon404_application::NarrativeProvider;
 use dungeon404_domain::RequestId;
-use dungeon404_narrative::{NarrativePurpose, NarrativeRequest, ProviderError, ProviderResponse};
+use dungeon404_narrative::{NarrativeRequest, ProviderError, ProviderResponse};
 use tokio::runtime::Runtime;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
@@ -151,11 +151,7 @@ impl NarrativeWorker {
         let provider = Arc::clone(&self.provider);
         let permits = Arc::clone(&self.permits);
         let tx = self.tx.clone();
-        let timeout = if request.purpose == NarrativePurpose::FloorPreparation {
-            self.config.floor_timeout
-        } else {
-            self.config.timeout
-        };
+        let timeout = self.config.timeout;
         let retries = self.config.transient_retries;
         let (backoff, max_wait) = (self.config.retry_backoff, self.config.max_retry_after);
         tracing::debug!(request = %id, purpose = request.purpose.label(), "narrative request submitted");

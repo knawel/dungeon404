@@ -1,76 +1,7 @@
 //! Shared helpers for domain integration tests.
 #![allow(dead_code)]
 
-use dungeon404_domain::map::Affordance;
 use dungeon404_domain::*;
-
-pub fn person(
-    temp: &str,
-    archetype: &str,
-    tier: Tier,
-    name: &str,
-    location: &str,
-) -> NarrativeCommand {
-    let goals = (tier == Tier::Major).then(|| "Keep the floor running.".to_owned());
-    NarrativeCommand::IntroduceCharacter {
-        temp: TempRef(temp.into()),
-        spec: Box::new(CharacterSpec {
-            archetype: ArchetypeId::new(archetype),
-            tier,
-            identity: Identity {
-                name: name.into(),
-                species: "human".into(),
-                appearance: "Neat.".into(),
-                voice: "dry".into(),
-            },
-            psychology: Psychology {
-                traits: vec!["careful".into(), "tired".into()],
-                public_motive: "Do the job.".into(),
-                private_motive: "Leave early.".into(),
-                short_goal: goals.clone(),
-                long_goal: goals,
-            },
-            faction: None,
-            location: LocationRef::Key(location.into()),
-        }),
-    }
-}
-
-/// The commands of a valid floor package for the generated Intake floor.
-pub fn package_commands() -> Vec<NarrativeCommand> {
-    vec![
-        NarrativeCommand::PrepareFloor {
-            theme: "Paperwork that files itself".into(),
-        },
-        NarrativeCommand::RequestAffordance {
-            affordance: Affordance::Vault,
-        },
-        person("@clerk", "clerk", Tier::Major, "Ilse Varga", "lobby"),
-        person("@tech", "technician", Tier::Minor, "Rook Malley", "office"),
-        person("@rival", "competitor", Tier::Minor, "Sana Holt", "archive"),
-        person("@guard", "guard", Tier::Minor, "Ox Bellamy", "vault"),
-        person("@broker", "broker", Tier::Minor, "Lio Strand", "office"),
-        NarrativeCommand::CommitFact {
-            temp: Some(TempRef("@secret".into())),
-            subject: Some(CharRef::Temp(TempRef("@clerk".into()))),
-            statement: "The clerk signed the acquisition order in someone else's name.".into(),
-            visibility: Visibility::Hidden,
-            known_by: vec![CharRef::Temp(TempRef("@clerk".into()))],
-        },
-        NarrativeCommand::PlaceClue {
-            fact: FactRef::Temp(TempRef("@secret".into())),
-            location: LocationRef::Key("vault".into()),
-            text: "A draft signature, practised twelve times, none of them the clerk's own.".into(),
-        },
-        NarrativeCommand::OfferQuest {
-            temp: None,
-            giver: CharRef::Temp(TempRef("@clerk".into())),
-            item_template: "sealed_report".into(),
-            location: LocationRef::Key("archive".into()),
-            reward: RewardTier::Standard,
-        },
-    ]
-}
 
 pub fn batch(world: &World, id: &str, commands: Vec<NarrativeCommand>) -> Command {
     Command::Narrative(NarrativeBatch {
@@ -81,11 +12,42 @@ pub fn batch(world: &World, id: &str, commands: Vec<NarrativeCommand>) -> Comman
     })
 }
 
-/// A generated campaign with the sample package committed.
-pub fn prepared_campaign(seed: u64) -> World {
-    let mut w = World::new_campaign(seed).expect("floor");
-    let cmd = batch(&w, "prep", package_commands());
-    w.execute(&cmd)
-        .unwrap_or_else(|e| panic!("seed {seed}: {e}"));
-    w
+/// A generated campaign with the authored floor in place.
+pub fn campaign(seed: u64) -> World {
+    World::new_campaign(seed).unwrap_or_else(|e| panic!("seed {seed}: {e}"))
+}
+
+/// The authored character with this content key.
+pub fn cast(w: &World, key: &str) -> CharacterId {
+    w.character_by_key(key)
+        .unwrap_or_else(|| panic!("no {key}"))
+        .id
+}
+
+/// Step toward `target` (onto it, or next to it), attacking adjacent
+/// hostiles first. Panics if the player dies or never arrives.
+pub fn goto(w: &mut World, target: Pos, adjacent: bool) {
+    for _ in 0..600 {
+        let me = w.player().position;
+        if let Some(dir) = Direction::ALL.into_iter().find(|d| {
+            me.step(*d)
+                .and_then(|p| w.living_character_at(p))
+                .is_some_and(|c| c.is_hostile())
+        }) {
+            w.execute(&Command::Player(PlayerCommand::Move { dir }))
+                .expect("attack");
+            assert!(!w.player().is_defeated(), "player died on the way");
+            continue;
+        }
+        let step = if adjacent {
+            w.step_toward_adjacent(target)
+        } else {
+            w.step_toward(target)
+        };
+        let Some(dir) = step else { return };
+        w.execute(&Command::Player(PlayerCommand::Move { dir }))
+            .expect("step");
+        assert!(!w.player().is_defeated(), "player died on the way");
+    }
+    panic!("never arrived");
 }

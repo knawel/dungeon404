@@ -149,11 +149,7 @@ pub fn build_request(
     let instructions = prompts::instructions(&request.purpose).ok_or_else(unsupported)?;
     let schema = schema::body_schema(&request.purpose).ok_or_else(unsupported)?;
     let role = settings.role(request.role);
-    let max_output_tokens = if request.purpose == NarrativePurpose::FloorPreparation {
-        settings.floor_max_output_tokens
-    } else {
-        settings.max_output_tokens
-    };
+    let max_output_tokens = settings.max_output_tokens;
     let input = input_text(request)?;
     let body = json!({
         "model": role.model,
@@ -187,9 +183,8 @@ fn input_text(request: &NarrativeRequest) -> Result<String, ProviderError> {
     let context = serde_json::to_string_pretty(&request.context)
         .map_err(|e| ProviderError::InvalidRequest(format!("context: {e}")))?;
     let mut text = format!("Request: {}\n", request.purpose.label());
-    if let NarrativePurpose::Dialogue { speaker } = &request.purpose {
-        text.push_str(&format!("Speaker: {speaker}\n"));
-    }
+    let NarrativePurpose::Dialogue { speaker } = &request.purpose;
+    text.push_str(&format!("Speaker: {speaker}\n"));
     if !request.repair.is_empty() {
         text.push_str("\nRepair notes (your previous proposal was rejected for these reasons):\n");
         for note in &request.repair {

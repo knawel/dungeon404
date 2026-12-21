@@ -2,7 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::command::LocationRef;
 use crate::geometry::Pos;
 use crate::ids::{ArchetypeId, CharacterId, FactionId};
 
@@ -72,6 +71,9 @@ pub struct Mechanics {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Character {
     pub id: CharacterId,
+    /// Stable content key of an authored character; `None` for generic ones.
+    #[serde(default)]
+    pub key: Option<String>,
     pub archetype: ArchetypeId,
     pub tier: Tier,
     pub status: LifecycleStatus,
@@ -94,16 +96,4 @@ impl Character {
     pub fn is_hostile(&self) -> bool {
         self.mechanics.policy == ActionPolicy::HostileMelee
     }
-}
-
-/// Narrative-proposed description of a new character. The engine chooses the
-/// ID, position and mechanics from the archetype.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CharacterSpec {
-    pub archetype: ArchetypeId,
-    pub tier: Tier,
-    pub identity: Identity,
-    pub psychology: Psychology,
-    pub faction: Option<FactionId>,
-    pub location: LocationRef,
 }
