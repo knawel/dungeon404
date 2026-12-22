@@ -10,23 +10,30 @@
 //!     --test openai_live -- --ignored --nocapture
 //! ```
 //!
-//! Two tests:
+//! Three tests need the key:
 //! - `live_key_and_models_are_available` checks the key and that the
 //!   configured models exist (`GET /models/{id}`, not billed);
 //! - `live_floor_adjustment_commits_and_replays` makes one real, billed
 //!   floor adjustment (a few cents at most; the session cap is $0.25),
 //!   requires the model's answer to be accepted, and replays the journal
-//!   without any provider.
+//!   without any provider;
+//! - `live_campaign_adjusts_every_floor` plays one campaign through all three
+//!   floor transitions (session cap $0.15) and prints each answer.
+//!
+//! `mock_campaign_adjusts_every_floor` plays the same campaign offline, so
+//! the billed run is not the first to exercise the test itself.
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
-use dungeon404_application::autopilot::Persona;
-use dungeon404_application::presentation::floor_setup;
-use dungeon404_application::{Adjuster, CampaignId, NarrativeProvider};
-use dungeon404_domain::{AdjustmentSource, DomainEvent};
+use dungeon404_application::autopilot::{self, AutopilotEnd, Persona, Transition};
+use dungeon404_application::presentation::{finale_sections, floor_setup};
+use dungeon404_application::{Adjuster, CampaignId, GameSession, JournalStore, NarrativeProvider};
+use dungeon404_domain::{AdjustmentSource, DomainEvent, WorldRevision, content};
 use dungeon404_infrastructure::{
-    ApiKey, AsyncNarrativeProvider, BudgetLedger, Caps, Config, OpenAiProvider, OpenAiSettings,
+    ApiKey, AsyncNarrativeProvider, BudgetLedger, Caps, Config, MockProvider, OpenAiProvider,
+    OpenAiSettings, SqliteJournal,
 };
 use dungeon404_narrative::{NarrativeRequest, ProviderError, ProviderResponse};
 
@@ -142,4 +149,126 @@ fn live_floor_adjustment_commits_and_replays() {
         "replayed {} entries to {}",
         report.entries, report.final_revision
     );
+}
+
+/// Prints every request's repair notes and every answer as it arrives.
+struct Printing<'a>(&'a dyn NarrativeProvider);
+
+impl NarrativeProvider for Printing<'_> {
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+
+    fn generate(&self, request: NarrativeRequest) -> Result<ProviderResponse, ProviderError> {
+        eprintln!("== {} for {:?}", request.request_id, request.purpose);
+        eprintln!("context: {:?}", request.context);
+        for issue in &request.repair {
+            eprintln!("repair: {issue}");
+        }
+        let start = Instant::now();
+        let answer = self.0.generate(request);
+        let took = start.elapsed().as_secs_f32();
+        match &answer {
+            Ok(r) => eprintln!("{took:.1} s, {:?}\n{:?}", r.usage, r.output),
+            Err(e) => eprintln!("{took:.1} s, failed: {e}"),
+        }
+        answer
+    }
+}
+
+/// Play a whole campaign with `provider` adjusting every floor, starting a
+/// floor again after a defeat. Every adjustment must be the provider's; that
+/// is checked at the end, so one refusal does not hide the later floors.
+fn campaign_adjusted_by(provider: &dyn NarrativeProvider) {
+    let provider = Printing(provider);
+    let mut s =
+        GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), 414).expect("campaign");
+    loop {
+        let end = autopilot::run_with(
+            &mut s,
+            &provider,
+            Persona::Whistleblower,
+            &mut |line| {
+                if line.starts_with("[next floor set up offline") {
+                    eprintln!("{line}");
+                }
+            },
+            Transition::Adjust,
+        )
+        .expect("autopilot");
+        if end != AutopilotEnd::PlayerDefeated {
+            assert_eq!(end, AutopilotEnd::CampaignCompleted);
+            break;
+        }
+        eprintln!("-- defeated on floor {}", s.world().floor_index() + 1);
+        assert!(s.world().restarts() < 20, "never gets through");
+        s.restart_floor().expect("restart");
+    }
+    let mut by_model = Vec::new();
+    for e in s
+        .store()
+        .entries_after(s.campaign().id, WorldRevision::GENESIS)
+        .expect("entries")
+        .into_iter()
+        .flat_map(|e| e.events)
+    {
+        if let DomainEvent::FloorEntered {
+            floor,
+            knobs,
+            source,
+            recap,
+            ..
+        } = e
+        {
+            eprintln!("== {floor}: {source:?}\nrecap: {recap:?}\nknobs: {knobs:?}");
+            if let Some(r) = &recap {
+                assert!(!r.chars().any(char::is_control), "{r:?}");
+            }
+            by_model.push(matches!(source, AdjustmentSource::Model { .. }));
+        }
+    }
+    for line in finale_sections(s.world()).expect("finale").concat() {
+        eprintln!("finale: {line}");
+    }
+    let report = s.verify_journal().expect("replays without a provider");
+    eprintln!(
+        "replayed {} entries, {} restart(s)",
+        report.entries,
+        s.world().restarts()
+    );
+    assert_eq!(
+        by_model,
+        vec![true; content::catalog().floors.len() - 1],
+        "every adjustment was accepted"
+    );
+}
+
+#[test]
+fn mock_campaign_adjusts_every_floor() {
+    campaign_adjusted_by(&MockProvider);
+}
+
+#[test]
+#[ignore = "billed: needs DUNGEON404_PAID_TESTS=1 and an API key; run with --ignored"]
+fn live_campaign_adjusts_every_floor() {
+    if !paid_tests_enabled() {
+        return;
+    }
+    let (inner, _, budget) = live_provider(Caps::from_usd(0.15, 0.15));
+    let live = Blocking {
+        rt: tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime"),
+        inner,
+    };
+    let played = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        campaign_adjusted_by(&live);
+    }));
+    let spent = budget.spend().expect("spend").session;
+    eprintln!("spent ${:.4}", spent as f64 / 1_000_000.0);
+    if let Err(why) = played {
+        std::panic::resume_unwind(why);
+    }
+    assert!(spent > 0, "the adjustments were billed");
 }
