@@ -16,3 +16,10 @@ bleeding_damage = 1
 shielded_armor = 2
 hyped_attack = 2
 exposed_armor = 2
+
+# Negotiation checks in dialogue: d20 + the speaker's regard for the player
+# (capped at +-regard_cap) + authored modifiers, against a difficulty. A
+# total within partial_band below the difficulty is a partial success.
+[negotiation]
+partial_band = 4
+regard_cap = 3

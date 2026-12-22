@@ -2,7 +2,7 @@
 
 use dungeon404_domain::content;
 use dungeon404_domain::{
-    DomainEvent, ItemId, Party, Quest, QuestId, QuestPrimitive, QuestStatus, World,
+    CheckOutcome, DomainEvent, ItemId, Party, Quest, QuestId, QuestPrimitive, QuestStatus, World,
 };
 
 fn item_name(world: &World, id: ItemId) -> String {
@@ -21,26 +21,38 @@ fn party_name(world: &World, party: Party) -> String {
     }
 }
 
-fn task_line(world: &World, quest: &Quest, template: &str) -> String {
-    let QuestPrimitive::Retrieve { location, .. } = quest.primitive;
-    let place = world
-        .map()
-        .location(location)
-        .map_or("somewhere", |l| l.name.as_str());
-    let what = content::item_template(template).map_or("an item", |t| t.name.as_str());
+/// What a quest asks, in a few words ("bring the X from the Y", "talk Z
+/// round").
+pub fn task_summary(world: &World, quest: &Quest) -> String {
+    match quest.primitive {
+        QuestPrimitive::Retrieve { item, location } => {
+            let place = world
+                .map()
+                .location(location)
+                .map_or("somewhere", |l| l.name.as_str());
+            let what = world
+                .item(item)
+                .and_then(|i| content::item_template(&i.template))
+                .map_or("an item", |t| t.name.as_str());
+            format!("bring the {} from the {place}", what.to_lowercase())
+        }
+        QuestPrimitive::Negotiate { with } => {
+            format!("talk {} round", party_name(world, Party::Character(with)))
+        }
+    }
+}
+
+fn task_line(world: &World, quest: &Quest) -> String {
     format!(
-        "Task from {}: bring the {} from the {} ({:?} reward).",
+        "Task from {}: {} ({:?} reward).",
         party_name(world, Party::Character(quest.giver)),
-        what.to_lowercase(),
-        place,
+        task_summary(world, quest),
         quest.reward
     )
 }
 
 fn started_task(world: &World, id: QuestId) -> Option<String> {
-    let quest = world.quest(id)?;
-    let QuestPrimitive::Retrieve { item, .. } = quest.primitive;
-    Some(task_line(world, quest, &world.item(item)?.template))
+    Some(task_line(world, world.quest(id)?))
 }
 
 fn capitalize(s: &str) -> String {
@@ -178,7 +190,28 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             party_name(world, Party::Character(*to))
         ),
         DomainEvent::XpGained { amount, .. } => format!("+{amount} XP."),
-        DomainEvent::QuestOffered { quest, item } => task_line(world, quest, &item.template),
+        DomainEvent::QuestOffered { quest, .. } => task_line(world, quest),
+        DomainEvent::CheckRolled {
+            with,
+            roll,
+            bonus,
+            difficulty,
+            outcome,
+        } => {
+            let who = party_name(world, Party::Character(*with));
+            let result = match outcome {
+                CheckOutcome::Success => "success",
+                CheckOutcome::Partial => "partial success",
+                CheckOutcome::Fail => "failure",
+            };
+            format!(
+                "Negotiating with {who}: rolled {roll} {bonus:+} against {difficulty}: {result}."
+            )
+        }
+        DomainEvent::CharacterStoodDown { id } => format!(
+            "{} stands down and stops fighting.",
+            party_name(world, Party::Character(*id))
+        ),
         DomainEvent::QuestStarted { quest } => started_task(world, *quest)?,
         DomainEvent::QuestCompleted { .. } => "Task complete.".to_owned(),
         DomainEvent::QuestFailed { .. } => "Task failed.".to_owned(),

@@ -23,6 +23,8 @@ pub enum StreamKind {
     MapGen,
     /// Attack and damage rolls, enemy behaviour.
     Combat,
+    /// Negotiation checks in dialogue.
+    Talk,
 }
 
 impl StreamKind {
@@ -30,6 +32,7 @@ impl StreamKind {
         match self {
             Self::MapGen => 1,
             Self::Combat => 2,
+            Self::Talk => 3,
         }
     }
 }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::character::Character;
 use crate::command::AdjustmentSource;
 use crate::content::KnobSet;
+use crate::dialogue::CheckOutcome;
 use crate::geometry::Pos;
 use crate::ids::{CharacterId, FactId, ItemId, QuestId, RequestId, Turn};
 use crate::item::Item;
@@ -101,9 +102,24 @@ pub enum DomainEvent {
         amount: u32,
         total: u32,
     },
+    /// An authored quest placed on the floor, with its item for a retrieve
+    /// quest.
     QuestOffered {
         quest: Quest,
-        item: Item,
+        item: Option<Item>,
+    },
+    /// A negotiation check in dialogue: `roll` (d20) + `bonus` against
+    /// `difficulty`.
+    CheckRolled {
+        with: CharacterId,
+        roll: u8,
+        bonus: i16,
+        difficulty: u8,
+        outcome: CheckOutcome,
+    },
+    /// A hostile character talked down: it stops fighting.
+    CharacterStoodDown {
+        id: CharacterId,
     },
     /// A skill was used; it is ready again at `ready_at`.
     SkillUsed {
@@ -249,6 +265,8 @@ impl DomainEvent {
             Self::ItemGiven { .. } => "item_given",
             Self::XpGained { .. } => "xp_gained",
             Self::QuestOffered { .. } => "quest_offered",
+            Self::CheckRolled { .. } => "check_rolled",
+            Self::CharacterStoodDown { .. } => "character_stood_down",
             Self::ClassChosen { .. } => "class_chosen",
             Self::SkillUsed { .. } => "skill_used",
             Self::SkillDamage { .. } => "skill_damage",

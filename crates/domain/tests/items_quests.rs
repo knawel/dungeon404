@@ -117,7 +117,9 @@ fn inventory_pickup_drop_use_and_capacity() {
 fn retrieve_quest_completes_and_awards_xp() {
     let mut w = campaign(4);
     let quest = w.quest_by_key("ledger").expect("main quest").clone();
-    let QuestPrimitive::Retrieve { item, location } = quest.primitive.clone();
+    let QuestPrimitive::Retrieve { item, location } = quest.primitive.clone() else {
+        panic!("the main quest is a retrieve quest");
+    };
     let at = match w.item(item).map(|i| i.location) {
         Some(ItemLocation::Floor { at }) => at,
         other => panic!("ledger not on the floor: {other:?}"),

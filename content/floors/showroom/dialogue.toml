@@ -19,6 +19,11 @@ next = "gloss_pitch"
 [[tree.node.choice]]
 text = "Just looking."
 
+[[tree.node.choice]]
+text = "About Dani Ferreira's segment..."
+when = [{ quest_active = "spotlight" }]
+next = "gloss_spotlight"
+
 [[tree.node]]
 key = "gloss_hello_snitch"
 when = [{ met = false }, { flag = "prisk_reported" }]
@@ -77,6 +82,11 @@ next = "gloss_delivered"
 [[tree.node.choice]]
 text = "Still looking."
 
+[[tree.node.choice]]
+text = "About Dani Ferreira's segment..."
+when = [{ quest_active = "spotlight" }]
+next = "gloss_spotlight"
+
 [[tree.node]]
 key = "gloss_delivered"
 line = "You're a natural! Featured contestant, as promised. Featured contestants get the good lighting and the worse odds."
@@ -85,6 +95,14 @@ line = "You're a natural! Featured contestant, as promised. Featured contestants
 key = "gloss_done"
 when = [{ quest_completed = "demo" }]
 line = "My favourite featured contestant! Smile, darling, you're always on."
+
+[[tree.node.choice]]
+text = "About Dani Ferreira's segment..."
+when = [{ quest_active = "spotlight" }]
+next = "gloss_spotlight"
+
+[[tree.node.choice]]
+text = "Thanks, Bettina."
 
 [[tree.node]]
 key = "gloss_secret"
@@ -109,6 +127,36 @@ line = "Real prizes. How quaint. Fine: when this is over you'll get exactly what
 [[tree.node]]
 key = "gloss_grateful"
 line = "Discretion! The rarest prize of all. Take this, it's from a sponsor who no longer needs it."
+
+[[tree.node]]
+key = "gloss_spotlight"
+line = "Dani Ferreira? Peeling stickers, stolen clipboard? Darling, I cut her segments because the sponsors cut her budget. Give me one reason to put her back on."
+
+[[tree.node.choice]]
+text = "She's the most-watched contestant you've got. Feature her."
+once = true
+check = { difficulty = 15, modifiers = [
+    { when = { knows = "gloss_rigged" }, add = 5 },
+    { when = { class = "grifter" }, add = 3 },
+    { when = { flag = "prisk_exposed" }, add = 2 },
+    { when = { remembers = "delivered" }, add = 2 },
+    { when = { flag = "gloss_exposed" }, add = -4 },
+], success = { effects = [{ complete_quest = "spotlight" }, { remember = "pitched_dani" }], next = "gloss_spotlight_yes" }, partial = { effects = [{ complete_quest = "spotlight" }, { relationship = -2 }, { remember = "pushy" }], next = "gloss_spotlight_grudging" }, fail = { effects = [{ fail_quest = "spotlight" }, { relationship = -1 }], next = "gloss_spotlight_no" } }
+
+[[tree.node.choice]]
+text = "Never mind."
+
+[[tree.node]]
+key = "gloss_spotlight_yes"
+line = "Fine! Prime time, centre stage, the good confetti. If her ratings dip, darling, I'm featuring you instead. In the bad way."
+
+[[tree.node]]
+key = "gloss_spotlight_grudging"
+line = "One segment. After the weather. Nobody watches the weather, but it is technically television."
+
+[[tree.node]]
+key = "gloss_spotlight_no"
+line = "No. And now she's on the blooper reel. You did that. Sparkle on."
 
 # -------------------------------------------------------------- unboxer ---
 
@@ -185,7 +233,7 @@ line = "Employee of the month. Again. Thanks to you."
 
 [[tree]]
 character = "competitor"
-start = ["dani2_scoop", "dani2_renewed", "dani2_rival", "dani2_hello"]
+start = ["dani2_featured", "dani2_scoop", "dani2_renewed", "dani2_rival", "dani2_hello"]
 
 [[tree.node]]
 key = "dani2_hello"
@@ -200,6 +248,25 @@ next = "dani2_team"
 
 [[tree.node.choice]]
 text = "See you around."
+
+[[tree.node.choice]]
+text = "You look like you need a favour."
+when = [{ quest_available = "spotlight" }]
+effects = [{ start_quest = "spotlight" }]
+next = "dani2_ask"
+
+[[tree.node]]
+key = "dani2_ask"
+line = "Bettina keeps cutting my segments. Talk her into featuring me again? She listens to people who know things. Or who look like they know things."
+
+[[tree.node]]
+key = "dani2_featured"
+when = [{ quest_completed = "spotlight" }, { not_remembers = "featured" }]
+line = "I'm FEATURED! Do you know what that does for a contestant's survival odds? Nothing! But the lighting!"
+
+[[tree.node.choice]]
+text = "Break a leg. Not literally."
+effects = [{ remember = "featured" }, { relationship = 2 }]
 
 [[tree.node]]
 key = "dani2_team"
@@ -219,6 +286,12 @@ next = "dani2_partner"
 text = "Not this time."
 effects = [{ remember = "toasted" }]
 
+[[tree.node.choice]]
+text = "You look like you need a favour."
+when = [{ quest_available = "spotlight" }]
+effects = [{ start_quest = "spotlight" }]
+next = "dani2_ask"
+
 [[tree.node]]
 key = "dani2_partner"
 line = "Then here's a partner tip: the host never looks at the Prize Vault. Nobody checks a vault they already emptied."
@@ -236,6 +309,12 @@ next = "dani2_rival_on"
 [[tree.node.choice]]
 text = "I'm not here for the leaderboard."
 effects = [{ remember = "rematch" }, { relationship = 1 }]
+
+[[tree.node.choice]]
+text = "You look like you need a favour."
+when = [{ quest_available = "spotlight" }]
+effects = [{ start_quest = "spotlight" }]
+next = "dani2_ask"
 
 [[tree.node]]
 key = "dani2_rival_on"
@@ -469,3 +548,41 @@ next = "pike2_mascot"
 key = "pike2_again"
 when = [{ remembers = "met_again" }]
 line = "Move along, contestant. Regulation twelve. Unofficially: good luck."
+
+# --------------------------------------------------------------- mascot ---
+# The boss can be talked to while hostile. A good enough pitch makes it stand
+# down: it stops fighting and no longer guards the exit (no boss XP).
+
+[[tree]]
+character = "mascot"
+start = ["mascot_hello", "mascot_break"]
+
+[[tree.node]]
+key = "mascot_break"
+line = "Fizzwick is on break. Fizzwick's union rep says no high-fives on break."
+
+[[tree.node]]
+key = "mascot_hello"
+when = [{ hostile = true }]
+line = "FIZZ-TASTIC! A CONTESTANT! Fizzwick LOVES contestants! Fizzwick is CONTRACTUALLY OBLIGED to high-five you until you stop moving!"
+
+[[tree.node.choice]]
+text = "The cameras are off, Fizzwick. Nobody's watching. Take five."
+once = true
+check = { difficulty = 17, modifiers = [
+    { when = { knows = "gloss_rigged" }, add = 4 },
+    { when = { has_item = "foam_finger" }, add = 3 },
+    { when = { class = "grifter" }, add = 3 },
+    { when = { flag = "gloss_exposed" }, add = 2 },
+], success = { effects = [{ set_flag = "fizzwick_on_break" }, "stand_down"] }, partial = { effects = [{ status = ["exposed", 3] }], next = "mascot_wobble" }, fail = { effects = [{ status = ["hyped", 3] }], next = "mascot_hyped" } }
+
+[[tree.node.choice]]
+text = "Put 'em up, foam boy."
+
+[[tree.node]]
+key = "mascot_wobble"
+line = "Off? Fizzwick has never been... off. The grin flickers. Somewhere inside the foam, a fan stops spinning."
+
+[[tree.node]]
+key = "mascot_hyped"
+line = "NOBODY? EVERYBODY IS ALWAYS WATCHING! THE CROWD DEMANDS A HIGH-FIVE! THE CROWD DEMANDS SEVERAL!"

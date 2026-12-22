@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use dungeon404_application::GameSession;
 use dungeon404_application::autopilot::{self, AutopilotEnd};
-use dungeon404_domain::{QuestStatus, World};
+use dungeon404_domain::{QuestPrimitive, QuestStatus, World};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
 
 const SEEDS: u64 = 40;
@@ -29,11 +29,17 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     for seed in 1..=SEEDS {
         let (end, s) = play(seed);
         let w = s.world();
-        // Every quest offered in dialogue was taken and handed in.
+        // Every quest offered in dialogue was taken and handed in; a
+        // negotiation may also have failed on its roll.
         let open: Vec<_> = w
             .quests()
-            .filter(|q| q.status != QuestStatus::Completed)
-            .map(|q| q.id)
+            .filter(|q| match q.primitive {
+                QuestPrimitive::Retrieve { .. } => q.status != QuestStatus::Completed,
+                QuestPrimitive::Negotiate { .. } => {
+                    !matches!(q.status, QuestStatus::Completed | QuestStatus::Failed)
+                }
+            })
+            .map(|q| (q.key.clone(), q.status))
             .collect();
         match end {
             AutopilotEnd::CampaignCompleted => {

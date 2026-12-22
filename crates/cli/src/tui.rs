@@ -556,7 +556,10 @@ impl App {
         let me = world.player().position;
         world
             .characters()
-            .find(|c| c.is_alive() && !c.is_hostile() && c.position.is_adjacent(me))
+            .filter(|c| c.is_alive() && c.position.is_adjacent(me))
+            // Friendly first; a hostile only if it has something to say.
+            .filter(|c| !c.is_hostile() || world.will_talk(c))
+            .min_by_key(|c| (c.is_hostile(), c.id))
             .map(|c| c.id)
     }
 
@@ -694,19 +697,29 @@ impl App {
             .quests()
             .filter(|q| q.status == dungeon404_domain::QuestStatus::Active)
         {
-            let dungeon404_domain::QuestPrimitive::Retrieve { item, location } = q.primitive;
-            let what = world
-                .item(item)
-                .and_then(|i| content::item_template(&i.template))
-                .map_or("?", |t| t.name.as_str());
             let giver = world
                 .character(q.giver)
                 .map_or("?", |c| c.identity.name.as_str());
-            let place = world
-                .map()
-                .location(location)
-                .map_or("?", |l| l.name.as_str());
-            lines.push(Line::from(format!("Task: {what} ({place}) -> {giver}")));
+            let task = match q.primitive {
+                dungeon404_domain::QuestPrimitive::Retrieve { item, location } => {
+                    let what = world
+                        .item(item)
+                        .and_then(|i| content::item_template(&i.template))
+                        .map_or("?", |t| t.name.as_str());
+                    let place = world
+                        .map()
+                        .location(location)
+                        .map_or("?", |l| l.name.as_str());
+                    format!("{what} ({place}) -> {giver}")
+                }
+                dungeon404_domain::QuestPrimitive::Negotiate { with } => {
+                    let who = world
+                        .character(with)
+                        .map_or("?", |c| c.identity.name.as_str());
+                    format!("talk {who} round, for {giver}")
+                }
+            };
+            lines.push(Line::from(format!("Task: {task}")));
         }
         for c in world.characters().filter(|c| c.tier != Tier::Generic) {
             let status = if !c.is_alive() {
@@ -800,6 +813,20 @@ fn draw_approval(frame: &mut Frame, budget: &BudgetLedger) {
         Line::from("[n] Not now (the story waits; mechanics continue)"),
     ];
     draw_dialog(frame, "Spending cap", lines);
+}
+
+/// "  [check: 60% success, 20% partial]" for a negotiation, else nothing.
+fn odds_label(odds: Option<dungeon404_domain::CheckOdds>) -> String {
+    use dungeon404_domain::CheckOdds;
+    match odds {
+        None => String::new(),
+        Some(o) if o.partial > 0 => format!(
+            "  [check: {}% success, {}% partial]",
+            CheckOdds::percent(o.success),
+            CheckOdds::percent(o.partial)
+        ),
+        Some(o) => format!("  [check: {}% success]", CheckOdds::percent(o.success)),
+    }
 }
 
 /// " (stunned 1, exposed 2)", or nothing.
@@ -978,6 +1005,7 @@ fn draw_conversation(frame: &mut Frame, area: ratatui::layout::Rect, world: &Wor
                 Style::new().fg(Color::Yellow),
             ),
             Span::raw(o.text),
+            Span::styled(odds_label(o.odds), Style::default().fg(Color::Yellow)),
         ]));
     }
     lines.push(Line::styled(
@@ -1102,5 +1130,62 @@ mod tests {
         assert!(text.contains("1. What kind of favour?"), "{text}");
         assert!(text.contains("2. I don't do favours"), "{text}");
         assert!(text.contains("Esc. (walk away)"), "{text}");
+    }
+
+    fn walk_to(world: &mut World, target: dungeon404_domain::CharacterId) {
+        for _ in 0..300 {
+            let at = world.character(target).expect("target").position;
+            let me = world.player().position;
+            let hostile = Direction::ALL.into_iter().find(|d| {
+                me.step(*d)
+                    .and_then(|p| world.living_character_at(p))
+                    .is_some_and(Character::is_hostile)
+            });
+            let Some(dir) = hostile.or_else(|| world.step_toward_adjacent(at)) else {
+                return;
+            };
+            world
+                .execute(&Command::Player(PlayerCommand::Move { dir }))
+                .expect("step");
+        }
+    }
+
+    fn say(world: &mut World, prefix: &str) {
+        let option = world
+            .dialogue_options()
+            .into_iter()
+            .find(|o| o.text.starts_with(prefix))
+            .unwrap_or_else(|| panic!("no choice {prefix:?}"))
+            .option;
+        world
+            .execute(&Command::Player(PlayerCommand::Choose { option }))
+            .expect("choose");
+    }
+
+    #[test]
+    fn a_check_shows_its_odds() {
+        let mut world = World::new_campaign(31).expect("campaign");
+        for (who, lines) in [
+            ("guard", vec!["You look like a man waiting on paperwork."]),
+            ("clerk", vec!["What kind of favour?", "Not today."]),
+            ("clerk", vec!["About Officer Pike's transfer request"]),
+        ] {
+            let id = world.character_by_key(who).expect(who).id;
+            walk_to(&mut world, id);
+            world
+                .execute(&Command::Player(PlayerCommand::Talk { target: id }))
+                .expect("talk");
+            for l in lines {
+                say(&mut world, l);
+            }
+            if who == "guard" {
+                world.execute(&Command::Player(PlayerCommand::Leave)).ok();
+            }
+        }
+        let text = screen(&world);
+        assert!(
+            text.contains("He's earned it. Stamp it.  [check: 35% success, 20% partial]"),
+            "{text}"
+        );
     }
 }

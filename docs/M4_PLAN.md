@@ -130,6 +130,43 @@ Gate (PLAN.md): equipment, four provisional classes, skills, status effects, neg
       - the boss uses its skill;
       - a property test (24 cases): random moves, waits and skills keep HP and status durations in range and replay to the same state hash.
     - The catalog test `skills_are_checked`.
+- Slice 4: done (all four checks green). Negotiation:
+  - **Checks:** a dialogue choice may carry a `check`: d20 on a new `talk` RNG stream, plus the speaker's regard (capped ±3), plus authored modifiers whose conditions hold (secrets known, items carried, class via the new `class = "key"` condition, flags, memories), against a difficulty.
+    - Outcomes are success, optional partial (within 4 below) and fail. Each is a list of ordinary effects and a next node.
+    - The exact odds come from the same function that resolves the roll. The TUI shows them next to the choice, e.g. `[check: 35% success, 20% partial]`.
+    - Checks are `once`, and `CheckRolled` is journaled.
+  - **Quest primitive** `QuestPrimitive::Negotiate { with }`: a `[[quest]]` with `negotiate = "<cast key>"` and no item.
+    - A successful check in that character's tree completes it (with XP); the fail outcome fails it.
+    - Validation:
+      - a successful check must complete it;
+      - only a check in the other party's tree may complete it;
+      - the giver cannot be the other party;
+      - the main quest is never a negotiation.
+    - A side quest whose giver or other party starts absent or hostile (by a knob) is not placed. `QuestOffered.item` is now optional.
+  - **Floor 1:** Holloway Pike's `transfer`: get Prisk to stamp his ninth transfer request. Difficulty 14.
+    - Modifiers: her secret known +5, her ledger in hand +3, grifter +3, she remembers you were rude −2.
+    - Success: stamped. Partial: stamped under protest, regard −2. Fail: denied, the quest fails.
+  - **Floor 2:** Dani Ferreira's `spotlight`: get Bettina Gloss to feature Dani. Difficulty 15.
+    - Modifiers: the rigging secret +5, grifter +3, Dani's Intake exposé aired +2, you delivered Gloss's demo unit +2, the rigging exposé aired −4.
+  - **De-escalation:** Fizzwick, the floor-2 boss, can be talked to while hostile through a `hostile = true` entry node. "The cameras are off, Fizzwick" is a check at difficulty 17.
+    - Modifiers: rigging secret +4, foam finger +3, grifter +3, rigging exposé +2.
+    - Success (`stand_down`): Fizzwick stops fighting, its statuses clear, it no longer guards the exit, it gives no XP, and it sets `fizzwick_on_break`.
+    - Partial: Fizzwick is exposed for 3 turns. Fail: Fizzwick is hyped for 3 turns.
+    - A hostile without such an entry node still refuses to talk (Pike after being mocked).
+  - **Autopilot:** scores a check by its success outcome. It takes the negotiate quests and goes to the other party to roll.
+  - **Balance:** the sweep over seeds 1–200 is unchanged from slice 3. Checks roll on their own stream and change nothing combat reads, so fights play out the same. The autopilot never talks to the boss.
+  - **Report:** the floor report is unchanged. A stood-down boss shows as `defeated: false` with the `fizzwick_on_break` flag. A report field for it waits for REPORT_VERSION 2 in slice 6.
+  - **Versions:** `RULESET_VERSION = 7`, `CONTENT_VERSION = campaign-m4.4`, and the fixture was regenerated.
+  - **Tests:**
+    - `domain/tests/negotiation.rs` (6):
+      - the quest's shape;
+      - shown odds match the roll and the quest outcome;
+      - leverage, class and regard raise the odds (bonus 12 → 95%);
+      - determinism;
+      - a hostile without a hostile entry node will not talk;
+      - the mascot stands down, or is exposed or hyped, across seeds, and the check is once.
+    - Catalog `negotiation_is_checked`.
+    - A TUI render test of the odds label.
 ## Slice 1: equipment
 - Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.
 - Commands `Equip` and `Unequip`. A player's stats are derived: base stats plus class plus gear. Bump `RULESET_VERSION` and regenerate the replay fixture.

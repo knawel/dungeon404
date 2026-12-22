@@ -13,6 +13,15 @@ A floor contains:
 
 Dialogue is a tree of nodes with conditions (flags, relationships, quest state, items carried, knob values) and effects (typed commands such as give item, start quest, change relationship). Lines can have alternative variants and rewritable slots. Effects are validated on content load, and they run through the same domain commands as everything else. The format is documented at the top of `content/floors/intake/dialogue.toml`. A choice is offered only when its conditions hold and every effect can apply, so a committed choice never half-applies. Choosing takes no game time; the open conversation is part of the saved state. Characters remember what the player did to them as journaled memory tags (set by dialogue, and `received:<item>` on a hand-over), and conditions read them. Load-time validation also checks that every node is reachable, every flag and memory read is set somewhere, item gifts are `once`, and every authored quest can be started in conversation.
 
+Negotiation (M4 slice 4) is a choice with a `check` instead of effects. The game rolls a d20 on its own `talk` RNG stream. To that it adds the speaker's regard for the player, capped at ±3 by `rules.toml [negotiation]`, plus the authored modifiers whose conditions hold. The modifiers are leverage: secrets known, items carried, the player's class, flags.
+
+At or above the difficulty, the success outcome applies. Up to `partial_band` (4) below it, the partial outcome applies when one is authored. Otherwise the fail outcome applies. Each outcome is a list of ordinary effects and an optional next node.
+
+- **Odds:** the exact odds are computed from the same function that resolves the roll and shown with the choice. The roll is journaled as `CheckRolled`.
+- **Once:** a check is `once`, so it cannot be rerolled.
+- **Negotiate quests:** a `[[quest]]` with `negotiate = "<cast key>"` instead of an item and room is completed by a check's success (or partial) outcome in that character's dialogue, and failed by its fail outcome. Validation requires a successful check that completes it. The main quest is never a negotiation, so the exit never hangs on a roll.
+- **Talking to hostiles:** a hostile character talks only through an entry node that requires `hostile = true`. The `stand_down` effect makes a hostile stop fighting, and a boss that stands down no longer guards the exit (but gives no kill XP). `status = ["kind", turns]` puts a status on the speaker.
+
 ## Knobs
 A knob is a named, typed parameter that an authored floor exposes to adaptation. Every knob has a finite domain and a default, and defaults alone must produce a good floor. Initial kinds:
 - `disposition` of an NPC (hostile, wary, neutral, friendly, devoted);

@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::character::Character;
-use crate::content::{self, ChoiceDef, Condition, DialogueTree, Effect, NodeDef};
+use crate::content::{self, CheckDef, ChoiceDef, Condition, DialogueTree, Effect, NodeDef};
 use crate::ids::CharacterId;
 use crate::item::ItemLocation;
 use crate::knowledge::Party;
@@ -27,6 +27,46 @@ pub struct DialogueOption {
     /// Index of the choice within its authored node.
     pub choice: u32,
     pub text: &'static str,
+    /// For a negotiation check: the odds, shown before choosing.
+    pub odds: Option<CheckOdds>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckOutcome {
+    Success,
+    Partial,
+    Fail,
+}
+
+/// The exact odds of a check, in twentieths (one per face of the d20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckOdds {
+    /// Added to the roll: capped regard plus the modifiers that hold.
+    pub bonus: i16,
+    pub difficulty: u8,
+    /// The lowest total that is a partial success, if the check has one.
+    pub partial_from: Option<i16>,
+    pub success: u8,
+    pub partial: u8,
+    pub fail: u8,
+}
+
+impl CheckOdds {
+    pub fn outcome(&self, roll: u8) -> CheckOutcome {
+        let total = i16::from(roll) + self.bonus;
+        if total >= i16::from(self.difficulty) {
+            CheckOutcome::Success
+        } else if self.partial_from.is_some_and(|p| total >= p) {
+            CheckOutcome::Partial
+        } else {
+            CheckOutcome::Fail
+        }
+    }
+
+    pub fn percent(twentieths: u8) -> u8 {
+        twentieths.saturating_mul(5)
+    }
 }
 
 /// Journal key of an authored choice, for `once` bookkeeping.
@@ -70,6 +110,13 @@ impl World {
             .find(|n| n.when.iter().all(|c| self.condition_holds(speaker, c)))
     }
 
+    /// Whether `c` will talk now: a friendly character with a tree, or a
+    /// hostile one whose entry node asks for `hostile = true`.
+    pub fn will_talk(&self, c: &Character) -> bool {
+        self.entry_node(c)
+            .is_some_and(|n| !c.is_hostile() || n.when.contains(&Condition::Hostile(true)))
+    }
+
     /// Choices available at the current node, in authored order.
     pub fn dialogue_options(&self) -> Vec<DialogueOption> {
         let (Some(conv), Some(node)) = (self.conversation(), self.current_node()) else {
@@ -85,6 +132,7 @@ impl World {
                 option,
                 choice,
                 text: def.text.as_str(),
+                odds: def.check.as_ref().map(|c| self.check_odds(speaker, c)),
             })
             .collect()
     }
@@ -103,6 +151,40 @@ impl World {
             .collect()
     }
 
+    /// The odds of `check` against `speaker` as things stand.
+    pub fn check_odds(&self, speaker: &Character, check: &CheckDef) -> CheckOdds {
+        let rules = content::rules().negotiation;
+        let cap = i16::from(rules.regard_cap);
+        let regard = i16::from(self.relationship(Party::Character(speaker.id), Party::Player))
+            .clamp(-cap, cap);
+        let bonus = regard
+            + check
+                .modifiers
+                .iter()
+                .filter(|m| self.condition_holds(speaker, &m.when))
+                .map(|m| i16::from(m.add))
+                .sum::<i16>();
+        let mut odds = CheckOdds {
+            bonus,
+            difficulty: check.difficulty,
+            partial_from: check
+                .partial
+                .as_ref()
+                .map(|_| i16::from(check.difficulty) - i16::from(rules.partial_band)),
+            success: 0,
+            partial: 0,
+            fail: 0,
+        };
+        for roll in 1..=20 {
+            match odds.outcome(roll) {
+                CheckOutcome::Success => odds.success += 1,
+                CheckOutcome::Partial => odds.partial += 1,
+                CheckOutcome::Fail => odds.fail += 1,
+            }
+        }
+        odds
+    }
+
     fn choice_available(
         &self,
         speaker: &Character,
@@ -113,8 +195,9 @@ impl World {
         (!choice.once || !self.choice_taken(&choice_key(node, index)))
             && choice.when.iter().all(|c| self.condition_holds(speaker, c))
             && choice
-                .effects
+                .outcomes()
                 .iter()
+                .flat_map(|(effects, _)| effects.iter())
                 .all(|e| self.effect_applicable(speaker, e))
     }
 
@@ -158,6 +241,8 @@ impl World {
             Condition::Knob(key, value) => {
                 self.floor_content().knob_value(self.knobs(), key) == Some(value.as_str())
             }
+            Condition::Class(class) => self.player().class.as_deref() == Some(class.as_str()),
+            Condition::Hostile(h) => speaker.is_hostile() == *h,
         }
     }
 
@@ -177,12 +262,16 @@ impl World {
                     && !active.iter().any(|a| a.giver == speaker.id)
             }),
             Effect::CompleteQuest(k) => quest(k).is_some_and(|q| {
-                let QuestPrimitive::Retrieve { item, .. } = q.primitive;
                 q.status == QuestStatus::Active
-                    && q.giver == speaker.id
-                    && self
-                        .item(item)
-                        .is_some_and(|i| i.location == ItemLocation::Player)
+                    && match q.primitive {
+                        QuestPrimitive::Retrieve { item, .. } => {
+                            q.giver == speaker.id
+                                && self
+                                    .item(item)
+                                    .is_some_and(|i| i.location == ItemLocation::Player)
+                        }
+                        QuestPrimitive::Negotiate { with } => with == speaker.id,
+                    }
             }),
             Effect::FailQuest(k) => quest(k)
                 .is_some_and(|q| matches!(q.status, QuestStatus::Available | QuestStatus::Active)),
@@ -194,7 +283,9 @@ impl World {
             | Effect::Remember(_)
             | Effect::Relationship(_)
             | Effect::Reveal(_)
-            | Effect::TurnHostile => true,
+            | Effect::TurnHostile
+            | Effect::Status(..) => true,
+            Effect::StandDown => speaker.is_hostile(),
         }
     }
 }

@@ -130,3 +130,10 @@ giver = "unboxer"
 item = "prize_voucher"
 room = "office"
 reward = "minor"
+
+# A negotiate quest: talk the host into featuring Dani.
+[[quest]]
+key = "spotlight"
+giver = "competitor"
+negotiate = "host"
+reward = "minor"

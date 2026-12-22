@@ -152,3 +152,11 @@ giver = "technician"
 item = "maintenance_keycard"
 room = "office"
 reward = "minor"
+
+# A negotiate quest: no item; a successful check in the clerk's dialogue
+# completes it, a failed one fails it.
+[[quest]]
+key = "transfer"
+giver = "guard"
+negotiate = "clerk"
+reward = "minor"

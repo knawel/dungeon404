@@ -34,7 +34,7 @@ A native terminal RPG with tactical turn-based combat, exploration, loot and abs
 - Two authored floors, each a seeded layout inside an authored template, with rooms, doors, hazards and an exit.
 - Five NPCs per floor (two recurring across floors), two factions, three enemy archetypes, about fifteen items, and one boss per floor.
 - Basic melee and ranged combat, inventory, XP, authored dialogue and achievements.
-- Quest primitives: retrieve, investigate and negotiate. Combat is optional.
+- Quest primitives: retrieve, investigate and negotiate (retrieve and negotiate implemented). Combat is optional.
 - Adaptation knobs, roughly ten per floor: NPC disposition and availability, side-quest offers, line variants, rumour pool, sponsor offers, loot table bias, boss modifier and announcer slots.
 - One model call per floor transition. No model calls during a floor.
 

@@ -6,12 +6,15 @@ use serde::{Deserialize, Serialize};
 use crate::ids::{CharacterId, ItemId, LocationId, QuestId};
 use crate::knowledge::Provenance;
 
-/// M1 implements `Retrieve`; investigate and negotiate arrive in M3.
+/// What a quest asks of the player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "primitive")]
 pub enum QuestPrimitive {
     /// Bring `item` (placed by the engine in `location`) to the giver.
     Retrieve { item: ItemId, location: LocationId },
+    /// Talk `with` round: a successful check in their dialogue completes
+    /// the quest.
+    Negotiate { with: CharacterId },
 }
 
 /// Reward size requested by the narrative layer; the engine maps it to XP.

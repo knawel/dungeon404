@@ -18,12 +18,26 @@
 #   alive / dead = "character key"
 #   knows / not_knows = "secret key"   the player knows the secret
 #   trust_at_least / trust_below = N   the speaker's regard for the player
+#   hostile = bool              the speaker is hostile. A hostile character
+#                               only talks through an entry node that
+#                               requires hostile = true.
 # Effects:
 #   set_flag, remember, relationship = N (-3..3, speaker towards player),
 #   start_quest, complete_quest, fail_quest, give_item (needs once = true),
 #   take_item, reveal = "secret key", "turn_hostile" (ends the conversation),
 #   give_knob_item = "knob" (needs once = true; the item knob picks the item)
-# More conditions: knob = ["knob key", "value"].
+#   stand_down (a hostile speaker stops fighting; ends the conversation),
+#   status = ["status", turns] (on the speaker: stunned, exposed, ...)
+# More conditions: knob = ["knob key", "value"], class = "class key".
+#
+# Negotiation: a choice may carry a `check` instead of effects and next:
+#   check = { difficulty = N, modifiers = [{ when = <condition>, add = N }],
+#             success = { effects = [...], next = "node" },
+#             partial = { ... }   (optional), fail = { ... } }
+# It rolls d20 + the speaker's regard (capped) + the modifiers that hold,
+# once per campaign (once = true); the odds are shown before choosing. A
+# negotiate quest is completed by a check's success in the other party's
+# tree.
 # A node may carry `[tree.node.variants]` lines for a `line_variant` knob,
 # and a `text_slot` knob may replace a node's line (knobs.toml).
 
@@ -96,6 +110,11 @@ next = "clerk_favour"
 [[tree.node.choice]]
 text = "Just passing through."
 
+[[tree.node.choice]]
+text = "About Officer Pike's transfer request..."
+when = [{ quest_active = "transfer" }]
+next = "clerk_transfer"
+
 [[tree.node]]
 key = "clerk_waiting"
 when = [{ quest_active = "ledger" }]
@@ -109,6 +128,11 @@ next = "clerk_grateful"
 
 [[tree.node.choice]]
 text = "Still looking."
+
+[[tree.node.choice]]
+text = "About Officer Pike's transfer request..."
+when = [{ quest_active = "transfer" }]
+next = "clerk_transfer"
 
 [[tree.node]]
 key = "clerk_grateful"
@@ -132,6 +156,11 @@ next = "clerk_grateful"
 
 [[tree.node.choice]]
 text = "Never mind."
+
+[[tree.node.choice]]
+text = "About Officer Pike's transfer request..."
+when = [{ quest_active = "transfer" }]
+next = "clerk_transfer"
 
 [[tree.node]]
 key = "clerk_plea"
@@ -159,6 +188,35 @@ key = "clerk_bribe"
 line = "One first-aid kit, sponsor-grade, slightly embezzled. We never spoke. I'll deny the pens."
 
 [[tree.node]]
+key = "clerk_transfer"
+line = "Form 9-T. Officer Pike's ninth transfer request. The other eight are in a drawer marked PENDING FOREVER. Give me one reason to stamp this one."
+
+[[tree.node.choice]]
+text = "He's earned it. Stamp it."
+once = true
+check = { difficulty = 14, modifiers = [
+    { when = { knows = "prisk_quota" }, add = 5 },
+    { when = { has_item = "audit_ledger" }, add = 3 },
+    { when = { class = "grifter" }, add = 3 },
+    { when = { remembers = "rude" }, add = -2 },
+], success = { effects = [{ complete_quest = "transfer" }, { remember = "stamped_transfer" }], next = "clerk_stamped" }, partial = { effects = [{ complete_quest = "transfer" }, { relationship = -2 }, { remember = "leaned_on" }], next = "clerk_stamped_grudging" }, fail = { effects = [{ fail_quest = "transfer" }, { relationship = -1 }], next = "clerk_refused" } }
+
+[[tree.node.choice]]
+text = "Never mind."
+
+[[tree.node]]
+key = "clerk_stamped"
+line = "Fine. Stamped, in green. Approved for transfer at the end of the season, assuming he survives it. Tell him not to thank me. Have a productive day."
+
+[[tree.node]]
+key = "clerk_stamped_grudging"
+line = "Stamped. In the grey ink. Grey means 'approved under protest'. I'll remember who protested."
+
+[[tree.node]]
+key = "clerk_refused"
+line = "Denied. In red. Red is the bad ink. Drawer number nine is now open for business."
+
+[[tree.node]]
 key = "clerk_after"
 when = [{ quest_completed = "ledger" }]
 line = "Ah, my favourite contestant. Your file is green. Please keep being alive somewhere else."
@@ -171,10 +229,20 @@ effects = [{ relationship = 1 }]
 [[tree.node.choice]]
 text = "Bye, Wendeline."
 
+[[tree.node.choice]]
+text = "About Officer Pike's transfer request..."
+when = [{ quest_active = "transfer" }]
+next = "clerk_transfer"
+
 [[tree.node]]
 key = "clerk_betrayed"
 when = [{ quest_failed = "ledger" }]
 line = "Security has my ledger. Security! I had a pension plan, contestant. It was mostly hope, but it was mine. Have a... day."
+
+[[tree.node.choice]]
+text = "About Officer Pike's transfer request..."
+when = [{ quest_active = "transfer" }]
+next = "clerk_transfer"
 
 # ----------------------------------------------------------- technician ---
 
@@ -335,7 +403,7 @@ line = "That is PRIME time. I'm putting it on my confessional cam tonight. The a
 
 [[tree]]
 character = "guard"
-start = ["guard_report", "guard_wary", "guard_hello"]
+start = ["guard_report", "guard_transferred", "guard_wary", "guard_hello"]
 
 [[tree.node]]
 key = "guard_hello"
@@ -356,6 +424,12 @@ next = "guard_warning"
 
 [[tree.node.choice]]
 text = "Carry on."
+
+[[tree.node.choice]]
+text = "You look like a man waiting on paperwork."
+when = [{ quest_available = "transfer" }]
+effects = [{ start_quest = "transfer" }]
+next = "guard_deal"
 
 [[tree.node]]
 key = "guard_wary"
@@ -386,6 +460,16 @@ line = "Transfer request number nine. They lost the first eight. One day I'll gu
 text = "I hope it comes through."
 effects = [{ relationship = 1 }, { remember = "kind" }]
 
+[[tree.node.choice]]
+text = "Want me to have a word with Intake about it?"
+when = [{ quest_available = "transfer" }]
+effects = [{ start_quest = "transfer" }, { relationship = 1 }]
+next = "guard_deal"
+
+[[tree.node]]
+key = "guard_deal"
+line = "Transfer request number nine. Unofficially? Prisk stamps the transfer forms, and Prisk stamps nothing without a reason. Find her a reason."
+
 [[tree.node]]
 key = "guard_warning"
 line = "Regulation eleven: mocking an officer is a citation. Unofficially: do it again and I stop being unofficial."
@@ -412,6 +496,15 @@ next = "guard_thanks"
 [[tree.node.choice]]
 text = "Never mind, it's nothing."
 next = "guard_hello"
+
+[[tree.node]]
+key = "guard_transferred"
+when = [{ quest_completed = "transfer" }, { not_remembers = "thanked_transfer" }]
+line = "Stamped. Actually stamped. Regulation forty says officers may not hug contestants. Unofficially: consider yourself hugged."
+
+[[tree.node.choice]]
+text = "Enjoy the quiet, Holloway."
+effects = [{ remember = "thanked_transfer" }, { relationship = 1 }]
 
 [[tree.node]]
 key = "guard_thanks"

@@ -12,10 +12,12 @@ mod rules;
 pub use catalog::{
     Archetype, BossDef, BossModifier, CastDef, Catalog, ClassDef, ClueDef, ContentError, EMBEDDED,
     EMBEDDED_MANIFEST, FLOOR_COUNT, FactionDef, FloorContent, FloorDef, FloorSources, LayoutDef,
-    Limits, PlayerStats, QuestDef, ReturningDef, Rules, SecretDef, SkillDef, SkillEffect,
-    SkillTarget, Sources, StatusRules, catalog, manifest,
+    Limits, NegotiationRules, PlayerStats, QuestDef, ReturningDef, Rules, SecretDef, SkillDef,
+    SkillEffect, SkillTarget, Sources, StatusRules, catalog, manifest,
 };
-pub use dialogue::{ChoiceDef, Condition, DialogueTree, Effect, NodeDef};
+pub use dialogue::{
+    CheckDef, ChoiceDef, Condition, DialogueTree, Effect, ModifierDef, NodeDef, OutcomeDef,
+};
 pub use knobs::{Disposition, KnobDef, KnobSet, Presence};
 pub use rules::{FallbackAdjustment, ReportCondition, RuleDef};
 
@@ -26,7 +28,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "campaign-m4.3";
+pub const CONTENT_VERSION: &str = "campaign-m4.4";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)

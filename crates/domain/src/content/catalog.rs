@@ -215,6 +215,16 @@ struct SkillFile {
     skill: Vec<SkillDef>,
 }
 
+/// Negotiation checks (`rules.toml`, see `CheckDef`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NegotiationRules {
+    /// A total this far below the difficulty is a partial success.
+    pub partial_band: u8,
+    /// The speaker's regard adds to the roll, capped at ± this.
+    pub regard_cap: u8,
+}
+
 /// Status magnitudes (`rules.toml`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -254,6 +264,7 @@ pub struct Rules {
     pub player: PlayerStats,
     pub limits: Limits,
     pub statuses: StatusRules,
+    pub negotiation: NegotiationRules,
 }
 
 /// Seeded layout bounds for a floor.
@@ -357,9 +368,16 @@ pub struct QuestDef {
     pub key: String,
     /// Cast key of the giver.
     pub giver: String,
-    /// Quest-target item template, placed by the engine in `room`.
-    pub item: String,
-    pub room: Affordance,
+    /// Retrieve: the quest-target item template, placed by the engine in
+    /// `room`.
+    #[serde(default)]
+    pub item: Option<String>,
+    #[serde(default)]
+    pub room: Option<Affordance>,
+    /// Negotiate: talk this cast member round. A check in their dialogue
+    /// completes the quest (or fails it).
+    #[serde(default)]
+    pub negotiate: Option<String>,
     pub reward: RewardTier,
     /// The floor's main quest (exactly one).
     #[serde(default)]
@@ -1014,11 +1032,33 @@ impl Catalog {
         }
         for q in &f.quests {
             require_character(f, &q.key, &q.giver)?;
-            if !self.require_item(&q.key, &q.item)?.quest_target {
-                return bad(format!("quest {} item is not a quest target", q.key));
-            }
-            if !f.has_room(q.room) {
-                return bad(format!("quest {} item is in a room the floor lacks", q.key));
+            match (&q.item, q.room, &q.negotiate) {
+                (Some(item), Some(room), None) => {
+                    if !self.require_item(&q.key, item)?.quest_target {
+                        return bad(format!("quest {} item is not a quest target", q.key));
+                    }
+                    if !f.has_room(room) {
+                        return bad(format!("quest {} item is in a room the floor lacks", q.key));
+                    }
+                }
+                (None, None, Some(with)) => {
+                    require_character(f, &q.key, with)?;
+                    if *with == q.giver {
+                        return bad(format!(
+                            "quest {}: the giver negotiates with someone else",
+                            q.key
+                        ));
+                    }
+                    if q.main {
+                        return bad(format!("main quest {} cannot hang on a roll", q.key));
+                    }
+                }
+                _ => {
+                    return bad(format!(
+                        "quest {}: give either item and room, or negotiate",
+                        q.key
+                    ));
+                }
             }
         }
         Ok(())
@@ -1330,6 +1370,65 @@ mod tests {
         let text = EMBEDDED.floors[0].dialogue;
         assert!(text.contains(from), "{from}");
         with(|s| s.floors[0].dialogue = leak(text.replacen(from, to, 1)))
+    }
+
+    #[test]
+    fn negotiation_is_checked() {
+        const CHECK: &str = "text = \"He's earned it. Stamp it.\"\nonce = true\n";
+        // A check is rolled once.
+        let r = dialogue_with(CHECK, "text = \"He's earned it. Stamp it.\"\n");
+        assert!(is_invalid(&r), "{r:?}");
+        // Its outcomes carry the effects.
+        let r = dialogue_with(
+            CHECK,
+            &format!("{CHECK}effects = [{{ relationship = 1 }}]\n"),
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = dialogue_with("check = { difficulty = 14,", "check = { difficulty = 40,");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = dialogue_with("add = 5 },", "add = 9 },");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = dialogue_with(
+            "{ when = { class = \"grifter\" }, add = 3 },",
+            "{ when = { class = \"wizard\" }, add = 3 },",
+        );
+        assert!(unknown(&r, "class"), "{r:?}");
+        let r = dialogue_with("next = \"clerk_stamped\" }", "next = \"nowhere\" }");
+        assert!(unknown(&r, "dialogue node"), "{r:?}");
+        // A negotiate quest must be completable by a successful check.
+        let r = dialogue_with(
+            "success = { effects = [{ complete_quest = \"transfer\" }, ",
+            "success = { effects = [",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // ...in the other party's dialogue, by a check.
+        let r = dialogue_with(
+            "effects = [{ complete_quest = \"keycard\" }, { relationship = 2 }]",
+            "effects = [{ complete_quest = \"transfer\" }, { relationship = 2 }]",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // stand_down ends the conversation.
+        let r = dialogue_with(
+            "fail = { effects = [{ fail_quest = \"transfer\" }, { relationship = -1 }], next",
+            "fail = { effects = [\"stand_down\"], next",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        // The main quest cannot hang on a roll; a quest is one or the other.
+        let r = floor_with(
+            "item = \"audit_ledger\"\nroom = \"archive\"\n",
+            "negotiate = \"technician\"\n",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = floor_with(
+            "negotiate = \"clerk\"",
+            "negotiate = \"clerk\"\nitem = \"memo\"",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = floor_with("negotiate = \"clerk\"", "negotiate = \"guard\"");
+        assert!(
+            is_invalid(&r),
+            "the giver negotiates with someone else: {r:?}"
+        );
     }
 
     #[test]

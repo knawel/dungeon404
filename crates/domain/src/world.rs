@@ -11,7 +11,7 @@ use crate::content::{
     self, Archetype, Disposition, Effect, FloorContent, KnobSet, Presence, SkillDef, SkillEffect,
     SkillTarget,
 };
-use crate::dialogue::{Conversation, choice_key};
+use crate::dialogue::{CheckOutcome, Conversation, choice_key};
 use crate::error::DomainError;
 use crate::event::DomainEvent;
 use crate::geometry::{Direction, Pos};
@@ -37,6 +37,12 @@ pub mod limits {
     /// Longest floor recap a model adjustment may carry.
     pub const MAX_RECAP: usize = 600;
     pub const MAX_RELATIONSHIP_DELTA: i8 = 3;
+    /// Bounds of an authored negotiation check.
+    pub const CHECK_DIFFICULTY: std::ops::RangeInclusive<u8> = 2..=30;
+    pub const MAX_CHECK_MODIFIERS: usize = 6;
+    pub const MAX_CHECK_MODIFIER: u8 = 6;
+    /// Longest status an authored effect may set.
+    pub const MAX_STATUS_TURNS: u8 = 5;
     /// Hostile enemies notice the player within this Manhattan distance.
     pub const ENEMY_SIGHT: u32 = 8;
     /// Layouts tried before genesis gives up on fitting the authored floor.
@@ -110,6 +116,8 @@ pub struct World {
     exit_pass: String,
     floor_completed: bool,
     rng_combat: RngStream,
+    /// Negotiation checks in dialogue.
+    rng_talk: RngStream,
     /// Floor-wide story flags set by dialogue effects.
     #[serde(default)]
     flags: BTreeSet<String>,
@@ -271,6 +279,7 @@ impl World {
             exit_pass: content::first_floor().def.exit_pass.clone(),
             floor_completed: false,
             rng_combat: RngStream::new(seed, StreamKind::Combat),
+            rng_talk: RngStream::new(seed, StreamKind::Talk),
             flags: BTreeSet::new(),
             taken_choices: BTreeSet::new(),
             conversation: None,
@@ -501,7 +510,8 @@ impl World {
         if !boss.guards_exit {
             return None;
         }
-        self.character_by_key(&boss.key).filter(|c| c.is_alive())
+        self.character_by_key(&boss.key)
+            .filter(|c| c.is_alive() && c.is_hostile())
     }
     pub fn flags(&self) -> impl Iterator<Item = &str> {
         self.flags.iter().map(String::as_str)
@@ -760,10 +770,16 @@ impl World {
             }
             DomainEvent::XpGained { total, .. } => self.player.xp = *total,
             DomainEvent::QuestOffered { quest, item } => {
-                if self.items.contains_key(&item.id) || self.quests.contains_key(&quest.id) {
+                if item
+                    .as_ref()
+                    .is_some_and(|i| self.items.contains_key(&i.id))
+                    || self.quests.contains_key(&quest.id)
+                {
                     return Err(DomainError::Corrupt("duplicate quest or item".into()));
                 }
-                self.items.insert(item.id, item.clone());
+                if let Some(item) = item {
+                    self.items.insert(item.id, item.clone());
+                }
                 self.quests.insert(quest.id, quest.clone());
             }
             DomainEvent::QuestCompleted { quest } => {
@@ -857,6 +873,10 @@ impl World {
                 self.character_mut(*id)?.mechanics.policy =
                     crate::character::ActionPolicy::HostileMelee;
             }
+            DomainEvent::CharacterStoodDown { id } => {
+                self.character_mut(*id)?.mechanics.policy = crate::character::ActionPolicy::Passive;
+            }
+            DomainEvent::CheckRolled { .. } => {}
             DomainEvent::NarrativePresented { request, .. } => {
                 self.committed_requests.insert(request.clone());
             }
@@ -966,6 +986,13 @@ fn next_key<K: Copy + Ord>(map: &BTreeMap<K, impl Sized>, get: impl Fn(K) -> u32
 struct Tx<'w> {
     world: &'w mut World,
     events: Vec<DomainEvent>,
+}
+
+/// What an authored quest asks, as placed on this floor.
+#[derive(Debug, Clone, Copy)]
+enum QuestTask<'a> {
+    Retrieve { item: &'a str, location: LocationId },
+    Negotiate { with: CharacterId },
 }
 
 /// Attack and armor changes from statuses.
@@ -1271,7 +1298,8 @@ impl Tx<'_> {
         if !c.is_alive() {
             return Err(DomainError::NotAlive(target));
         }
-        if c.is_hostile() {
+        // A hostile only talks if authored to talk while hostile.
+        if c.is_hostile() && !self.world.will_talk(c) {
             return Err(DomainError::Hostile(target));
         }
         if !c.position.is_adjacent(self.world.player.position) {
@@ -1343,21 +1371,48 @@ impl Tx<'_> {
             .get(usize::from(option))
             .copied()
             .ok_or(DomainError::NoSuchOption(option))?;
+        let was_hostile = speaker.is_hostile();
+        let odds = def
+            .check
+            .as_ref()
+            .map(|c| self.world.check_odds(speaker, c));
         self.emit(DomainEvent::DialogueChoiceMade {
             with,
             node: node.key.clone(),
             choice,
             text: def.text.clone(),
         })?;
-        for effect in &def.effects {
+        let (effects, next) = match (&def.check, odds) {
+            (Some(check), Some(odds)) => {
+                let roll = self.world.rng_talk.die(20);
+                let outcome = odds.outcome(roll);
+                self.emit(DomainEvent::CheckRolled {
+                    with,
+                    roll,
+                    bonus: odds.bonus,
+                    difficulty: check.difficulty,
+                    outcome,
+                })?;
+                let o = match outcome {
+                    CheckOutcome::Success => &check.success,
+                    CheckOutcome::Partial => check.partial.as_ref().unwrap_or(&check.fail),
+                    CheckOutcome::Fail => &check.fail,
+                };
+                (o.effects.as_slice(), o.next.as_ref())
+            }
+            _ => (def.effects.as_slice(), def.next.as_ref()),
+        };
+        for effect in effects {
             self.dialogue_effect(with, effect)?;
         }
-        let still_friendly = self
+        // A speaker that turned on the player, stood down or died says no
+        // more.
+        let carries_on = self
             .world
             .character(with)
-            .is_some_and(|c| c.is_alive() && !c.is_hostile());
-        match &def.next {
-            Some(next) if still_friendly => self.enter_node(with, next),
+            .is_some_and(|c| c.is_alive() && c.is_hostile() == was_hostile);
+        match next {
+            Some(next) if carries_on => self.enter_node(with, next),
             _ => self.emit(DomainEvent::ConversationEnded { with }),
         }
     }
@@ -1407,14 +1462,18 @@ impl Tx<'_> {
             }
             Effect::CompleteQuest(key) => {
                 let quest = quest_id(self.world, key)?;
-                let item = self
+                let q = self
                     .world
                     .quest(quest)
-                    .map(|q| match q.primitive {
-                        QuestPrimitive::Retrieve { item, .. } => item,
-                    })
                     .ok_or_else(|| DomainError::Corrupt(format!("no quest {key}")))?;
-                self.give(item, with)
+                match q.primitive {
+                    QuestPrimitive::Retrieve { item, .. } => self.give(item, with),
+                    QuestPrimitive::Negotiate { .. } => {
+                        let xp = q.reward.xp();
+                        self.emit(DomainEvent::QuestCompleted { quest })?;
+                        self.gain_xp(xp)
+                    }
+                }
             }
             Effect::FailQuest(key) => {
                 let quest = quest_id(self.world, key)?;
@@ -1464,6 +1523,28 @@ impl Tx<'_> {
                 Ok(())
             }
             Effect::TurnHostile => self.emit(DomainEvent::CharacterTurnedHostile { id: with }),
+            Effect::StandDown => {
+                self.emit(DomainEvent::CharacterStoodDown { id: with })?;
+                // Standing down ends the fight, and its lingering effects.
+                let statuses: Vec<StatusKind> = self
+                    .world
+                    .statuses(Party::Character(with))
+                    .keys()
+                    .copied()
+                    .collect();
+                for status in statuses {
+                    self.emit(DomainEvent::StatusExpired {
+                        party: Party::Character(with),
+                        status,
+                    })?;
+                }
+                Ok(())
+            }
+            Effect::Status(status, turns) => self.emit(DomainEvent::StatusApplied {
+                party: Party::Character(with),
+                status: *status,
+                turns: *turns,
+            }),
         }
     }
 
@@ -2260,20 +2341,31 @@ impl Tx<'_> {
             // A withheld side quest, or one whose giver is absent, is not
             // placed at all; validation keeps the main quest out of reach of
             // both knobs.
-            if !fc.quest_offered(&knobs, &q.key) || self.world.character_by_key(&q.giver).is_none()
+            // A side quest is not placed while its giver or the other party
+            // of a negotiation is absent or (by a disposition knob) hostile.
+            let present = |k: &String| {
+                self.world
+                    .character_by_key(k)
+                    .is_some_and(|c| !c.is_hostile())
+            };
+            if !fc.quest_offered(&knobs, &q.key)
+                || !present(&q.giver)
+                || q.negotiate.as_ref().is_some_and(|w| !present(w))
             {
                 continue;
             }
             let giver = by_key(self.world, &q.giver)?;
-            let location = room(self.world, q.room)?;
-            self.offer_quest(
-                Some(&q.key),
-                giver,
-                &q.item,
-                location,
-                q.reward,
-                &provenance,
-            )?;
+            let task = match (&q.item, q.room, &q.negotiate) {
+                (Some(item), Some(r), _) => QuestTask::Retrieve {
+                    item: item.as_str(),
+                    location: room(self.world, r)?,
+                },
+                (_, _, Some(with)) => QuestTask::Negotiate {
+                    with: by_key(self.world, with)?,
+                },
+                _ => return Err(DomainError::Corrupt(format!("quest {} has no task", q.key))),
+            };
+            self.offer_quest(Some(&q.key), giver, task, q.reward, &provenance)?;
         }
         Ok(())
     }
@@ -2338,14 +2430,13 @@ impl Tx<'_> {
             .ok_or_else(|| DomainError::Corrupt(format!("no free space in {location}")))
     }
 
-    /// Place an authored quest and its item. Quests start `Available` and
-    /// are handed out in conversation.
+    /// Place an authored quest (and its item, for a retrieve quest). Quests
+    /// start `Available` and are handed out in conversation.
     fn offer_quest(
         &mut self,
         key: Option<&str>,
         giver: CharacterId,
-        item_template: &str,
-        location: LocationId,
+        task: QuestTask<'_>,
         reward: crate::quest::RewardTier,
         provenance: &Provenance,
     ) -> Result<(), DomainError> {
@@ -2357,8 +2448,15 @@ impl Tx<'_> {
             return Err(invalid(format!("{giver} cannot give quests")));
         }
         let giver_pos = g.position;
-        if !content::item_template(item_template).is_some_and(|t| t.quest_target) {
-            return Err(invalid(format!("{item_template:?} is not a quest item")));
+        if let QuestTask::Retrieve { item, .. } = task
+            && !content::item_template(item).is_some_and(|t| t.quest_target)
+        {
+            return Err(invalid(format!("{item:?} is not a quest item")));
+        }
+        if let QuestTask::Negotiate { with } = task
+            && (with == giver || !self.world.character(with).is_some_and(Character::is_alive))
+        {
+            return Err(invalid(format!("cannot negotiate with {with}")));
         }
         let active = |q: &&Quest| q.status == QuestStatus::Active;
         if self.world.quests.values().filter(active).count()
@@ -2393,40 +2491,53 @@ impl Tx<'_> {
         if committed.saturating_add(reward.xp()) > floor.reward_budget {
             return Err(invalid("floor reward budget exceeded"));
         }
-        let at = self.free_item_cell(location)?;
-        // Solvability: a cell next to the giver is reachable.
+        // Solvability: a cell next to the giver (and the other party of a
+        // negotiation) is reachable.
         let reach = self.world.reachability(None);
-        let giver_reachable = Direction::ALL
-            .into_iter()
-            .filter_map(|d| giver_pos.step(d))
-            .any(|p| self.world.map.distance_at(&reach, p).is_some());
-        if !giver_reachable {
+        let reachable = |at: Pos| {
+            Direction::ALL
+                .into_iter()
+                .filter_map(|d| at.step(d))
+                .any(|p| self.world.map.distance_at(&reach, p).is_some())
+        };
+        let mut parties = vec![giver_pos];
+        if let QuestTask::Negotiate { with } = task {
+            parties.extend(self.world.character(with).map(|c| c.position));
+        }
+        if !parties.into_iter().all(reachable) {
             return Err(invalid("quest would be unsolvable"));
         }
-        let item_id = self.world.next_item_id()?;
         let quest_id = next_key(&self.world.quests, QuestId::get)
             .map(QuestId::new)
             .ok_or(DomainError::Overflow("quest id"))?;
+        let (primitive, item) = match task {
+            QuestTask::Retrieve { item, location } => {
+                let at = self.free_item_cell(location)?;
+                let id = self.world.next_item_id()?;
+                (
+                    QuestPrimitive::Retrieve { item: id, location },
+                    Some(Item {
+                        id,
+                        template: item.to_owned(),
+                        location: ItemLocation::Floor { at },
+                        inscription: None,
+                        equipped: false,
+                    }),
+                )
+            }
+            QuestTask::Negotiate { with } => (QuestPrimitive::Negotiate { with }, None),
+        };
         self.emit(DomainEvent::QuestOffered {
             quest: Quest {
                 id: quest_id,
                 key: key.map(str::to_owned),
                 giver,
-                primitive: QuestPrimitive::Retrieve {
-                    item: item_id,
-                    location,
-                },
+                primitive,
                 reward,
                 status: QuestStatus::Available,
                 provenance: provenance.clone(),
             },
-            item: Item {
-                id: item_id,
-                template: item_template.to_owned(),
-                location: ItemLocation::Floor { at },
-                inscription: None,
-                equipped: false,
-            },
+            item,
         })
     }
 

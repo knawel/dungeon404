@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use super::catalog::{Catalog, ContentError};
+use crate::status::StatusKind;
 use crate::world::limits;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -60,6 +61,65 @@ pub struct ChoiceDef {
     /// Offered at most once per campaign.
     #[serde(default)]
     pub once: bool,
+    /// A negotiation check: the choice rolls, and the outcome's effects and
+    /// next node apply instead of `effects` and `next` (which stay empty).
+    #[serde(default)]
+    pub check: Option<CheckDef>,
+}
+
+impl ChoiceDef {
+    /// Every outcome this choice can have: its own effects and next node,
+    /// or each outcome of its check.
+    pub fn outcomes(&self) -> Vec<(&[Effect], Option<&str>)> {
+        match &self.check {
+            None => vec![(self.effects.as_slice(), self.next.as_deref())],
+            Some(c) => [Some(&c.success), c.partial.as_ref(), Some(&c.fail)]
+                .into_iter()
+                .flatten()
+                .map(|o| (o.effects.as_slice(), o.next.as_deref()))
+                .collect(),
+        }
+    }
+
+    /// The effects of the hoped-for outcome (the success of a check).
+    pub fn intended_effects(&self) -> &[Effect] {
+        self.check
+            .as_ref()
+            .map_or(self.effects.as_slice(), |c| c.success.effects.as_slice())
+    }
+}
+
+/// A d20 roll plus the speaker's regard for the player (capped) plus the
+/// modifiers whose conditions hold, against `difficulty`. At or above it
+/// succeeds; within the partial band below it, partial (when authored);
+/// otherwise it fails. The odds are shown before the player chooses.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckDef {
+    pub difficulty: u8,
+    #[serde(default)]
+    pub modifiers: Vec<ModifierDef>,
+    pub success: OutcomeDef,
+    #[serde(default)]
+    pub partial: Option<OutcomeDef>,
+    pub fail: OutcomeDef,
+}
+
+/// Leverage: `add` to the roll while `when` holds.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModifierDef {
+    pub when: Condition,
+    pub add: i8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutcomeDef {
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub next: Option<String>,
 }
 
 /// A test over committed state. "Speaker" is the character being talked to.
@@ -93,6 +153,11 @@ pub enum Condition {
     TrustBelow(i8),
     /// A knob of this floor has this value: `["knob", "value"]`.
     Knob(String, String),
+    /// The player signed on as this class.
+    Class(String),
+    /// The speaker is hostile. A hostile character only talks through an
+    /// entry node that requires `hostile = true`.
+    Hostile(bool),
 }
 
 /// A typed consequence of a choice. Each runs as a domain operation.
@@ -120,6 +185,11 @@ pub enum Effect {
     Reveal(String),
     /// The speaker becomes hostile; the conversation ends.
     TurnHostile,
+    /// A hostile speaker stands down: it stops fighting (a boss stops
+    /// guarding the exit). The conversation ends.
+    StandDown,
+    /// The speaker gets a status for some turns: `["exposed", 3]`.
+    Status(StatusKind, u8),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -233,11 +303,12 @@ impl Catalog {
 
         let mut flags_read = Vec::new();
         let mut started = BTreeSet::new();
+        let mut negotiated = BTreeSet::new();
         let mut memories_read = Vec::new();
         for tree in &fc.dialogue {
             let speaker = &tree.character;
             let owner = format!("dialogue {speaker}");
-            if !f.has_character(speaker) {
+            if !f.has_character(speaker) && f.boss.key != *speaker {
                 return Err(unknown(&owner, "cast member", speaker));
             }
             let in_tree = |key: &str| tree.node(key).is_some();
@@ -273,90 +344,142 @@ impl Catalog {
                 for (i, choice) in node.choices.iter().enumerate() {
                     let at = format!("{at}#{i}");
                     check_text(&at, &choice.text)?;
-                    if let Some(next) = &choice.next
-                        && !in_tree(next)
-                    {
-                        return Err(unknown(&at, "dialogue node", next));
-                    }
                     for c in node.when.iter().chain(&choice.when) {
                         self.check_condition(index, &at, c, &mut flags_read, &mut |m| {
                             memories_read.push((speaker.as_str(), m, owner.clone()));
                         })?;
                     }
-                    let mut hostile = false;
-                    for e in &choice.effects {
-                        match e {
-                            Effect::SetFlag(k) => {
-                                story.flags.insert(k.clone());
+                    if let Some(check) = &choice.check {
+                        if !choice.effects.is_empty() || choice.next.is_some() {
+                            return bad(format!(
+                                "{at}: a check's outcomes carry its effects and next node"
+                            ));
+                        }
+                        if !choice.once {
+                            return bad(format!("{at}: a check is rolled once (once = true)"));
+                        }
+                        if !(limits::CHECK_DIFFICULTY).contains(&check.difficulty) {
+                            return bad(format!("{at}: difficulty {}", check.difficulty));
+                        }
+                        if check.modifiers.len() > limits::MAX_CHECK_MODIFIERS {
+                            return bad(format!("{at}: too many modifiers"));
+                        }
+                        for m in &check.modifiers {
+                            if m.add == 0 || m.add.unsigned_abs() > limits::MAX_CHECK_MODIFIER {
+                                return bad(format!("{at}: modifier {}", m.add));
                             }
-                            Effect::Remember(k) => {
-                                story
-                                    .memories
-                                    .entry(speaker.clone())
-                                    .or_default()
-                                    .insert(k.clone());
-                            }
-                            Effect::Relationship(d) => {
-                                if *d == 0
-                                    || d.unsigned_abs()
-                                        > limits::MAX_RELATIONSHIP_DELTA.unsigned_abs()
-                                {
-                                    return bad(format!("{at}: relationship delta {d}"));
-                                }
-                            }
-                            Effect::StartQuest(k)
-                            | Effect::CompleteQuest(k)
-                            | Effect::FailQuest(k) => {
-                                let q = f
-                                    .quests
-                                    .iter()
-                                    .find(|q| &q.key == k)
-                                    .ok_or_else(|| unknown(&at, "quest", k))?;
-                                let gives = q.giver == *speaker;
-                                if !gives && !matches!(e, Effect::FailQuest(_)) {
-                                    return bad(format!(
-                                        "{at}: only the giver {} can start or complete {k}",
-                                        q.giver
-                                    ));
-                                }
-                                if matches!(e, Effect::StartQuest(_)) {
-                                    started.insert(k.as_str());
-                                }
-                            }
-                            Effect::GiveItem(t) => {
-                                let item = self.require_item(&at, t)?;
-                                if item.quest_target {
-                                    return bad(format!("{at}: cannot give quest item {t}"));
-                                }
-                                if !choice.once {
-                                    return bad(format!(
-                                        "{at}: a choice that gives an item must be once"
-                                    ));
-                                }
-                            }
-                            Effect::GiveKnobItem(k) => {
-                                if !matches!(fc.knob(k), Some(super::KnobDef::Item { .. })) {
-                                    return Err(unknown(&at, "item knob", k));
-                                }
-                                if !choice.once {
-                                    return bad(format!(
-                                        "{at}: a choice that gives an item must be once"
-                                    ));
-                                }
-                            }
-                            Effect::TakeItem(t) => {
-                                self.require_item(&at, t)?;
-                            }
-                            Effect::Reveal(k) => {
-                                if !self.secret_upto(index, k) {
-                                    return Err(unknown(&at, "secret", k));
-                                }
-                            }
-                            Effect::TurnHostile => hostile = true,
+                            self.check_condition(index, &at, &m.when, &mut flags_read, &mut |k| {
+                                memories_read.push((speaker.as_str(), k, owner.clone()));
+                            })?;
                         }
                     }
-                    if hostile && choice.next.is_some() {
-                        return bad(format!("{at}: turn_hostile ends the conversation"));
+                    for (n, (effects, next)) in choice.outcomes().into_iter().enumerate() {
+                        let succeeds = choice.check.is_some() && n == 0;
+                        if let Some(next) = next
+                            && !in_tree(next)
+                        {
+                            return Err(unknown(&at, "dialogue node", next));
+                        }
+                        let mut ends = false;
+                        for e in effects {
+                            match e {
+                                Effect::SetFlag(k) => {
+                                    story.flags.insert(k.clone());
+                                }
+                                Effect::Remember(k) => {
+                                    story
+                                        .memories
+                                        .entry(speaker.clone())
+                                        .or_default()
+                                        .insert(k.clone());
+                                }
+                                Effect::Relationship(d) => {
+                                    if *d == 0
+                                        || d.unsigned_abs()
+                                            > limits::MAX_RELATIONSHIP_DELTA.unsigned_abs()
+                                    {
+                                        return bad(format!("{at}: relationship delta {d}"));
+                                    }
+                                }
+                                Effect::StartQuest(k)
+                                | Effect::CompleteQuest(k)
+                                | Effect::FailQuest(k) => {
+                                    let q = f
+                                        .quests
+                                        .iter()
+                                        .find(|q| &q.key == k)
+                                        .ok_or_else(|| unknown(&at, "quest", k))?;
+                                    match (e, &q.negotiate) {
+                                        (Effect::StartQuest(_), _) if q.giver != *speaker => {
+                                            return bad(format!(
+                                                "{at}: only the giver {} can start {k}",
+                                                q.giver
+                                            ));
+                                        }
+                                        (Effect::StartQuest(_), _) => {
+                                            started.insert(k.as_str());
+                                        }
+                                        (Effect::CompleteQuest(_), None) if q.giver != *speaker => {
+                                            return bad(format!(
+                                                "{at}: only the giver {} can complete {k}",
+                                                q.giver
+                                            ));
+                                        }
+                                        (Effect::CompleteQuest(_), Some(with)) => {
+                                            if with != speaker || choice.check.is_none() {
+                                                return bad(format!(
+                                                    "{at}: {k} is completed by a check in {with}'s dialogue"
+                                                ));
+                                            }
+                                            if succeeds {
+                                                negotiated.insert(k.as_str());
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                                Effect::GiveItem(t) => {
+                                    let item = self.require_item(&at, t)?;
+                                    if item.quest_target {
+                                        return bad(format!("{at}: cannot give quest item {t}"));
+                                    }
+                                    if !choice.once {
+                                        return bad(format!(
+                                            "{at}: a choice that gives an item must be once"
+                                        ));
+                                    }
+                                }
+                                Effect::GiveKnobItem(k) => {
+                                    if !matches!(fc.knob(k), Some(super::KnobDef::Item { .. })) {
+                                        return Err(unknown(&at, "item knob", k));
+                                    }
+                                    if !choice.once {
+                                        return bad(format!(
+                                            "{at}: a choice that gives an item must be once"
+                                        ));
+                                    }
+                                }
+                                Effect::TakeItem(t) => {
+                                    self.require_item(&at, t)?;
+                                }
+                                Effect::Reveal(k) => {
+                                    if !self.secret_upto(index, k) {
+                                        return Err(unknown(&at, "secret", k));
+                                    }
+                                }
+                                Effect::TurnHostile | Effect::StandDown => ends = true,
+                                Effect::Status(_, turns) => {
+                                    if !(1..=limits::MAX_STATUS_TURNS).contains(turns) {
+                                        return bad(format!("{at}: status for {turns} turns"));
+                                    }
+                                }
+                            }
+                        }
+                        if ends && next.is_some() {
+                            return bad(format!(
+                                "{at}: turn_hostile and stand_down end the conversation"
+                            ));
+                        }
                     }
                 }
             }
@@ -367,7 +490,12 @@ impl Catalog {
                 if seen.insert(key)
                     && let Some(node) = tree.node(key)
                 {
-                    todo.extend(node.choices.iter().filter_map(|c| c.next.as_deref()));
+                    todo.extend(
+                        node.choices
+                            .iter()
+                            .flat_map(ChoiceDef::outcomes)
+                            .filter_map(|(_, next)| next),
+                    );
                 }
             }
             if let Some(n) = tree.nodes.iter().find(|n| !seen.contains(n.key.as_str())) {
@@ -405,6 +533,12 @@ impl Catalog {
             if !started.contains(q.key.as_str()) {
                 return bad(format!("quest {} is never started in dialogue", q.key));
             }
+            if q.negotiate.is_some() && !negotiated.contains(q.key.as_str()) {
+                return bad(format!(
+                    "negotiate quest {} is never completed by a successful check",
+                    q.key
+                ));
+            }
         }
         Ok(())
     }
@@ -424,7 +558,15 @@ impl Catalog {
             key: key.to_owned(),
         };
         match c {
-            Condition::Met(_) | Condition::TrustAtLeast(_) | Condition::TrustBelow(_) => {}
+            Condition::Met(_)
+            | Condition::TrustAtLeast(_)
+            | Condition::TrustBelow(_)
+            | Condition::Hostile(_) => {}
+            Condition::Class(k) => {
+                if self.class(k).is_none() {
+                    return Err(unknown("class", k));
+                }
+            }
             Condition::Knob(key, value) => {
                 let def = fc.knob(key).ok_or_else(|| unknown("knob", key))?;
                 if !def.options().unwrap_or_default().contains(value) {

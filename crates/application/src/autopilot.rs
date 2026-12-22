@@ -350,7 +350,8 @@ impl<S: JournalStore> Pilot<'_, S> {
                 .into_iter()
                 .filter_map(|o| {
                     let def = node.choices.get(usize::try_from(o.choice).ok()?)?;
-                    let effects = &def.effects;
+                    // A check is scored by what it hopes for.
+                    let effects = def.intended_effects();
                     if effects.iter().any(|e| matches!(e, Effect::TurnHostile)) {
                         return None;
                     }
@@ -370,7 +371,12 @@ impl<S: JournalStore> Pilot<'_, S> {
                         .any(|e| matches!(e, Effect::GiveItem(_) | Effect::GiveKnobItem(_)))
                     {
                         2
-                    } else if def.next.as_deref().is_some_and(|n| !seen.contains(n)) {
+                    } else if def
+                        .outcomes()
+                        .first()
+                        .and_then(|(_, next)| *next)
+                        .is_some_and(|n| !seen.contains(n))
+                    {
                         1
                     } else {
                         0
@@ -549,7 +555,17 @@ impl<S: JournalStore> Pilot<'_, S> {
             .filter(|q| q.status == QuestStatus::Active)
             .map(|q| (q.id, q.giver, q.primitive.clone()))
             .collect();
-        for (quest, giver, QuestPrimitive::Retrieve { item, .. }) in quests {
+        for (quest, giver, primitive) in quests {
+            let item = match primitive {
+                QuestPrimitive::Retrieve { item, .. } => item,
+                QuestPrimitive::Negotiate { with } => {
+                    // Talk the other party round: the check is rolled there.
+                    if let Some(end) = self.visit(with)? {
+                        return Ok(end);
+                    }
+                    continue;
+                }
+            };
             if let Some(end) = self.fetch(item)? {
                 return Ok(end);
             }

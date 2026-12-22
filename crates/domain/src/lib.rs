@@ -33,7 +33,7 @@ pub use character::{
 pub use command::{
     AdjustmentSource, Command, FloorEntry, NarrativeBatch, NarrativeCommand, PlayerCommand,
 };
-pub use dialogue::{Conversation, DialogueOption};
+pub use dialogue::{CheckOdds, CheckOutcome, Conversation, DialogueOption};
 pub use error::DomainError;
 pub use event::{DomainEvent, EVENT_SCHEMA_VERSION};
 pub use geometry::{Direction, Pos};
@@ -51,4 +51,4 @@ pub use world::{Committed, Faction, Player, PlayerStats, World};
 
 /// Version of the rules implemented by this crate. Recorded in every campaign;
 /// a replay with a different ruleset version must be treated as a migration.
-pub const RULESET_VERSION: u32 = 6;
+pub const RULESET_VERSION: u32 = 7;
