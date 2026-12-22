@@ -13,12 +13,16 @@ use dungeon404_narrative::{
 use crate::error::AppError;
 use crate::journal::{
     AcceptedProposal, CampaignId, CampaignRecord, Commit, JournalEntry, RequestRecord,
-    RequestStatus, Snapshot,
+    RequestStatus, Snapshot, Upgrade, Version,
 };
 use crate::ports::{JournalStore, NarrativeProvider};
 use crate::replay::{self, ReplayReport};
+use crate::upgrade::{self, UpgradeStep};
 
-/// A snapshot is written with every N-th revision (and at genesis).
+/// The store keeps a snapshot at every N-th revision as a checkpoint (the
+/// last few of them), besides genesis and the head. Opening a save restores
+/// a checkpoint and re-executes what follows, so recent entries are always
+/// verified.
 pub const SNAPSHOT_INTERVAL: u64 = 20;
 /// Longest stored rejection summary.
 const MAX_DETAIL: usize = 300;
@@ -124,7 +128,7 @@ impl<S: JournalStore> GameSession<S> {
     /// Start a new campaign from `seed` and persist its genesis snapshot.
     pub fn new_campaign(mut store: S, seed: u64) -> Result<Self, AppError> {
         let world = World::new_campaign(seed)?;
-        let snapshot = snapshot_of(&world)?;
+        let snapshot = Snapshot::of(&world)?;
         let campaign = store.create_campaign(
             seed,
             world.ruleset_version(),
@@ -138,16 +142,17 @@ impl<S: JournalStore> GameSession<S> {
         })
     }
 
-    /// Load a campaign: restore its latest snapshot and re-execute later
-    /// entries, verifying events and hashes. No provider is involved.
+    /// Load a campaign: restore its latest checkpoint and re-execute later
+    /// entries, verifying events and hashes. No provider is involved. A
+    /// save of another version is refused; see [`Self::open_upgrading`].
     pub fn open(store: S, id: CampaignId) -> Result<Self, AppError> {
         let campaign = store.campaign(id)?;
-        let mut world = match store.latest_snapshot(id)? {
-            Some(s) => replay::restore(&s)?,
-            None => replay::genesis(&campaign)?,
+        // Versions are checked against the base even when a snapshot exists.
+        let base = replay::base(&campaign, store.latest_upgrade(id)?.as_ref())?;
+        let mut world = match store.latest_checkpoint(id)? {
+            Some(s) if s.revision > base.revision() => replay::restore(&s)?,
+            _ => base,
         };
-        // Versions are checked against genesis even when a snapshot exists.
-        replay::genesis(&campaign)?;
         let entries = store.entries_after(id, world.revision())?;
         replay::apply_entries(&mut world, &entries)?;
         Ok(Self {
@@ -163,6 +168,53 @@ impl<S: JournalStore> GameSession<S> {
             Some(c) => Self::open(store, c.id).map(Some),
             None => Ok(None),
         }
+    }
+
+    /// Like [`Self::open`], but a save of an older supported version is
+    /// backed up and upgraded first. Returns the upgrade, if one was made.
+    pub fn open_upgrading(store: S, id: CampaignId) -> Result<(Self, Option<Upgrade>), AppError> {
+        Self::open_upgrading_with(store, id, upgrade::STEPS)
+    }
+
+    /// [`Self::open_upgrading`] with explicit steps, for tests.
+    #[doc(hidden)]
+    pub fn open_upgrading_with(
+        mut store: S,
+        id: CampaignId,
+        steps: &[UpgradeStep],
+    ) -> Result<(Self, Option<Upgrade>), AppError> {
+        let campaign = store.campaign(id)?;
+        let from = match store.latest_upgrade(id)? {
+            Some(u) => u.to,
+            None => Version {
+                ruleset: campaign.ruleset_version,
+                content: campaign.content_version.clone(),
+            },
+        };
+        if from == upgrade::current() {
+            return Ok((Self::open(store, id)?, None));
+        }
+        let snapshot = store
+            .latest_snapshot(id)?
+            .ok_or_else(|| crate::ports::StoreError::NotFound(format!("snapshot of {id}")))?;
+        let head = store.head_revision(id)?;
+        let (world, made) = upgrade::upgrade(steps, &from, &snapshot, head)?;
+        store.record_upgrade(id, &made)?;
+        tracing::info!(campaign = %id, from = %made.from, to = %made.to, at = %head, "save upgraded");
+        let session = Self {
+            store,
+            campaign,
+            world,
+        };
+        Ok((session, Some(made)))
+    }
+
+    /// Revision replay starts from: genesis, or the last upgrade.
+    fn base_revision(&self) -> Result<WorldRevision, AppError> {
+        Ok(self
+            .store
+            .latest_upgrade(self.campaign.id)?
+            .map_or(WorldRevision::GENESIS, |u| u.state.revision))
     }
 
     pub fn world(&self) -> &World {
@@ -580,12 +632,13 @@ impl<S: JournalStore> GameSession<S> {
         }
     }
 
-    /// Replay the whole journal from genesis and compare with the live state.
+    /// Replay the journal from its base (genesis, or the last upgrade) and
+    /// compare with the live state.
     pub fn verify_journal(&self) -> Result<ReplayReport, AppError> {
-        let entries = self
-            .store
-            .entries_after(self.campaign.id, WorldRevision::GENESIS)?;
-        let (world, report) = replay::replay(&self.campaign, &entries)?;
+        let id = self.campaign.id;
+        let base = replay::base(&self.campaign, self.store.latest_upgrade(id)?.as_ref())?;
+        let entries = self.store.entries_after(id, base.revision())?;
+        let (world, report) = replay::replay_from(base, &entries)?;
         if world != self.world {
             return Err(AppError::Replay(replay::ReplayError::EventsDiverged(
                 report.final_revision,
@@ -594,9 +647,11 @@ impl<S: JournalStore> GameSession<S> {
         Ok(report)
     }
 
-    /// Recent committed events, oldest first, for rendering history.
+    /// Recent committed events, oldest first, for rendering history. Never
+    /// from before an upgrade: those may be in an older format.
     pub fn recent_events(&self, max_entries: u64) -> Result<Vec<DomainEvent>, AppError> {
-        let after = WorldRevision::new(self.world.revision().get().saturating_sub(max_entries));
+        let after = WorldRevision::new(self.world.revision().get().saturating_sub(max_entries))
+            .max(self.base_revision()?);
         Ok(self
             .store
             .entries_after(self.campaign.id, after)?
@@ -613,23 +668,18 @@ impl<S: JournalStore> GameSession<S> {
         // Work on a copy: memory changes only after the store commit succeeds.
         let mut next = self.world.clone();
         let committed = next.execute(&command)?;
-        let state_hash = next
-            .state_hash()
-            .map_err(|e| AppError::Serialization(e.to_string()))?;
-        let snapshot = if committed.revision.get() % SNAPSHOT_INTERVAL == 0 {
-            Some(snapshot_of(&next)?)
-        } else {
-            None
-        };
+        // The latest state is always stored whole: an upgrade cannot
+        // re-execute the last entries under rules that no longer exist.
+        let snapshot = Snapshot::of(&next)?;
         let commit = Commit {
             entry: JournalEntry {
                 revision: committed.revision,
                 command,
                 events: committed.events.clone(),
-                state_hash,
+                state_hash: snapshot.state_hash,
             },
             accepted,
-            snapshot,
+            snapshot: Some(snapshot),
         };
         self.store.append(self.campaign.id, &commit)?;
         self.world = next;
@@ -699,15 +749,4 @@ fn repair_notes(issues: &[String]) -> Vec<String> {
             dungeon404_narrative::sanitize::sanitize(&cut, false)
         })
         .collect()
-}
-
-fn snapshot_of(world: &World) -> Result<Snapshot, AppError> {
-    Ok(Snapshot {
-        revision: world.revision(),
-        state_json: serde_json::to_string(world)
-            .map_err(|e| AppError::Serialization(e.to_string()))?,
-        state_hash: world
-            .state_hash()
-            .map_err(|e| AppError::Serialization(e.to_string()))?,
-    })
 }

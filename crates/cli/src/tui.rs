@@ -98,6 +98,7 @@ pub fn run(
     worker: NarrativeWorker,
     policy: BeatPolicy,
     budget: Option<Arc<BudgetLedger>>,
+    notice: Option<String>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut app = App {
         session,
@@ -121,6 +122,7 @@ pub fn run(
     let history = app.session.recent_events(40)?;
     let lines = describe_all(app.session.world(), &history);
     app.push(lines);
+    app.push(notice);
     app.maybe_prefetch();
     app.stand = app.session.world().intermission().is_some();
     let result = ratatui::run(|terminal| app.event_loop(terminal));

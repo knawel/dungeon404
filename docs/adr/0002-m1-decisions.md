@@ -38,4 +38,4 @@ The status panel and `replay` output show the seed. Documentation states that a 
 A `budget_ledger` SQLite table reserves the estimated maximum cost before dispatch and reconciles actual usage afterwards. Usage from a timed-out request stays reserved. Exceeding a cap requires explicit player approval. These are local soft guards, not provider-side limits.
 
 ## 8. Snapshots unchanged
-A snapshot every 20 revisions and no compaction until M5. From M5, prune to genesis plus the last three snapshots.
+A snapshot every 20 revisions and no compaction until M5. From M5, prune to genesis plus the last three snapshots. (Done in M5 slice 1; the head is also stored with every commit, see ADR 0009.)

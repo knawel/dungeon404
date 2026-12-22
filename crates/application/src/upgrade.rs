@@ -1,0 +1,123 @@
+//! Save upgrades (ADR 0009).
+//!
+//! A journal can only be re-executed by the rules that wrote it. When the
+//! rules or the content change, the saved *state* is carried over instead:
+//! a chain of [`UpgradeStep`]s edits its JSON, the result is checked
+//! against the current content, and it becomes the campaign's new replay
+//! base. Entries up to that revision stay in the database but are never
+//! executed again.
+
+use dungeon404_domain::{RULESET_VERSION, StateHash, World, WorldRevision, content};
+use serde_json::{Value, json};
+use thiserror::Error;
+
+use crate::journal::{Snapshot, Upgrade, Version};
+
+/// One supported version change. Add a step to [`STEPS`] in the same commit
+/// as a change of `RULESET_VERSION` or `CONTENT_VERSION`.
+#[derive(Debug, Clone, Copy)]
+pub struct UpgradeStep {
+    pub from: (u32, &'static str),
+    pub to: (u32, &'static str),
+    /// Edit the state. The version fields are updated afterwards.
+    pub apply: fn(&mut Value) -> Result<(), String>,
+}
+
+/// Every supported step. Support starts with the first M5 version (ruleset
+/// 9, `campaign-m4.6`); there has been no change since, so none yet.
+pub const STEPS: &[UpgradeStep] = &[];
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum UpgradeError {
+    #[error("this build has no upgrade from {from} to {to}")]
+    NoPath { from: Version, to: Version },
+    #[error("its last saved state is {snapshot}, but its journal goes on to {head}")]
+    Incomplete {
+        snapshot: WorldRevision,
+        head: WorldRevision,
+    },
+    #[error("its saved state is damaged (hash mismatch)")]
+    Damaged,
+    #[error("the upgrade to {to} failed: {reason}")]
+    Step { to: Version, reason: String },
+    #[error("the upgraded state does not fit the current content: {0}")]
+    Invalid(String),
+}
+
+/// The versions this build plays.
+pub fn current() -> Version {
+    Version {
+        ruleset: RULESET_VERSION,
+        content: content::CONTENT_VERSION.to_owned(),
+    }
+}
+
+fn version((ruleset, content): (u32, &str)) -> Version {
+    Version {
+        ruleset,
+        content: content.to_owned(),
+    }
+}
+
+/// Carry `snapshot`, the state at `head` written by version `from`, over to
+/// the current version. Pure: nothing is stored.
+pub fn upgrade(
+    steps: &[UpgradeStep],
+    from: &Version,
+    snapshot: &Snapshot,
+    head: WorldRevision,
+) -> Result<(World, Upgrade), UpgradeError> {
+    let to = current();
+    if snapshot.revision != head {
+        return Err(UpgradeError::Incomplete {
+            snapshot: snapshot.revision,
+            head,
+        });
+    }
+    // The hash covers the stored bytes, so no old type is needed to check it.
+    if StateHash::of_bytes(snapshot.state_json.as_bytes()) != snapshot.state_hash {
+        return Err(UpgradeError::Damaged);
+    }
+    let mut state: Value = serde_json::from_str(&snapshot.state_json)
+        .map_err(|e| UpgradeError::Invalid(e.to_string()))?;
+    let mut at = from.clone();
+    // Each step is used at most once, so a cycle cannot hang the game.
+    for _ in 0..steps.len() {
+        if at == to {
+            break;
+        }
+        let Some(step) = steps.iter().find(|s| version(s.from) == at) else {
+            break;
+        };
+        at = version(step.to);
+        (step.apply)(&mut state).map_err(|reason| UpgradeError::Step {
+            to: at.clone(),
+            reason,
+        })?;
+    }
+    if at != to {
+        return Err(UpgradeError::NoPath {
+            from: from.clone(),
+            to,
+        });
+    }
+    state["ruleset_version"] = json!(to.ruleset);
+    state["content_version"] = json!(to.content);
+    let world: World =
+        serde_json::from_value(state).map_err(|e| UpgradeError::Invalid(e.to_string()))?;
+    if world.revision() != head {
+        return Err(UpgradeError::Invalid("the revision changed".into()));
+    }
+    world
+        .check_content()
+        .map_err(|issues| UpgradeError::Invalid(issues.join("; ")))?;
+    let state = Snapshot::of(&world).map_err(|e| UpgradeError::Invalid(e.to_string()))?;
+    Ok((
+        world,
+        Upgrade {
+            from: from.clone(),
+            to,
+            state,
+        },
+    ))
+}

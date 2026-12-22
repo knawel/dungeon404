@@ -674,6 +674,75 @@ impl World {
         Ok(StateHash::of_bytes(&bytes))
     }
 
+    /// Whether everything this state refers to by content key exists in the
+    /// current content. Used on upgraded saves, whose state was written
+    /// against older content; lists every issue.
+    pub fn check_content(&self) -> Result<(), Vec<String>> {
+        let catalog = content::catalog();
+        let Some(fc) = catalog.floor(usize::from(self.floor)) else {
+            return Err(vec![format!("floor {} does not exist", self.floor)]);
+        };
+        let mut issues = self.knobs.check(fc).err().unwrap_or_default();
+        let mut need = |ok: bool, what: &str, key: &str| {
+            if !ok {
+                issues.push(format!("unknown {what} {key:?}"));
+            }
+        };
+        need(
+            self.exit_pass == fc.def.exit_pass,
+            "exit pass",
+            &self.exit_pass,
+        );
+        for i in self.items.values() {
+            need(catalog.item(&i.template).is_some(), "item", &i.template);
+        }
+        if let Some(c) = &self.player.class {
+            need(catalog.class(c).is_some(), "class", c);
+        }
+        for a in &self.achievements {
+            need(content::achievement(a).is_some(), "achievement", a);
+        }
+        for f in self.factions.values() {
+            need(catalog.faction(&f.key).is_some(), "faction", &f.key);
+        }
+        for key in self.characters.values().filter_map(|c| c.key.as_deref()) {
+            let here = fc.def.has_character(key) || fc.def.boss.key == key;
+            need(here, "character on this floor", key);
+        }
+        for key in self.departed.values().filter_map(|c| c.key.as_deref()) {
+            let known = catalog.cast_def(key).is_some()
+                || catalog.floors.iter().any(|f| f.def.boss.key == key);
+            need(known, "character", key);
+        }
+        for key in self.quests.values().filter_map(|q| q.key.as_deref()) {
+            let known = catalog
+                .floors
+                .iter()
+                .any(|f| f.def.quests.iter().any(|q| q.key == key));
+            need(known, "quest", key);
+        }
+        if let Some(c) = &self.conversation {
+            need(
+                fc.dialogue_node(&c.node).is_some(),
+                "dialogue node",
+                &c.node,
+            );
+            need(
+                self.characters.contains_key(&c.with),
+                "conversation partner",
+                &c.node,
+            );
+        }
+        if self.map.tile(self.player.position) == crate::map::Tile::Wall {
+            issues.push("the player is inside a wall".into());
+        }
+        if issues.is_empty() {
+            Ok(())
+        } else {
+            Err(issues)
+        }
+    }
+
     // ----- event application (private) -------------------------------------
 
     fn apply(&mut self, event: &DomainEvent) -> Result<(), DomainError> {

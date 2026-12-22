@@ -1,0 +1,48 @@
+# M5 plan: a short campaign
+
+Goal (PLAN.md): three to four complete floors with recurring characters and delayed consequences, a closing finale, save migrations, and a human playtest of 1–3 hours.
+
+Same workflow as M4: one slice at a time, all four checks green, straight to `main`. No new model calls beyond one per floor transition.
+
+## Progress
+- Slice 1: done (all four checks green). Save migrations (ADR 0009):
+  - **Upgrade steps** (`application/src/upgrade.rs`): a typed chain from version to version edits the saved state. The result must load, keep its revision and pass `World::check_content`, which checks every content key it uses.
+  - **New replay base:** the upgraded state is stored in the `upgrades` table. Opening and `verify_journal` start from it. Older entries stay in the database and are never executed or parsed.
+  - **Backup first:** `<save>.r9-campaign-m4.6.bak` next to the save, never over an existing file.
+  - **Refusal:** no chain of steps, a damaged state, a failed step, missing content, or a state behind the journal. The campaign is left as it was and the message suggests `--new`.
+  - **Snapshots:** the head is now stored with every commit, because an upgrade cannot re-execute the last entries under old rules. Besides it, genesis and three checkpoints (every 20 revisions) are kept. Opening still re-executes from a checkpoint, so tampering is still detected.
+  - **Commands:** `play` upgrades and says so in the log; `replay` never changes a save.
+  - **Versions:** `DB_SCHEMA_VERSION = 3`. Rules and content are unchanged, so there are no real steps yet; slice 2 adds the first.
+  - **Tests:** `infrastructure/tests/upgrade.rs` (4) with a pretend old version.
+
+## Slices
+1. **Save migrations.** Today a save from another ruleset or content version is refused.
+   - Upgrade the saved state step by step, back up the file first, and journal the upgrade as a new starting point.
+   - Replay runs from that point; the older history stays readable but is not re-executed.
+   - A save that cannot be upgraded safely is refused with a clear message and left untouched.
+   - Goes first, so playtest saves survive later content changes. Also prunes old snapshots (ADR 0002).
+2. **Floor 3: the Underworks** (working name), run by the Maintenance Collective.
+   - About five characters, some returning: Oskar, Ruben, Prisk or Pike, depending on what happened to them.
+   - Main quest: find proof that the acquisition of humanity was not legal. A side quest uses the unbuilt "investigate" type.
+   - New enemy, boss with a non-combat way out, gear, stand, loot tables, knobs and fallback rules.
+3. **Floor 4: the Appeals Tribunal** (working name), the live season final.
+   - Characters you helped or wronged testify for or against you; earlier evidence and secrets count as leverage.
+   - The administrator is the final opponent, beaten by fighting or by argument, with odds shown.
+4. **Finale.** Three or four authored endings, chosen by rules from alliances, evidence and choices.
+   - An epilogue says what became of each main character. It replaces the "end of demo" screen.
+5. **Whole-campaign pass.** Check that floor 1 and 2 choices pay off on floors 3 and 4, not just on the next floor.
+   - Four-floor autopilot runs over 1,000 seeds, tests that every ending is reachable, and a difficulty curve.
+   - A paid run of all three transitions, only with your go-ahead (roughly $0.05 at the last run's price).
+6. **Playtest and report.** I prepare a short tester guide and feedback form; people play; I fix what they find.
+   - Targets: each tester names a change caused by their choices on every new floor; median fun and agency at least 4 of 5.
+
+## Risks
+- The scripted player cannot judge fun or pacing, and nobody has played M1–M4 by hand yet. I suggest you play the current two floors before slice 2.
+- Four floors compound deaths: at today's 73–91% for two floors, about half to four fifths would finish four. Slice 5 sets a whole-campaign target.
+
+## Decisions (the plan's defaults, accepted 2026-12-22)
+- Four floors: two new ones, the last being the finale.
+- Death ends the run, but the player may restart the current floor from its intermission; the ending records it.
+- M4 saves are not upgraded. Support starts with the first M5 build (ruleset 9, `campaign-m4.6`).
+- New dialogue is read by the user before it is committed.
+- Playtesters: the user plus two or three others.

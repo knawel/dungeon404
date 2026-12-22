@@ -11,14 +11,16 @@ pub mod ports;
 pub mod presentation;
 pub mod replay;
 pub mod session;
+pub mod upgrade;
 
 pub use error::AppError;
 pub use journal::{
     AcceptedProposal, CampaignId, CampaignRecord, Commit, JournalEntry, RequestRecord,
-    RequestStatus, Snapshot,
+    RequestStatus, Snapshot, Upgrade, Version,
 };
 pub use ports::{JournalStore, NarrativeProvider, StoreError};
 pub use replay::{ReplayError, ReplayReport};
 pub use session::{
     Adjuster, Beat, BeatPolicy, FloorTransition, GameSession, NarrativeOutcome, PlayerOutcome,
+    SNAPSHOT_INTERVAL,
 };

@@ -5,7 +5,7 @@
 use dungeon404_domain::{DomainError, StateHash, World, WorldRevision};
 use thiserror::Error;
 
-use crate::journal::{CampaignRecord, JournalEntry, Snapshot};
+use crate::journal::{CampaignRecord, JournalEntry, Snapshot, Upgrade};
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ReplayError {
@@ -75,6 +75,23 @@ pub fn genesis(campaign: &CampaignRecord) -> Result<World, ReplayError> {
     Ok(world)
 }
 
+/// The state replay starts from: the last upgrade's, or genesis.
+pub fn base(campaign: &CampaignRecord, upgrade: Option<&Upgrade>) -> Result<World, ReplayError> {
+    let Some(u) = upgrade else {
+        return genesis(campaign);
+    };
+    let expected = crate::upgrade::current();
+    if u.to != expected {
+        return Err(ReplayError::VersionMismatch {
+            expected: expected.ruleset,
+            found: u.to.ruleset,
+            expected_content: expected.content,
+            found_content: u.to.content.clone(),
+        });
+    }
+    restore(&u.state)
+}
+
 /// Restore a snapshot and verify its hash.
 pub fn restore(snapshot: &Snapshot) -> Result<World, ReplayError> {
     let world: World = serde_json::from_str(&snapshot.state_json)
@@ -129,7 +146,14 @@ pub fn replay(
     campaign: &CampaignRecord,
     entries: &[JournalEntry],
 ) -> Result<(World, ReplayReport), ReplayError> {
-    let mut world = genesis(campaign)?;
+    replay_from(genesis(campaign)?, entries)
+}
+
+/// Replay from a verified [`base`].
+pub fn replay_from(
+    mut world: World,
+    entries: &[JournalEntry],
+) -> Result<(World, ReplayReport), ReplayError> {
     apply_entries(&mut world, entries)?;
     let report = ReplayReport {
         entries: entries.len(),

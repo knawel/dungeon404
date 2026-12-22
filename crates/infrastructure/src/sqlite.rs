@@ -1,17 +1,17 @@
 //! SQLite journal store.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use dungeon404_application::{
     CampaignId, CampaignRecord, Commit, JournalEntry, JournalStore, RequestRecord, RequestStatus,
-    Snapshot, StoreError,
+    SNAPSHOT_INTERVAL, Snapshot, StoreError, Upgrade, Version,
 };
 use dungeon404_domain::{EVENT_SCHEMA_VERSION, RequestId, StateHash, WorldRevision};
 use dungeon404_narrative::Usage;
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Current database schema version (`PRAGMA user_version`).
-pub const DB_SCHEMA_VERSION: i64 = 2;
+pub const DB_SCHEMA_VERSION: i64 = 3;
 
 const MIGRATION_1: &str = r"
 CREATE TABLE campaigns (
@@ -75,6 +75,24 @@ CREATE TABLE accepted_proposals (
 );
 ";
 
+/// Save upgrades (M5 slice 1, ADR 0009).
+const MIGRATION_3: &str = r"
+CREATE TABLE upgrades (
+    campaign_id  INTEGER NOT NULL REFERENCES campaigns(id),
+    revision     INTEGER NOT NULL,
+    from_ruleset INTEGER NOT NULL,
+    from_content TEXT    NOT NULL,
+    to_ruleset   INTEGER NOT NULL,
+    to_content   TEXT    NOT NULL,
+    state_json   TEXT    NOT NULL,
+    state_hash   TEXT    NOT NULL,
+    id           INTEGER PRIMARY KEY AUTOINCREMENT
+);
+";
+
+/// Checkpoints kept besides genesis and the head (ADR 0002, decision 8).
+const KEPT_CHECKPOINTS: u32 = 3;
+
 fn backend(e: rusqlite::Error) -> StoreError {
     StoreError::Backend(e.to_string())
 }
@@ -99,6 +117,8 @@ fn hash_from_sql(s: String) -> Result<StateHash, StoreError> {
 
 pub struct SqliteJournal {
     conn: Connection,
+    /// `None` in memory: nothing to back up.
+    path: Option<PathBuf>,
 }
 
 impl SqliteJournal {
@@ -122,12 +142,15 @@ impl SqliteJournal {
         // The budget ledger writes through its own connection.
         conn.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(backend)?;
-        let mut store = Self { conn };
-        store.migrate(path)?;
+        let mut store = Self {
+            conn,
+            path: path.map(Path::to_path_buf),
+        };
+        store.migrate()?;
         Ok(store)
     }
 
-    fn migrate(&mut self, path: Option<&Path>) -> Result<(), StoreError> {
+    fn migrate(&mut self) -> Result<(), StoreError> {
         let version: i64 = self
             .conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
@@ -141,14 +164,8 @@ impl SqliteJournal {
             return Ok(());
         }
         // Back up an existing, older database before touching it.
-        if version > 0
-            && let Some(path) = path
-        {
-            let backup = path.with_extension(format!("v{version}.bak"));
-            let backup = backup.to_string_lossy().into_owned();
-            self.conn
-                .execute("VACUUM INTO ?1", params![backup])
-                .map_err(backend)?;
+        if version > 0 {
+            self.back_up(&format!("v{version}"))?;
         }
         let tx = self.conn.transaction().map_err(backend)?;
         if version < 1 {
@@ -159,9 +176,62 @@ impl SqliteJournal {
             tx.execute_batch(crate::budget::BUDGET_DDL)
                 .map_err(backend)?;
         }
+        if version < 3 {
+            tx.execute_batch(MIGRATION_3).map_err(backend)?;
+        }
         tx.pragma_update(None, "user_version", DB_SCHEMA_VERSION)
             .map_err(backend)?;
         tx.commit().map_err(backend)
+    }
+
+    /// Copy the database next to itself as `<name>.<label>.bak`, never over
+    /// an existing file.
+    fn back_up(&self, label: &str) -> Result<(), StoreError> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        let free = (0u32..1000)
+            .map(|n| match n {
+                0 => path.with_extension(format!("{label}.bak")),
+                n => path.with_extension(format!("{label}.{n}.bak")),
+            })
+            .find(|p| !p.exists())
+            .ok_or_else(|| StoreError::Backend("too many backups of this save".into()))?;
+        self.conn
+            .execute("VACUUM INTO ?1", params![free.to_string_lossy()])
+            .map_err(backend)?;
+        Ok(())
+    }
+
+    fn snapshot_before(
+        &self,
+        campaign: CampaignId,
+        before: i64,
+    ) -> Result<Option<Snapshot>, StoreError> {
+        self.conn
+            .query_row(
+                "SELECT revision, state_json, state_hash FROM snapshots
+                 WHERE campaign_id = ?1 AND revision < ?2
+                 ORDER BY revision DESC LIMIT 1",
+                params![campaign.0, before],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(backend)?
+            .map(|(rev, json, hash)| {
+                Ok(Snapshot {
+                    revision: rev_from_sql(rev)?,
+                    state_json: json,
+                    state_hash: hash_from_sql(hash)?,
+                })
+            })
+            .transpose()
     }
 
     fn head(conn: &Connection, campaign: CampaignId) -> Result<WorldRevision, StoreError> {
@@ -403,6 +473,17 @@ impl JournalStore for SqliteJournal {
                 ],
             )
             .map_err(backend)?;
+            let interval = i64::try_from(SNAPSHOT_INTERVAL)
+                .map_err(|_| StoreError::Corrupt("interval".into()))?;
+            tx.execute(
+                "DELETE FROM snapshots WHERE campaign_id = ?1
+                 AND revision > 0 AND revision < ?2
+                 AND revision NOT IN (SELECT revision FROM snapshots
+                    WHERE campaign_id = ?1 AND revision % ?3 = 0
+                    ORDER BY revision DESC LIMIT ?4)",
+                params![campaign.0, revision, interval, KEPT_CHECKPOINTS],
+            )
+            .map_err(backend)?;
         }
         tx.commit().map_err(backend)
     }
@@ -461,30 +542,111 @@ impl JournalStore for SqliteJournal {
     }
 
     fn latest_snapshot(&self, campaign: CampaignId) -> Result<Option<Snapshot>, StoreError> {
-        let row = self
-            .conn
+        self.snapshot_before(campaign, i64::MAX)
+    }
+
+    fn latest_checkpoint(&self, campaign: CampaignId) -> Result<Option<Snapshot>, StoreError> {
+        let head = rev_to_sql(Self::head(&self.conn, campaign)?)?;
+        self.snapshot_before(campaign, head)
+    }
+
+    fn head_revision(&self, campaign: CampaignId) -> Result<WorldRevision, StoreError> {
+        Self::head(&self.conn, campaign)
+    }
+
+    fn latest_upgrade(&self, campaign: CampaignId) -> Result<Option<Upgrade>, StoreError> {
+        self.conn
             .query_row(
-                "SELECT revision, state_json, state_hash FROM snapshots
-                 WHERE campaign_id = ?1 ORDER BY revision DESC LIMIT 1",
+                "SELECT from_ruleset, from_content, to_ruleset, to_content,
+                        revision, state_json, state_hash
+                 FROM upgrades WHERE campaign_id = ?1 ORDER BY id DESC LIMIT 1",
                 params![campaign.0],
                 |r| {
                     Ok((
-                        r.get::<_, i64>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
+                        Version {
+                            ruleset: r.get(0)?,
+                            content: r.get(1)?,
+                        },
+                        Version {
+                            ruleset: r.get(2)?,
+                            content: r.get(3)?,
+                        },
+                        r.get::<_, i64>(4)?,
+                        r.get::<_, String>(5)?,
+                        r.get::<_, String>(6)?,
                     ))
                 },
             )
             .optional()
-            .map_err(backend)?;
-        row.map(|(rev, json, hash)| {
-            Ok(Snapshot {
-                revision: rev_from_sql(rev)?,
-                state_json: json,
-                state_hash: hash_from_sql(hash)?,
+            .map_err(backend)?
+            .map(|(from, to, revision, state_json, hash)| {
+                Ok(Upgrade {
+                    from,
+                    to,
+                    state: Snapshot {
+                        revision: rev_from_sql(revision)?,
+                        state_json,
+                        state_hash: hash_from_sql(hash)?,
+                    },
+                })
             })
-        })
-        .transpose()
+            .transpose()
+    }
+
+    fn record_upgrade(
+        &mut self,
+        campaign: CampaignId,
+        upgrade: &Upgrade,
+    ) -> Result<(), StoreError> {
+        // VACUUM cannot run inside a transaction, so the backup comes first.
+        self.back_up(&format!(
+            "r{}-{}",
+            upgrade.from.ruleset, upgrade.from.content
+        ))?;
+        let state = &upgrade.state;
+        let revision = rev_to_sql(state.revision)?;
+        let hash = state.state_hash.to_string();
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        let head = Self::head(&tx, campaign)?;
+        if head != state.revision {
+            return Err(StoreError::Conflict {
+                expected: state.revision,
+                found: head,
+            });
+        }
+        tx.execute(
+            "INSERT INTO upgrades (campaign_id, revision, from_ruleset, from_content,
+                                   to_ruleset, to_content, state_json, state_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                campaign.0,
+                revision,
+                upgrade.from.ruleset,
+                upgrade.from.content,
+                upgrade.to.ruleset,
+                upgrade.to.content,
+                state.state_json,
+                hash
+            ],
+        )
+        .map_err(backend)?;
+        // Snapshots of the old version cannot be read any more; the backup
+        // has them.
+        tx.execute(
+            "DELETE FROM snapshots WHERE campaign_id = ?1",
+            params![campaign.0],
+        )
+        .map_err(backend)?;
+        tx.execute(
+            "INSERT INTO snapshots (campaign_id, revision, state_json, state_hash)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![campaign.0, revision, state.state_json, hash],
+        )
+        .map_err(backend)?;
+        tx.commit().map_err(backend)
     }
 
     fn record_request(

@@ -237,22 +237,28 @@ fn play(args: &Args) -> Result<(), BoxError> {
         ..BeatPolicy::default()
     };
     let store = SqliteJournal::open(&args.db)?;
-    let session = if args.new {
+    let latest = if args.new {
         None
     } else {
-        GameSession::open_latest(store)?
+        store.latest_campaign()?
     };
-    let session = match session {
-        Some(s) => s,
-        None => GameSession::new_campaign(
-            SqliteJournal::open(&args.db)?,
-            args.seed.unwrap_or_else(fresh_seed),
-        )?,
+    let (session, upgrade) = match latest {
+        Some(c) => GameSession::open_upgrading(store, c.id)?,
+        None => (
+            GameSession::new_campaign(store, args.seed.unwrap_or_else(fresh_seed))?,
+            None,
+        ),
     };
+    let notice = upgrade.map(|u| {
+        format!(
+            "[Save upgraded from {} to {}. A backup is next to it.]",
+            u.from, u.to
+        )
+    });
     let (provider, budget) = provider(&config, key, &args.db, session.campaign().id)?;
     let worker = NarrativeWorker::new(provider, config.worker())?;
     tracing::info!(campaign = %session.campaign().id, seed = session.campaign().seed, provider = worker.provider_name(), "session started");
-    tui::run(session, worker, policy, budget)
+    tui::run(session, worker, policy, budget, notice)
 }
 
 fn replay(args: &Args) -> Result<(), BoxError> {
@@ -263,6 +269,7 @@ fn replay(args: &Args) -> Result<(), BoxError> {
     let Some(campaign) = store.latest_campaign()? else {
         return Err("journal has no campaign".into());
     };
+    // Verifying never changes a save: an older one is upgraded by `play`.
     let session = GameSession::open(store, campaign.id)?;
     let report = session.verify_journal()?;
     println!(

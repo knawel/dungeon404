@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use dungeon404_domain::{Command, DomainEvent, RequestId, StateHash, WorldRevision};
+use dungeon404_domain::{
+    Command, DomainError, DomainEvent, RequestId, StateHash, World, WorldRevision,
+};
 use dungeon404_narrative::Usage;
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +53,41 @@ pub struct Snapshot {
     pub revision: WorldRevision,
     pub state_json: String,
     pub state_hash: StateHash,
+}
+
+impl Snapshot {
+    /// The state of `world`, hashed over exactly the stored bytes.
+    pub fn of(world: &World) -> Result<Self, DomainError> {
+        let state_json =
+            serde_json::to_string(world).map_err(|e| DomainError::Corrupt(e.to_string()))?;
+        Ok(Self {
+            revision: world.revision(),
+            state_hash: StateHash::of_bytes(state_json.as_bytes()),
+            state_json,
+        })
+    }
+}
+
+/// The rules and content a state was written by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Version {
+    pub ruleset: u32,
+    pub content: String,
+}
+
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ruleset {}/content {}", self.ruleset, self.content)
+    }
+}
+
+/// A save carried over to another version. Its state replaces genesis as
+/// the point replay starts from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Upgrade {
+    pub from: Version,
+    pub to: Version,
+    pub state: Snapshot,
 }
 
 /// Everything written by one atomic commit.

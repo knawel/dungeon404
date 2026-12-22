@@ -144,10 +144,10 @@ fn snapshots_are_used_and_consistent() {
     let path = temp_db("snapshots");
     let expected = {
         let mut s = file_session(&path, 5);
-        for _ in 0..45 {
+        for _ in 0..105 {
             s.execute_player(PlayerCommand::Wait).ok();
         }
-        assert!(s.world().revision().get() >= 40);
+        assert!(s.world().revision().get() > 80);
         s.world().state_hash().expect("hash")
     };
     let s = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
@@ -158,7 +158,27 @@ fn snapshots_are_used_and_consistent() {
         .latest_snapshot(s.campaign().id)
         .expect("query")
         .expect("snapshot");
-    assert!(snap.revision.get() >= 20);
+    assert_eq!(snap.revision, s.world().revision(), "the head is stored");
+    let kept: Vec<i64> = {
+        let c = s.store().connection_for_tests();
+        let mut q = c
+            .prepare("SELECT revision FROM snapshots ORDER BY revision")
+            .expect("query");
+        q.query_map([], |r| r.get(0))
+            .expect("rows")
+            .map(|r| r.expect("row"))
+            .collect()
+    };
+    // Genesis, three checkpoints and the head.
+    let head = i64::try_from(snap.revision.get()).expect("small");
+    let last = (head - 1) / 20 * 20;
+    assert_eq!(kept, [0, last - 40, last - 20, last, head]);
+    let checkpoint = s
+        .store()
+        .latest_checkpoint(s.campaign().id)
+        .expect("query")
+        .expect("checkpoint");
+    assert_eq!(i64::try_from(checkpoint.revision.get()), Ok(last));
     assert_eq!(s.world().state_hash().expect("hash"), expected);
     s.verify_journal()
         .expect("full replay agrees with snapshot path");

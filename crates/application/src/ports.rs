@@ -4,7 +4,9 @@ use dungeon404_domain::WorldRevision;
 use dungeon404_narrative::{NarrativeRequest, ProviderError, ProviderResponse};
 use thiserror::Error;
 
-use crate::journal::{CampaignId, CampaignRecord, Commit, JournalEntry, RequestRecord, Snapshot};
+use crate::journal::{
+    CampaignId, CampaignRecord, Commit, JournalEntry, RequestRecord, Snapshot, Upgrade,
+};
 
 /// Narrative provider port.
 ///
@@ -59,7 +61,19 @@ pub trait JournalStore {
         campaign: CampaignId,
         after: WorldRevision,
     ) -> Result<Vec<JournalEntry>, StoreError>;
+    /// The state at the head (older for saves of builds before M5).
     fn latest_snapshot(&self, campaign: CampaignId) -> Result<Option<Snapshot>, StoreError>;
+    /// The latest snapshot before the head, to verify the entries after it.
+    fn latest_checkpoint(&self, campaign: CampaignId) -> Result<Option<Snapshot>, StoreError>;
+    /// Revision of the last journal entry (genesis if there is none).
+    fn head_revision(&self, campaign: CampaignId) -> Result<WorldRevision, StoreError>;
+    /// The most recent upgrade of this campaign, if it was ever upgraded.
+    fn latest_upgrade(&self, campaign: CampaignId) -> Result<Option<Upgrade>, StoreError>;
+    /// Back up the save, then record `upgrade` as the campaign's new replay
+    /// base and drop the snapshots of the old version, atomically. Fails
+    /// with a conflict if the head is not the upgraded revision.
+    fn record_upgrade(&mut self, campaign: CampaignId, upgrade: &Upgrade)
+    -> Result<(), StoreError>;
     /// Insert or update a request audit row.
     fn record_request(
         &mut self,

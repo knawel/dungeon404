@@ -19,6 +19,21 @@ fn play(seed: u64) -> (AutopilotEnd, GameSession<SqliteJournal>) {
     (end, s)
 }
 
+/// `f` for every input, on four threads; a panic in one fails the test.
+fn in_parallel<T: Sync, R: Send>(inputs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let f = &f;
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = inputs
+            .chunks(inputs.len().div_ceil(4))
+            .map(|part| scope.spawn(move || part.iter().map(f).collect::<Vec<R>>()))
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().expect("a seed failed"))
+            .collect()
+    })
+}
+
 /// XP is left out for kills (they are not part of the budget); everything
 /// else paid on a floor, in points, fits its reward budget.
 fn rewards_stay_within_budget(s: &GameSession<SqliteJournal>) {
@@ -56,7 +71,8 @@ fn boss_alive(w: &World) -> bool {
 #[test]
 fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     let mut ends: BTreeMap<String, u32> = BTreeMap::new();
-    for seed in 1..=SEEDS {
+    let seeds: Vec<u64> = (1..=SEEDS).collect();
+    let played = in_parallel(&seeds, |&seed| {
         let (end, s) = play(seed);
         let w = s.world();
         // Every quest offered in dialogue was taken and handed in; a
@@ -85,7 +101,11 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
         }
         s.verify_journal().expect("replays without a provider");
         rewards_stay_within_budget(&s);
-        *ends.entry(format!("{end:?}")).or_default() += 1;
+        assert_eq!(w.check_content(), Ok(()), "seed {seed}");
+        format!("{end:?}")
+    });
+    for end in played {
+        *ends.entry(end).or_default() += 1;
     }
     // Balance guard (deterministic for these seeds): each boss is a real
     // fight but a prepared player usually gets through both floors. Over
@@ -104,7 +124,7 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
 /// grifter 169 / 161, medic 175 / 159; classless 165 / 157.
 #[test]
 fn every_class_gets_through() {
-    for class in &dungeon404_domain::content::catalog().classes {
+    in_parallel(&content::catalog().classes, |class| {
         let mut wins = 0;
         for seed in 1..=10 {
             let mut s = GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed)
@@ -126,5 +146,5 @@ fn every_class_gets_through() {
         // A guard against a broken class, not a balance measure (ten
         // seeds is too few; the sweep above is the measure).
         assert!(wins >= 5, "{}: {wins} of 10", class.key);
-    }
+    });
 }
