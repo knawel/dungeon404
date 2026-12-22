@@ -1,12 +1,12 @@
-version campaign-m3.3
+version campaign-m4.1
 243efb1a54d50824  campaign.toml
 9a2b6c4151c55b11  world/factions.toml
 3b88ea2f3fa68c8e  mechanics/rules.toml
 41be4c63741d5608  mechanics/archetypes.toml
-0cf82499f210f003  mechanics/items.toml
-fea3b90cafaada76  floors/intake/floor.toml
+3ec78d0d0fe6af49  mechanics/items.toml
+04324a92d9a844aa  floors/intake/floor.toml
 9a6e3ba3c6144771  floors/intake/dialogue.toml
 8b294900b9a9e3ba  floors/intake/knobs.toml
-49058c621e2070df  floors/showroom/floor.toml
+0132df3c0b9a0f6e  floors/showroom/floor.toml
 874bccb9dbf833e0  floors/showroom/dialogue.toml
 ce4c49021e11f8b5  floors/showroom/knobs.toml

@@ -493,6 +493,9 @@ fn kind_label(kind: &ItemKind) -> &'static str {
         ItemKind::Document => "document",
         ItemKind::Curio => "curio",
         ItemKind::Note => "note",
+        ItemKind::Weapon { .. } => "weapon",
+        ItemKind::Armor { .. } => "armor",
+        ItemKind::Trinket { .. } => "trinket",
     }
 }
 

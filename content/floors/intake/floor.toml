@@ -8,7 +8,7 @@ name = "Department of Intake"
 # Exit condition: carry this item to the checkpoint.
 exit_pass = "checkpoint_pass"
 # Items scattered at genesis besides the pass (placed in non-lobby rooms).
-genesis_items = ["ration_bar", "first_aid_kit", "complimentary_mug"]
+genesis_items = ["ration_bar", "first_aid_kit", "complimentary_mug", "letter_opener", "padded_cardigan"]
 # Room affordance where the floor's generic enemy spawns, and its archetype.
 enemy_spawn = "archive"
 enemy = "maintenance_drone"

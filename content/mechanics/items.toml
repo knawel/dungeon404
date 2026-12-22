@@ -1,5 +1,9 @@
-# Item templates. `kind` is "key", "document", "curio", "note" or
-# { consumable = { heal = N } }. `quest_target` items may be retrieve targets.
+# Item templates. `kind` is "key", "document", "curio", "note",
+# { consumable = { heal = N } }, or gear, worn in one slot each:
+#   { weapon = { die = 4|6|8|10|12, attack = 0..2 } }  replaces the damage die
+#   { armor = { armor = 1..3 } }
+#   { trinket = { attack = 0..1, armor = 0..1 } }      one bonus point
+# `quest_target` items may be retrieve targets (never gear).
 
 [[item]]
 key = "checkpoint_pass"
@@ -97,3 +101,35 @@ key = "foam_finger"
 name = "Foam finger"
 kind = "curio"
 glyph = "~"
+
+# ------------------------------------------------------------------ gear ---
+
+[[item]]
+key = "letter_opener"
+name = "Letter opener"
+kind = { weapon = { die = 6, attack = 1 } }
+glyph = ")"
+
+[[item]]
+key = "padded_cardigan"
+name = "Padded cardigan"
+kind = { armor = { armor = 1 } }
+glyph = "["
+
+[[item]]
+key = "crowd_baton"
+name = "Crowd-control baton"
+kind = { weapon = { die = 8 } }
+glyph = ")"
+
+[[item]]
+key = "branded_vest"
+name = "Sponsor-branded vest"
+kind = { armor = { armor = 2 } }
+glyph = "["
+
+[[item]]
+key = "lucky_lanyard"
+name = "Lucky lanyard"
+kind = { trinket = { attack = 1 } }
+glyph = "\""

@@ -17,7 +17,7 @@ use crate::ids::{
     ArchetypeId, CharacterId, FactId, FactionId, ItemId, LocationId, QuestId, RequestId, Turn,
     WorldRevision,
 };
-use crate::item::{Inscription, Item, ItemKind, ItemLocation};
+use crate::item::{Inscription, Item, ItemKind, ItemLocation, Slot};
 use crate::knowledge::{Fact, Party, Provenance, Relationship, Visibility};
 use crate::map::{Affordance, Map, Tile};
 use crate::quest::{Quest, QuestPrimitive, QuestStatus};
@@ -431,6 +431,40 @@ impl World {
         self.quests.values().find(|q| q.key.as_deref() == Some(key))
     }
 
+    /// The carried item worn in `slot`, if any.
+    pub fn equipped(&self, slot: Slot) -> Option<&Item> {
+        self.inventory().find(|i| {
+            i.equipped
+                && content::item_template(&i.template).and_then(|t| t.kind.slot()) == Some(slot)
+        })
+    }
+
+    /// The player's combat statistics: base values plus worn gear. A weapon
+    /// replaces the base damage die.
+    pub fn player_stats(&self) -> PlayerStats {
+        let p = &self.player;
+        let mut s = PlayerStats {
+            attack_bonus: p.attack_bonus,
+            armor: p.armor,
+            damage_die: p.damage_die,
+        };
+        for item in self.inventory().filter(|i| i.equipped) {
+            match content::item_template(&item.template).map(|t| t.kind) {
+                Some(ItemKind::Weapon { die, attack }) => {
+                    s.damage_die = die;
+                    s.attack_bonus = s.attack_bonus.saturating_add(attack);
+                }
+                Some(ItemKind::Armor { armor }) => s.armor = s.armor.saturating_add(armor),
+                Some(ItemKind::Trinket { attack, armor }) => {
+                    s.attack_bonus = s.attack_bonus.saturating_add(attack);
+                    s.armor = s.armor.saturating_add(armor);
+                }
+                _ => {}
+            }
+        }
+        s
+    }
+
     /// The player could leave this floor once they reach the exit: it is
     /// not finished, they carry the pass and no boss guards the way.
     pub fn exit_open(&self) -> bool {
@@ -641,6 +675,8 @@ impl World {
             DomainEvent::ItemDropped { item, at } => {
                 self.item_mut(*item)?.location = ItemLocation::Floor { at: *at };
             }
+            DomainEvent::ItemEquipped { item } => self.item_mut(*item)?.equipped = true,
+            DomainEvent::ItemUnequipped { item } => self.item_mut(*item)?.equipped = false,
             DomainEvent::ItemUsed { item, healed } => {
                 self.items.remove(item);
                 self.player.hp = self
@@ -822,6 +858,14 @@ struct Tx<'w> {
     events: Vec<DomainEvent>,
 }
 
+/// The player's effective combat statistics (see [`World::player_stats`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerStats {
+    pub attack_bonus: u8,
+    pub armor: u8,
+    pub damage_die: u8,
+}
+
 struct CombatStats {
     attack_bonus: u8,
     armor: u8,
@@ -862,11 +906,19 @@ impl Tx<'_> {
             PlayerCommand::PickUp => self.pick_up()?,
             PlayerCommand::Drop { item } => {
                 self.carried(*item)?;
+                self.take_off(*item)?;
                 let at = self.world.player.position;
                 self.emit(DomainEvent::ItemDropped { item: *item, at })?;
             }
             PlayerCommand::Use { item } => self.use_item(*item)?,
             PlayerCommand::Give { item, to } => self.give(*item, *to)?,
+            PlayerCommand::Equip { item } => self.equip(*item)?,
+            PlayerCommand::Unequip { item } => {
+                if !self.carried(*item)?.equipped {
+                    return Err(DomainError::NotEquipped);
+                }
+                self.take_off(*item)?;
+            }
             PlayerCommand::Descend => {
                 // Leaving ends the floor: no enemy phase afterwards.
                 self.descend()?;
@@ -947,6 +999,28 @@ impl Tx<'_> {
         self.emit(DomainEvent::ItemUsed { item, healed })
     }
 
+    fn equip(&mut self, item: ItemId) -> Result<(), DomainError> {
+        let it = self.carried(item)?;
+        if it.equipped {
+            return Ok(());
+        }
+        let slot = content::item_template(&it.template)
+            .and_then(|t| t.kind.slot())
+            .ok_or(DomainError::NotEquippable)?;
+        if let Some(worn) = self.world.equipped(slot).map(|i| i.id) {
+            self.emit(DomainEvent::ItemUnequipped { item: worn })?;
+        }
+        self.emit(DomainEvent::ItemEquipped { item })
+    }
+
+    /// Unequip `item` if it is worn (before it leaves the inventory).
+    fn take_off(&mut self, item: ItemId) -> Result<(), DomainError> {
+        if self.world.item(item).is_some_and(|i| i.equipped) {
+            self.emit(DomainEvent::ItemUnequipped { item })?;
+        }
+        Ok(())
+    }
+
     fn give(&mut self, item: ItemId, to: CharacterId) -> Result<(), DomainError> {
         self.carried(item)?;
         let c = self
@@ -963,6 +1037,7 @@ impl Tx<'_> {
             return Err(DomainError::NotAdjacent(to));
         }
         let template = self.carried(item)?.template.clone();
+        self.take_off(item)?;
         self.emit(DomainEvent::ItemGiven { item, to })?;
         self.remember(to, &format!("received:{template}"))?;
         let completed: Vec<(QuestId, u32)> = self
@@ -1179,6 +1254,7 @@ impl Tx<'_> {
                         template: template.clone(),
                         location: ItemLocation::Player,
                         inscription: None,
+                        equipped: false,
                     },
                     from: with,
                 })
@@ -1233,11 +1309,14 @@ impl Tx<'_> {
 
     fn stats(&self, party: Party) -> Result<CombatStats, DomainError> {
         Ok(match party {
-            Party::Player => CombatStats {
-                attack_bonus: self.world.player.attack_bonus,
-                armor: self.world.player.armor,
-                damage_die: self.world.player.damage_die,
-            },
+            Party::Player => {
+                let s = self.world.player_stats();
+                CombatStats {
+                    attack_bonus: s.attack_bonus,
+                    armor: s.armor,
+                    damage_die: s.damage_die,
+                }
+            }
             Party::Character(id) => {
                 let m = &self
                     .world
@@ -1581,6 +1660,7 @@ impl Tx<'_> {
                     template: template.to_owned(),
                     location: ItemLocation::Floor { at },
                     inscription: None,
+                    equipped: false,
                 },
             );
         }
@@ -1784,6 +1864,7 @@ impl Tx<'_> {
                         fact,
                         text: clue.text.clone(),
                     }),
+                    equipped: false,
                 },
             })?;
         }
@@ -1957,6 +2038,7 @@ impl Tx<'_> {
                 template: item_template.to_owned(),
                 location: ItemLocation::Floor { at },
                 inscription: None,
+                equipped: false,
             },
         })
     }

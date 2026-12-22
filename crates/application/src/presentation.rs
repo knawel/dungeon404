@@ -112,6 +112,10 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             format!("You drop the {}.", item_name(world, *item))
         }
         DomainEvent::ItemUsed { healed, .. } => format!("You recover {healed} HP."),
+        DomainEvent::ItemEquipped { item } => format!("You equip the {}.", item_name(world, *item)),
+        DomainEvent::ItemUnequipped { item } => {
+            format!("You take off the {}.", item_name(world, *item))
+        }
         DomainEvent::ItemGiven { item, to } => format!(
             "You hand the {} to {}.",
             item_name(world, *item),

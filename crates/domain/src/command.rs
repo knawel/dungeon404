@@ -27,6 +27,14 @@ pub enum PlayerCommand {
     Use {
         item: ItemId,
     },
+    /// Wear a carried piece of gear, taking off whatever is in its slot.
+    Equip {
+        item: ItemId,
+    },
+    /// Take off a worn piece of gear; it stays in the inventory.
+    Unequip {
+        item: ItemId,
+    },
     /// Hand an item to an adjacent, non-hostile character.
     Give {
         item: ItemId,

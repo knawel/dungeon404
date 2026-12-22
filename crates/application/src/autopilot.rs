@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use dungeon404_domain::content::{self, Effect, KnobSet};
 use dungeon404_domain::{
     AdjustmentSource, CharacterId, Direction, ItemId, ItemKind, ItemLocation, PlayerCommand, Pos,
-    QuestId, QuestPrimitive, QuestStatus, World, map::Tile,
+    QuestId, QuestPrimitive, QuestStatus, Slot, World, map::Tile,
 };
 use dungeon404_narrative::NarrativePurpose;
 
@@ -177,6 +177,46 @@ impl<S: JournalStore> Pilot<'_, S> {
         }
     }
 
+    /// Whether wearing an item of `template` beats what is worn in its slot.
+    fn upgrade(&self, template: &str) -> bool {
+        // Within a slot: a weapon by expected damage against armor 2
+        // (hit chance in twentieths times the mean roll, doubled), other
+        // gear by its bonus points.
+        let base = u16::from(content::rules().player.attack_bonus);
+        let weapon = |die: u8, attack: u8| {
+            let hits = (9 + base + u16::from(attack)).min(19);
+            hits * (u16::from(die) + 1)
+        };
+        let score = |kind: ItemKind| match kind {
+            ItemKind::Weapon { die, attack } => weapon(die, attack),
+            ItemKind::Armor { armor } => u16::from(armor),
+            ItemKind::Trinket { attack, armor } => u16::from(attack) + u16::from(armor),
+            _ => 0,
+        };
+        let Some(kind) = content::item_template(template).map(|t| t.kind) else {
+            return false;
+        };
+        let Some(slot) = kind.slot() else {
+            return false;
+        };
+        // Bare hands count as a weapon with the base die.
+        let worn = self
+            .world()
+            .equipped(slot)
+            .and_then(|i| content::item_template(&i.template))
+            .map_or_else(
+                || {
+                    if slot == Slot::Weapon {
+                        weapon(content::rules().player.damage_die, 0)
+                    } else {
+                        0
+                    }
+                },
+                |t| score(t.kind),
+            );
+        score(kind) > worn
+    }
+
     /// The carried consumable that heals best without waste, if any.
     fn best_heal(&self) -> Option<ItemId> {
         let p = self.world().player();
@@ -312,11 +352,72 @@ impl<S: JournalStore> Pilot<'_, S> {
         if at(self.world()).is_none() {
             return Ok(None);
         }
+        // Make room before walking, off the target's cell: an item dropped
+        // there could be picked up again instead.
+        if self.world().inventory().count() >= content::rules().limits.inventory_capacity {
+            if at(self.world()) == Some(self.world().player().position) {
+                self.step_aside()?;
+            }
+            self.make_room()?;
+        }
         if let Some(end) = self.go(at, false)? {
             return Ok(Some(end));
         }
         self.act(PlayerCommand::PickUp)?;
         Ok(None)
+    }
+
+    /// Move one step in the first direction that allows it.
+    fn step_aside(&mut self) -> Result<(), AppError> {
+        for dir in Direction::ALL {
+            let me = self.world().player().position;
+            let free = me.step(dir).is_some_and(|to| {
+                self.world().map().tile(to).is_walkable()
+                    && self
+                        .world()
+                        .characters()
+                        .all(|c| !c.is_alive() || c.position != to)
+            });
+            if free {
+                return self.act(PlayerCommand::Move { dir });
+            }
+        }
+        Ok(())
+    }
+
+    /// With a full inventory, drop the least useful thing: a note already
+    /// read, a curio, or gear that is not worn.
+    fn make_room(&mut self) -> Result<(), AppError> {
+        let w = self.world();
+        if w.inventory().count() < content::rules().limits.inventory_capacity {
+            return Ok(());
+        }
+        let rank = |i: &dungeon404_domain::Item| {
+            let kind = content::item_template(&i.template).map(|t| t.kind);
+            match kind {
+                Some(ItemKind::Note)
+                    if i.inscription
+                        .as_ref()
+                        .is_none_or(|c| w.player_knows(c.fact)) =>
+                {
+                    Some(0)
+                }
+                Some(ItemKind::Curio) => Some(1),
+                Some(k) if k.slot().is_some() && !i.equipped => Some(2),
+                _ => None,
+            }
+        };
+        let spare = w
+            .inventory()
+            .filter(|i| i.template != w.exit_pass())
+            .filter(|i| !w.quests().any(|q| matches!(q.primitive, QuestPrimitive::Retrieve { item, .. } if item == i.id)))
+            .filter_map(|i| rank(i).map(|r| (r, i.id)))
+            .min()
+            .map(|(_, id)| id);
+        if let Some(item) = spare {
+            self.act(PlayerCommand::Drop { item })?;
+        }
+        Ok(())
     }
 
     /// Characters on the floor, other than the giver, whose dialogue can
@@ -424,8 +525,28 @@ impl<S: JournalStore> Pilot<'_, S> {
                 self.act(PlayerCommand::Give { item, to: giver })?;
             }
         }
-        // Consumables lying on the floor, while there is room.
+        // Gear lying on the floor that beats what is worn: wear it.
         let capacity = content::rules().limits.inventory_capacity;
+        let gear: Vec<ItemId> = self
+            .world()
+            .items()
+            .filter(|i| matches!(i.location, ItemLocation::Floor { .. }))
+            .filter(|i| self.upgrade(&i.template))
+            .map(|i| i.id)
+            .collect();
+        for item in gear {
+            if self.world().inventory().count() + 1 >= capacity {
+                break;
+            }
+            if let Some(end) = self.fetch(item)? {
+                return Ok(end);
+            }
+            let template = self.world().item(item).map(|i| i.template.clone());
+            if template.is_some_and(|t| self.upgrade(&t)) {
+                self.act(PlayerCommand::Equip { item })?;
+            }
+        }
+        // Consumables lying on the floor, while there is room.
         let supplies: Vec<ItemId> = self
             .world()
             .items()

@@ -82,6 +82,12 @@ pub enum DomainEvent {
         item: ItemId,
         at: Pos,
     },
+    ItemEquipped {
+        item: ItemId,
+    },
+    ItemUnequipped {
+        item: ItemId,
+    },
     ItemUsed {
         item: ItemId,
         healed: u16,
@@ -199,6 +205,8 @@ impl DomainEvent {
             Self::NarrativePresented { .. } => "narrative_presented",
             Self::ItemPickedUp { .. } => "item_picked_up",
             Self::ItemDropped { .. } => "item_dropped",
+            Self::ItemEquipped { .. } => "item_equipped",
+            Self::ItemUnequipped { .. } => "item_unequipped",
             Self::ItemUsed { .. } => "item_used",
             Self::ItemGiven { .. } => "item_given",
             Self::XpGained { .. } => "xp_gained",

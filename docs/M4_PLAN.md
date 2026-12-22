@@ -1,0 +1,70 @@
+# M4 plan: RPG depth
+
+Gate (PLAN.md): equipment, four provisional classes, skills, status effects, negotiation, a sponsor and loot-box economy with reward budgets, and knobs driven by inventory. Same workflow as before: commit each slice straight to main, with all four checks green. All mechanics are authored TOML in `content/mechanics/` and deterministic Rust. No new model calls.
+
+## Progress
+- Slice 1: done (all four checks green, 146 tests plus 2 ignored paid tests). Gear:
+  - **Item kinds:** `weapon { die, attack }` (replaces the base damage die), `armor { armor }` and `trinket { attack | armor }` (one point). Each kind is worn in one `Slot`. Content validation bounds them (die 4|6|8|10|12, attack 0..2, armor 1..3, a trinket gives exactly one point, gear is never a quest target).
+  - **Content:** five pieces. Intake has the letter opener (d6 +1) and the padded cardigan (+1 armor). The Showroom has the crowd-control baton (d8), the sponsor-branded vest (+2 armor) and the lucky lanyard (+1 attack).
+  - **Domain:**
+    - Worn gear stays in the inventory with `Item::equipped`.
+    - `Equip` takes off whatever is in the slot first. `Unequip` refuses an item that is not worn. `Drop` and `Give` take worn gear off first.
+    - Events `ItemEquipped` and `ItemUnequipped`. Gear takes a turn to put on, like using an item.
+    - `World::player_stats()` derives attack, armor and damage die from base stats plus worn gear, and combat uses it. Base stats are untouched, which leaves room for classes in slice 2.
+    - Worn gear comes along to the next floor.
+  - **Report:** inventory kinds include `weapon`, `armor` and `trinket`. Which items are worn is slice 6.
+  - **TUI:** `e` then a slot number wears or takes off an item. The side panel shows attack, armor and damage, and marks worn items.
+  - **Autopilot:**
+    - wears gear that beats what is worn (weapons by expected damage against armor 2, other gear by bonus points);
+    - makes room when the inventory is full, dropping a read note, then a curio, then gear it isn't wearing, off the target's cell.
+
+    The first cut of the letter opener (d4 +2) dealt less expected damage than bare hands; it is now d6 +1.
+  - **Balance** over seeds 1–200 with the fallback rules:
+
+    | Persona | Finish | Die on floor 1 | Die on floor 2 |
+    |---|---|---|---|
+    | Loyal | 168 (was 158) | 17 (was 29) | 15 (was 13) |
+    | Whistleblower | 149 (was 150) | 17 (was 29) | 34 (was 21) |
+
+    Floor 2 got harder for the whistleblower. That is left for slice 2's per-class balance pass.
+  - **Versions:** `CONTENT_VERSION = campaign-m4.1`, `RULESET_VERSION = 5`, and the fixture was regenerated.
+  - **Tests:**
+    - `domain/tests/equipment.rs`: derived stats, only carried gear can be worn, dropping and giving take gear off, gear carries over and is replaced in its slot;
+    - the catalog test `gear_is_bounded`.
+
+## Slice 1: equipment
+- Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.
+- Commands `Equip` and `Unequip`. A player's stats are derived: base stats plus class plus gear. Bump `RULESET_VERSION` and regenerate the replay fixture.
+- Place a few pieces of gear on both floors. The TUI shows equipped items and `e` equips.
+
+## Slice 2: classes and character creation
+- Four provisional classes in `classes.toml`, each with base stats, starting kit and one signature skill. Working names: Brawler, Fixer, Grifter, Medic; the names are open.
+- A new-campaign screen to choose a class, journaled in genesis (`Command::Genesis` or a first `ChooseClass`). The autopilot plays each class.
+- Balance sweep: 200 seeds per class, with a target band for deaths per floor.
+
+## Slice 3: skills and status effects
+- Skills: an active ability with a cooldown in turns, a target rule and an effect from a closed list (damage, heal, apply status, push, reveal).
+- Status effects: `stunned`, `bleeding`, `shielded`, `hyped` and `exposed`, each with a duration and a tick effect, on the player and on enemies.
+- Bosses and some enemies get one authored skill. Property tests: statuses expire, ticks never underflow HP, and replay stays deterministic.
+
+## Slice 4: negotiation
+- A quest primitive `negotiate`: a dialogue check against the character's regard, the player's class or skill, items they carry and the flags they know (secrets as leverage).
+- Outcomes are authored dialogue nodes (success, partial, fail). The roll comes from the explicit RNG stream and is shown as odds, never hidden.
+- One negotiate quest on each existing floor, and a way to talk past or de-escalate one hostile encounter.
+
+## Slice 5: economy, sponsors and loot boxes
+- A currency (sponsor credits) from quests, kills and achievements; a sponsor shop at the intermission; a loot box rolled from authored loot tables with displayed odds.
+- Reward budgets enforced per floor in the domain: quest rewards, the shop, loot and knob-granted items all count against `reward_budget`. Validation and the dry run reject anything over it.
+- Achievements: authored, earned by rules on the floor report, shown in the intermission. They never reveal hidden facts.
+
+## Slice 6: inventory-driven knobs, report and adaptation
+- Knob kinds `sponsor_offer` and `loot_bias` choose from authored lists that favour synergy with what the player carries and their class, never hidden counters.
+- The floor report gains class, equipment, skills used, statuses suffered, credits and achievements (REPORT_VERSION 2); new fallback rules and the prompt set v3 and schema v3 to match.
+- Rebuild the validator tests for the new knob kinds (reward budget exceeded, item outside its list), and the paid live test again with your go-ahead.
+- M4 report and an ADR on classes, statuses and the economy; a manual TUI run.
+
+## Open questions (defaults in brackets)
+- Class names and fantasy [the four working names above, game-show roles rather than fantasy classes].
+- Death policy [unchanged: death ends the run; revisit in M5].
+- Currency persistence [credits carry over between floors and are spent only in the intermission shop].
+- Loot-box tone [satirical but fair: odds always shown, no pity timers, no real-money anything].

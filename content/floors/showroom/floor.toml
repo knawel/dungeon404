@@ -10,7 +10,7 @@
 
 name = "Sponsor Showroom"
 exit_pass = "vip_wristband"
-genesis_items = ["ration_bar", "first_aid_kit", "foam_finger"]
+genesis_items = ["ration_bar", "first_aid_kit", "foam_finger", "crowd_baton", "branded_vest", "lucky_lanyard"]
 enemy_spawn = "vault"
 enemy = "promo_drone"
 reward_budget = 100

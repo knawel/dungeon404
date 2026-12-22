@@ -46,6 +46,8 @@ pub fn outcome_note(outcome: &NarrativeOutcome) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ItemAction {
     Use,
+    /// Wear a piece of gear, or take it off if it is worn.
+    Equip,
     Drop,
     Give,
 }
@@ -367,9 +369,10 @@ impl App {
             },
             KeyCode::Char('g') | KeyCode::Char(',') => PlayerCommand::PickUp,
             KeyCode::Char('>') => PlayerCommand::Descend,
-            KeyCode::Char(c @ ('u' | 'd' | 'v')) => {
+            KeyCode::Char(c @ ('u' | 'e' | 'd' | 'v')) => {
                 let action = match c {
                     'u' => ItemAction::Use,
+                    'e' => ItemAction::Equip,
                     'd' => ItemAction::Drop,
                     _ => ItemAction::Give,
                 };
@@ -399,6 +402,13 @@ impl App {
         };
         Some(match action {
             ItemAction::Use => PlayerCommand::Use { item },
+            ItemAction::Equip => {
+                if self.session.world().item(item).is_some_and(|i| i.equipped) {
+                    PlayerCommand::Unequip { item }
+                } else {
+                    PlayerCommand::Equip { item }
+                }
+            }
             ItemAction::Drop => PlayerCommand::Drop { item },
             ItemAction::Give => match self.talk_target() {
                 Some(to) => PlayerCommand::Give { item, to },
@@ -556,7 +566,7 @@ impl App {
         } else if self.session.world().player().is_defeated() {
             "You were defeated. Press q to quit.".to_owned()
         } else {
-            "move hjkl/arrows · t talk · g pick up · u/d/v use/drop/give · > exit · . wait · q quit"
+            "move hjkl/arrows · t talk · g pick up · u/e/d/v use/wear/drop/give · > exit · . wait · q quit"
                 .to_owned()
         };
         frame.render_widget(
@@ -598,6 +608,13 @@ impl App {
                 world.revision()
             )),
             Line::from(format!("XP {}", p.xp)),
+            {
+                let s = world.player_stats();
+                Line::from(format!(
+                    "Attack +{}  Armor {}  Damage d{}",
+                    s.attack_bonus, s.armor, s.damage_die
+                ))
+            },
             Line::from(format!(
                 "Floor {}/{}",
                 world.floor_index() + 1,
@@ -615,7 +632,8 @@ impl App {
             ));
             for (n, item) in (1..).zip(inventory) {
                 let name = content::item_template(&item.template).map_or("?", |t| t.name.as_str());
-                lines.push(Line::from(format!("{n} {name}")));
+                let worn = if item.equipped { " (worn)" } else { "" };
+                lines.push(Line::from(format!("{n} {name}{worn}")));
             }
             lines.push(Line::from(""));
         }

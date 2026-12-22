@@ -554,11 +554,24 @@ impl Catalog {
             }
         }
         for t in &self.items {
-            if let ItemKind::Consumable { heal: 0 } = t.kind {
-                return Err(ContentError::Invalid(format!(
-                    "item {}: a consumable must heal",
-                    t.key
-                )));
+            let bad = |why: &str| Err(ContentError::Invalid(format!("item {}: {why}", t.key)));
+            match t.kind {
+                ItemKind::Consumable { heal: 0 } => return bad("a consumable must heal"),
+                ItemKind::Weapon { die, attack } => {
+                    if ![4, 6, 8, 10, 12].contains(&die) || attack > 2 {
+                        return bad("a weapon has die 4|6|8|10|12 and attack 0..2");
+                    }
+                }
+                ItemKind::Armor { armor } if !(1..=3).contains(&armor) => {
+                    return bad("armor gives 1..3");
+                }
+                ItemKind::Trinket { attack, armor } if attack + armor != 1 => {
+                    return bad("a trinket gives exactly one bonus point");
+                }
+                _ => {}
+            }
+            if t.quest_target && t.kind.slot().is_some() {
+                return bad("gear cannot be a quest target");
             }
         }
         let p = &self.rules.player;
@@ -874,7 +887,7 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 15);
+        assert_eq!(c.items.len(), 20);
         assert_eq!(c.factions.len(), 2);
         assert_eq!(c.floors.len(), FLOOR_COUNT);
         assert_eq!(c.floors[0].def.cast.len(), 5);
@@ -1010,6 +1023,32 @@ mod tests {
         let r = floor_with(
             "short_goal = \"Recover her audit ledger before anyone else reads it.\"\n",
             "",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+    }
+
+    #[test]
+    fn gear_is_bounded() {
+        let items = |from: &str, to: &str| {
+            assert!(EMBEDDED.items.contains(from), "{from}");
+            with(|s| s.items = leak(EMBEDDED.items.replacen(from, to, 1)))
+        };
+        for (from, to) in [
+            ("{ die = 8 }", "{ die = 7 }"),
+            ("{ die = 6, attack = 1 }", "{ die = 6, attack = 3 }"),
+            ("{ armor = 2 }", "{ armor = 4 }"),
+            (
+                "{ trinket = { attack = 1 } }",
+                "{ trinket = { attack = 1, armor = 1 } }",
+            ),
+            ("{ trinket = { attack = 1 } }", "{ trinket = {} }"),
+        ] {
+            let r = items(from, to);
+            assert!(is_invalid(&r), "{to}: {r:?}");
+        }
+        let r = items(
+            "kind = { armor = { armor = 1 } }",
+            "kind = { armor = { armor = 1 } }\nquest_target = true",
         );
         assert!(is_invalid(&r), "{r:?}");
     }

@@ -47,6 +47,10 @@ pub enum DomainError {
     NotCarried(ItemId),
     #[error("that cannot be used")]
     NotUsable,
+    #[error("that is not something you can wear")]
+    NotEquippable,
+    #[error("you are not wearing that")]
+    NotEquipped,
     #[error("you are not standing on the exit")]
     NotOnExit,
     #[error("the checkpoint scanner refuses you: {0}")]
