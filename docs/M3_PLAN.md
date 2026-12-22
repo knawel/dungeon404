@@ -46,6 +46,15 @@ Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch wi
   - **End-of-demo screen:** the TUI shows a summary after the last floor (floors cleared, turns, XP, tasks, bosses switched off, people talked to); `demo` prints the same.
   - `CONTENT_VERSION = campaign-m3.2`; fixture regenerated (498 entries).
   - New tests: the default leaves Prisk and Pike behind; the report route (Prisk's tip unlocks the host's secret node, Pike's gift); the keep-secret route; the summary of a fresh campaign.
+- Slice 3: done (all four checks green, 122 tests plus 1 ignored). `report::FloorReport` (`World::floor_report()`, `REPORT_VERSION = 1`) is a pure function of the world, documented in docs/NARRATIVE.md. It covers:
+  - this floor's quests with status;
+  - every authored character met so far: on the floor or not, alive, hostile or dead, talked to, regard and its change this floor, memories, helped or let down;
+  - all flags, and those new this floor;
+  - secrets by key and whether the player knows them (never their text);
+  - carried items with their kind, and the boss's fate and modifier;
+  - habit counters, and tags from fixed rules.
+
+  `FloorReport::hash()` (FNV-1a over canonical JSON) is the staleness key for slice 6. The counters and the floor-start baseline (regard, flags, turn) live in a `FloorLog` in the world. It is updated as events are applied, so replay rebuilds it, and reset when a floor is built. `RULESET_VERSION = 4`, and the fixture was regenerated. Tests in `domain/tests/report.rs`: a fresh floor, purity and hash, the report-Prisk run, the keep-secret run (different statuses, flags, memories, regard changes and hashes), and the report after entering floor 2. The route helpers moved to `tests/common`. Achievements and faction standing are not reported yet, because they do not exist.
 
 ## Open questions (defaults in brackets)
 - Floor 2 theme and boss [a new authored floor, "Sponsor Showroom": loot-box and sponsor satire, with a new boss].

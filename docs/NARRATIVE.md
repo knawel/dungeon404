@@ -38,6 +38,26 @@ When the player exits, Rust builds a factual report from the journal. It is the 
 
 The report contains facts only, no prose interpretation.
 
+Implemented in M3 slice 3 as `dungeon404_domain::report::FloorReport` (`World::floor_report()`, `REPORT_VERSION = 1`). It is a pure function of the world, so it can be built at any moment (a provisional report for the prefetch, the final one at the exit), and `FloorReport::hash()` identifies it for the staleness check. It contains:
+- the floor key and index, whether the player has left, and the turns spent on it;
+- the player's HP and XP;
+- this floor's authored quests with their status (`None` when never placed);
+- every authored character met in the campaign, in content order:
+  - whether they are on this floor;
+  - alive, hostile or dead;
+  - whether the player ever talked to them;
+  - their regard for the player and its change on this floor;
+  - their memories of the player;
+  - whether the player completed (`helped`) or failed (`let_down`) a quest of theirs;
+- all flags, and the flags new on this floor;
+- authored secrets by key, with their subject and whether the player knows them (never the statement);
+- carried item templates with their kind;
+- the boss: defeated, and the modifier it was built with;
+- habit counters for the floor (attacks, kills, hostiles left standing, damage taken, items picked up and used, conversations, dialogue choices);
+- tags derived by fixed rules (`brawler`, `avoider`, `sociable`, `loner`, `collector`, `battered`, `snoop`, `completionist`).
+
+The counters live in the world's `FloorLog`. They are updated as events are applied, so replay rebuilds them, and they are reset when a floor is built. The log also keeps each character's regard and the flags as they were at the start of the floor. Not yet in the report: achievements and faction standing, which do not exist yet.
+
 ## Floor adjustment
 The provider returns a typed adjustment: a value for some or all knobs of the next floor, text for text slots and a short recap. Rust validates domains, references, lengths, reward budgets, main-path reachability and consistency with committed events (a dead NPC cannot be present). Invalid adjustments get one repair attempt; otherwise the fallback adjuster runs. Accepted adjustments are committed atomically before the next floor is revealed, with their source (model or fallback), model, prompt and schema version.
 

@@ -21,6 +21,7 @@ use crate::item::{Inscription, Item, ItemKind, ItemLocation};
 use crate::knowledge::{Fact, Party, Provenance, Relationship, Visibility};
 use crate::map::{Affordance, Map, Tile};
 use crate::quest::{Quest, QuestPrimitive, QuestStatus};
+use crate::report::{FloorLog, FloorReport};
 use crate::rng::{RngStream, StreamKind};
 
 /// Narrative limits enforced by the engine regardless of what the
@@ -117,6 +118,9 @@ pub struct World {
     retired_item_id: u32,
     #[serde(default)]
     campaign_completed: bool,
+    /// What happened on the current floor so far, for the floor report.
+    #[serde(default)]
+    floor_log: FloorLog,
 }
 
 impl World {
@@ -166,7 +170,10 @@ impl World {
                 .place_floor_basics(&fc.def)
                 .and_then(|()| tx.author_floor(fc))
             {
-                Ok(()) => return Ok((world, attempt)),
+                Ok(()) => {
+                    world.floor_log = FloorLog::begin(&world);
+                    return Ok((world, attempt));
+                }
                 Err(e) => {
                     rng_map = world.rng_map;
                     last = Some(e);
@@ -253,6 +260,7 @@ impl World {
             floor: 0,
             departed: BTreeMap::new(),
             retired_item_id: 0,
+            floor_log: FloorLog::default(),
             campaign_completed: false,
         }
     }
@@ -374,6 +382,21 @@ impl World {
     }
     pub fn floor_index(&self) -> usize {
         usize::from(self.floor)
+    }
+
+    /// The current floor's index as journaled (campaign order).
+    pub fn floor_number(&self) -> u8 {
+        self.floor
+    }
+
+    /// Counters for the current floor (see [`FloorReport`]).
+    pub fn floor_log(&self) -> &FloorLog {
+        &self.floor_log
+    }
+
+    /// The report on the current floor as it stands now.
+    pub fn floor_report(&self) -> FloorReport {
+        FloorReport::of(self)
     }
     /// The authored content of the current floor.
     pub fn floor_content(&self) -> &'static FloorContent {
@@ -541,6 +564,7 @@ impl World {
     // ----- event application (private) -------------------------------------
 
     fn apply(&mut self, event: &DomainEvent) -> Result<(), DomainError> {
+        self.floor_log.record(event);
         match event {
             DomainEvent::PlayerMoved { to, .. } => self.player.position = *to,
             DomainEvent::ConversationStarted { with } => {
@@ -1454,7 +1478,9 @@ impl Tx<'_> {
             source: entry.source.clone(),
         })?;
         self.place_floor_basics(&fc.def)?;
-        self.author_floor(fc)
+        self.author_floor(fc)?;
+        self.world.floor_log = FloorLog::begin(self.world);
+        Ok(())
     }
 
     /// The floor's generic enemy, its exit pass and its loose items, placed

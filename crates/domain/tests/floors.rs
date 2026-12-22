@@ -4,7 +4,7 @@ use dungeon404_domain::content::{self, KnobSet};
 use dungeon404_domain::*;
 
 mod common;
-use common::{finish_floor, finished_floor_one, say, talk_to};
+use common::{finish_floor, finished_floor_one, kept_prisks_secret, reported_prisk, say, talk_to};
 
 fn enter(w: &mut World, knobs: KnobSet) -> Result<Committed, DomainError> {
     let floor = w.next_floor().expect("a next floor").key.clone();
@@ -243,51 +243,6 @@ fn knob_values_shape_the_next_floor() {
 }
 
 // ------------------------------------------------- floor-1 callbacks ---
-
-/// Walk to the first floor item of `template` and pick it up.
-fn fetch(w: &mut World, template: &str) -> ItemId {
-    let find = |w: &World| {
-        w.items().find_map(|i| match i.location {
-            ItemLocation::Floor { at } if i.template == template => Some((i.id, at)),
-            _ => None,
-        })
-    };
-    let (id, _) = find(w).unwrap_or_else(|| panic!("no {template} on the floor"));
-    assert!(common::fight_to(w, |w| find(w).map(|(_, at)| at), false));
-    w.execute(&Command::Player(PlayerCommand::PickUp))
-        .expect("pick up");
-    id
-}
-
-/// Floor 1 up to the moment of choice: the ledger quest started, the memo
-/// read (the player knows Prisk's secret) and the ledger in hand.
-fn holding_the_ledger(w: &mut World) {
-    talk_to(w, "clerk");
-    say(w, "What kind of favour?");
-    say(w, "Fine.");
-    let memo = fetch(w, "memo");
-    w.execute(&Command::Player(PlayerCommand::Use { item: memo }))
-        .expect("read the memo");
-    fetch(w, "audit_ledger");
-}
-
-fn reported_prisk() -> World {
-    finished_floor_one(25, |w| {
-        holding_the_ledger(w);
-        talk_to(w, "guard");
-        say(w, "Prisk marked living contestants");
-        assert!(w.has_flag("prisk_reported"));
-    })
-}
-
-fn kept_prisks_secret() -> World {
-    finished_floor_one(25, |w| {
-        holding_the_ledger(w);
-        talk_to(w, "clerk");
-        say(w, "Here's your ledger. Your secret stays with me.");
-        assert!(w.has_flag("kept_prisk_secret"));
-    })
-}
 
 fn with_prisk_and_pike() -> KnobSet {
     let mut knobs = KnobSet::defaults();

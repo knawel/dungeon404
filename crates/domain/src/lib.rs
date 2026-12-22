@@ -22,6 +22,7 @@ pub mod knowledge;
 pub mod map;
 pub mod mapgen;
 pub mod quest;
+pub mod report;
 pub mod rng;
 pub mod world;
 
@@ -43,8 +44,9 @@ pub use ids::{
 pub use item::{Inscription, Item, ItemKind, ItemLocation};
 pub use knowledge::{Fact, Party, Provenance, Relationship, Visibility};
 pub use quest::{Quest, QuestPrimitive, QuestStatus, RewardTier};
+pub use report::{FloorReport, ReportHash};
 pub use world::{Committed, Faction, Player, World};
 
 /// Version of the rules implemented by this crate. Recorded in every campaign;
 /// a replay with a different ruleset version must be treated as a migration.
-pub const RULESET_VERSION: u32 = 3;
+pub const RULESET_VERSION: u32 = 4;
