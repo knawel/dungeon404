@@ -1,0 +1,496 @@
+# The finale. When the last floor is left, the game shows exactly one
+# ending (its `how` line goes after the first paragraph), then one entry for
+# each person the player met, then the player's own lines and the sign-off.
+# Everything is chosen by rules from committed facts; no model is involved.
+#
+# In every list below the first entry whose conditions all hold is used.
+#   endings = [...]   only with one of these endings (left out: any)
+#   when = [...]      dialogue conditions (floors/intake/dialogue.toml);
+#                     `remembers` is about the person of the epilogue
+# A person's last entry has no `when`, so nobody met is ever left out. The
+# floor 2 and 3 bosses have an entry only if they were talked down.
+
+# ------------------------------------------------------------- endings ---
+
+[[ending]]
+key = "settled"
+title = "Terms and Conditions"
+when = [{ flag = "settled" }]
+text = [
+    "The door closes by itself, as promised. There is a car. There is an envelope, and the amount in it is correct.",
+    "You are free, funded, and never mentioned again. For the first few weeks you keep reaching for a pocket that used to have soup in it.",
+    "In the spring there is a trailer. Season twelve. New faces, one of them laughing. You could tell them about a form, and a woman with a bell. You signed something that says you never met her.",
+]
+sign_off = "\"And whatever became of last season's finalist? They did very well, viewers. They did very well.\""
+
+[[ending.how]]
+when = [{ flag = "left_by_settlement" }]
+text = "Administrator Thole held the door for you. He has very good manners. He was already looking past you, at the next name on his list."
+
+[[ending.how]]
+text = "You sold the form, and then you killed the man you had sold it to. Counsel called it 'an unusual reading of clause six'. The acquirer had a new Administrator at the Bench before the floor was dry. The settlement still stood. It was a very good settlement."
+
+[[ending]]
+key = "everyone"
+title = "No Longer at This Address"
+when = [{ flag = "objected_for_all" }]
+text = [
+    "The appeal is allowed. Never served, never lawful: eleven seasons, struck out, in black ink. On every floor at once, the doors stop checking who you are.",
+    "People come up the stairs for two days. Some of them were in the 'processed' column. They walk out through the turnstile, the gate and the gallery, blinking, asking what year it is, and somebody at the top has soup.",
+    "Nobody owns the Earth. It turns out that this is a great deal of work. There are meetings. The meetings are terrible, and anybody may come.",
+]
+sign_off = "\"We apologise for the loss of your programme. Normal life will resume as soon as somebody remembers how it goes.\""
+
+[[ending.how]]
+when = [{ flag = "administrator_conceded" }]
+text = "Thole signed it himself. It took him three tries to remember how to write his name without 'Interim' in front of it."
+
+[[ending.how]]
+text = "With the Administrator dead, the rules pass the Bench to the senior officer present. There was one. She rang the bell first, because it was that kind of occasion, and then she read every word of your form aloud."
+
+[[ending]]
+key = "collective"
+title = "Under New Management"
+when = [{ flag = "objected_for_collective" }]
+text = [
+    "The appeal is allowed, for the four hundred names on the list. By morning the Maintenance Collective holds the keys, the pipes and the lights, and the first thing it does is turn off the traps. It takes a day. Nobody had ever written down where they all were.",
+    "Shifts end. Doors open when you push them. The contestants go home by the front, with a packed lunch and a leaflet about their rights.",
+    "The rest of the planet is still, on paper, somebody's property. The Collective has the paper. It is a good set of people to have it. You hope it always will be.",
+]
+sign_off = "\"This channel is now a maintenance channel. Tonight: valves. Tomorrow, by popular demand: more valves.\""
+
+[[ending.how]]
+when = [{ flag = "administrator_conceded" }]
+text = "Thole signed, and gave Ines Halloran his pen. She checked that it worked before she let him leave."
+
+[[ending.how]]
+text = "With Thole dead there was nobody left to sign for the house. Forty people with wrenches waited very politely until somebody was found. It was Counsel. He signed everything."
+
+[[ending]]
+key = "audience"
+title = "The Viewers at Home"
+when = [{ flag = "objected_for_audience" }]
+text = [
+    "The appeal is allowed, and the question goes to everybody watching: should this stop? The lines are open for a week. It is the longest week in the history of television.",
+    "They vote to stop. It is close. It is closer than the shark floor. Forty-eight people in every hundred wanted to see what happened next, and they will be standing behind you in shops for the rest of your life.",
+    "The dungeon goes dark, floor by floor, live. Then people look up from their screens at the ones sitting next to them, who had also been asked, and somebody says: 'What did you put?'",
+]
+sign_off = "\"Thank you for voting. Your vote counted. We did check. We were as surprised as you are.\""
+
+[[ending.how]]
+when = [{ flag = "administrator_conceded" }]
+text = "Thole read the question out himself, since he was standing there. He asked whether he was allowed to vote. He was. He has never said which way."
+
+[[ending.how]]
+text = "The last thing they had seen was you, standing over the Administrator, out of breath. Pollsters still argue about which way that pushed the vote."
+
+[[ending]]
+key = "nothing"
+title = "Season Twelve"
+text = [
+    "You walk out. It is raining, and nobody stops you. You beat the final floor of the most-watched show in the world, and it turns out that the prize for that is the pavement.",
+    "Behind you the lights stay on. There was a form. It had one line on it, and it is still blank, in a department that does not exist.",
+    "Auditions for season twelve open on Monday. They use your picture on the poster.",
+]
+sign_off = "\"What a final! What a finalist! And if you think YOU could do better, viewers, applications are, as always, not required.\""
+
+[[ending.how]]
+when = [{ flag = "administrator_conceded" }]
+text = "Thole opened the door, as he had said he would. 'I did wait,' he told you, on the way past. He sounded sorry. By morning he had renewed himself for thirty days."
+
+[[ending.how]]
+text = "They appointed a new Administrator within the hour. Interim. Thirty days, or until the position is confirmed."
+
+# ------------------------------------------------------------ epilogue ---
+
+[[epilogue]]
+character = "competitor"
+
+[[epilogue.entry]]
+when = [{ dead = "competitor" }]
+text = "Dani Ferreira never reached the final they had planned for her. The sponsors lost everything they had bet. You think about that, and it does not help."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "dani_off_script" }]
+text = "Dani Ferreira's goodbye to the fans ran four minutes over. It named every sponsor in the book, with odds. Her documentary about not making documentaries has been in production ever since. She says you're in it. She says you look awful."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "dani_in_the_dark" }]
+text = "Dani Ferreira was standing on her mark when everything stopped. She found the betting book herself, a month later, in a box of evidence. She sent you one line: 'You blinked.' Then, a week after that: 'Coffee?'"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Dani Ferreira walked out with the best lighting anybody ever left a dungeon in. She never did find out why all those doors had opened for her. She has started knocking on them, to be sure."
+
+[[epilogue.entry]]
+when = [{ flag = "dani_off_script" }]
+text = "Dani Ferreira stepped off her mark in the middle of her own farewell, said a word you cannot say on television, and walked out through the kitchens. The sponsors want their money back. She sends them postcards."
+
+[[epilogue.entry]]
+when = [{ flag = "dani_in_the_dark" }]
+text = "Dani Ferreira stood on her mark, with the little drain in it, and thanked the fans. It was the highest-rated goodbye of all eleven seasons. You had told her she was the favourite. It was even true."
+
+[[epilogue.entry]]
+text = "Dani Ferreira's farewell went out exactly as scripted. She had asked you once why the doors kept opening for her, or she had meant to. The tribute was very tasteful. It had a sponsor."
+
+[[epilogue]]
+character = "clerk"
+
+[[epilogue.entry]]
+when = [{ dead = "clerk" }]
+text = "Wendeline Prisk's file was closed in the depot, in grey ink, by somebody who spelt her name wrong. She would have minded that more than anything."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "prisk_sworn" }]
+text = "Wendeline Prisk read out all two hundred and six names, and stopped, a little, in the middle. She has a new job now, finding the families. She does it in black ink, and she signs every letter herself. It has a window."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "prisk_against_you" }]
+text = "Wendeline Prisk got her desk back, with the window that faces a wall. Then there was nobody left to sit at it for. She posted the ledger to the newspapers, unsigned. Everyone knew. Nobody else uses four pens."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "prisk_reported" }]
+text = "Wendeline Prisk stood trial, on the evidence of one audit ledger. She corrected the prosecutor's arithmetic twice, both times against herself. She writes to you. She has a very productive day, she says, about once a week."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "kept_prisk_secret" }]
+text = "Wendeline Prisk kept the ledger in a drawer for a year. You had promised not to tell, and you never did. In the end she told. She says it was the quiet that did it."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Wendeline Prisk had her pension plan recognised at last. It came to eleven seasons of hope, payable monthly. Some nights she takes out a ledger and does not open it."
+
+[[epilogue.entry]]
+when = [{ flag = "prisk_sworn" }]
+text = "Wendeline Prisk read out all two hundred and six names. It went into the record, and the record went into a drawer. She knows which drawer. She has started leaving it open."
+
+[[epilogue.entry]]
+when = [{ flag = "prisk_against_you" }]
+text = "Wendeline Prisk is back at Intake, at the good desk. The window faces a wall. She meets her quota. She has stopped using the green ink."
+
+[[epilogue.entry]]
+text = "Wendeline Prisk still works for the dungeon. The forms have changed colour. The 'out' column has not. Have a productive day, says the sign she had made, and she has stopped reading it."
+
+[[epilogue]]
+character = "technician"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "oskar_knows" }]
+text = "Oskar Vell opened the main line all the way for the first time in nine seasons, and stood listening to it run. Then he put the kettle on, and got out two cups, and went to find Ines."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "covered_for_ines" }]
+text = "Oskar Vell and Ines Halloran wrote the training manual together. Lesson one is reading a gauge. Lesson two is telling somebody what it says. He wrote the second one himself."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Oskar Vell went through the building fixing every door that had ever eaten anybody. When he had finished he sat on the front step for an hour. 'Dry,' he said, to nobody in particular."
+
+[[epilogue.entry]]
+when = [{ flag = "oskar_sworn" }]
+text = "Oskar Vell took his readings to the Bench in a clean shirt. They were noted. He's back below, bleeding the line by hand. He still writes the numbers down. Somebody might want them."
+
+[[epilogue.entry]]
+text = "Oskar Vell is still down there, keeping the lights on for season twelve. He'd tell you it's like a pipe. He'd be right."
+
+[[epilogue]]
+character = "steward"
+
+[[epilogue.entry]]
+endings = ["collective"]
+when = [{ remembers = "asked_about_everyone" }]
+text = "Ines Halloran runs the place, and hates it, and is very good at it. Every evening she adds a few more names to the list that began with her own street. She's into the next town now. She says it's your fault."
+
+[[epilogue.entry]]
+endings = ["collective"]
+text = "Ines Halloran runs the place. She got everything on the wall, and took the wall down. Last week somebody handed her a grievance form with her own name on it. She has framed it. She has not answered it yet."
+
+[[epilogue.entry]]
+endings = ["everyone", "audience"]
+when = [{ flag = "notice_to_collective" }]
+text = "Ines Halloran had the notice in her jacket and you put somebody else's name on the form. She swore for a minute and a half, then stood up at the Bench and backed it. Her members have never let her forget either half."
+
+[[epilogue.entry]]
+endings = ["everyone", "audience"]
+text = "Ines Halloran won shifts that end, doors that don't bite and a signature on every safety report, and then found she had nobody left to argue with. She has gone into local government. They are frightened of her already."
+
+[[epilogue.entry]]
+when = [{ flag = "ines_at_the_door" }]
+text = "Ines Halloran's forty people stood in the corridor until the sandwiches ran out. Then she walked them back down, all of them, and counted them at every landing. The strike begins on Monday. You are not in the newsletter."
+
+[[epilogue.entry]]
+text = "Ines Halloran has filed this season's grievances with last season's. Next season, she says, they'll be worth more."
+
+[[epilogue]]
+character = "postmaster"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "ottilie_sworn" }]
+text = "Ottilie Marsh told the Bench 'no such address', exactly as it was written, and then gave them ours, slowly. She has retired. Her shelf is empty. People keep writing to her, and she answers every one by return."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "notice_certified" }]
+text = "Ottilie Marsh's stamp was exhibit one. She came to see it in its glass case, and told the museum the card beside it was in the wrong place, and moved it. Everything else on her shelf has been delivered now."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Ottilie Marsh had the last of the dead letters sent out by hand. Hers was the only department that closed because it had finished."
+
+[[epilogue.entry]]
+when = [{ flag = "notice_certified" }]
+text = "Ottilie Marsh's certified copy is in a drawer, stamped, dated and perfectly correct. She asks each new contestant whether they are going up. She has not stopped listening to the pipes."
+
+[[epilogue.entry]]
+text = "Ottilie Marsh still says good morning to the main line. Nothing answers now. She misses it, she says, which is silly, because it only ever had one thing to say."
+
+[[epilogue]]
+character = "unboxer"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ remembers = "met_below" }]
+text = "Ruben Achter delivered the birthday card nine years late. The boy it was for is nineteen. He cried, and so did Ruben, and there was cake. It was in a box. The box was full."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Ruben Achter has a small shop that wraps presents. He will only wrap things he has seen with his own eyes. People travel for it."
+
+[[epilogue.entry]]
+when = [{ remembers = "met_below" }]
+text = "Ruben Achter still opens the post, below. Yesterday: a glove, a photograph, a letter for you with no return address. He's keeping it safe. It weighs something."
+
+[[epilogue.entry]]
+text = "Ruben Achter opened his eleven-thousandth box on the first day of season twelve. With enthusiasm, on camera. It weighed nothing."
+
+[[epilogue]]
+character = "host"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "feed_is_live" }]
+text = "Bettina Gloss held the shot. They told her to cut eleven times, and she had a sudden and very glamorous problem with her earpiece. It is the only thing she has ever made that she watches again. She still calls everyone darling. She has started to mean some of them."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "gloss_exposed" }]
+text = "Bettina Gloss went through the depot, after, and opened every box there was. Eleven thousand of them, all empty, on camera, without a word. It took nine days. She refunds people personally. It's surprisingly good television."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "kept_gloss_secret" }]
+text = "Bettina Gloss hosts a quiz now, with small prizes. You are the only viewer who knows why she lifts each one up, before the show, to feel the weight of it."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Bettina Gloss hosted the last seven minutes of the show without knowing they were the last. She has asked for the tape. She wants to see her own face when she found out."
+
+[[epilogue.entry]]
+when = [{ flag = "feed_is_live" }]
+text = "Bettina Gloss got her live final, and nothing happened in it that the lawyers would have cut. She smiled down the lens until the light went off, and for some time after."
+
+[[epilogue.entry]]
+text = "Bettina Gloss has been renewed for season twelve. They've spelt her name right on the turnstile this time. She had to look at it for quite a while before she knew whose it was."
+
+[[epilogue]]
+character = "inspector"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "twill_on_cue" }]
+text = "Cosmo Twill hit his cue and did not faint until the credits. Critics called it 'forty seconds of a man being brave with no music'. His mother has it on tape. She says he looks thin."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "inspection_signed" }]
+text = "Cosmo Twill is a safety inspector. An actual one, with a licence and a sensible hat. He has closed three playgrounds and a cathedral. He has never been happier, or less popular."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Cosmo Twill finished 'Brave Little Pipes'. He cut it from eight parts to one, and then took himself out of it. It's mostly people having lunch. It's wonderful."
+
+[[epilogue.entry]]
+when = [{ flag = "notice_to_broadcast" }]
+text = "The Broadcast Office has finally read Cosmo Twill's notice, and is very excited about it for season thirteen, as a musical. When his mother rings, he tells her it's complicated."
+
+[[epilogue.entry]]
+text = "Cosmo Twill was promoted for his documentary about brave little workers. It won an award for lighting. He keeps the award where he can't see it."
+
+[[epilogue]]
+character = "guard"
+
+[[epilogue.entry]]
+when = [{ dead = "guard" }]
+text = "Holloway Pike's tenth transfer request arrived the week after you left Intake. It had been approved."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "pike_sworn" }]
+text = "Holloway Pike read the whole book of regulations into the record, officially, and then shut it. He guards a library now. It's very quiet. Once a day he breaks the first rule on the wall, and says good morning to everyone."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ quest_completed = "transfer" }]
+text = "Holloway Pike got somewhere quiet to guard: a library, with a bench outside for his lunch. The box says LUNCH. Unofficially, it has your name on the inside of the lid."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Holloway Pike stood at his post for two days after it stopped being a post, in case there was a regulation about that. Then he went and applied to a library. He is on the shortlist. It's a list of one."
+
+[[epilogue.entry]]
+when = [{ quest_completed = "transfer" }]
+text = "Holloway Pike has a quiet posting, and intends to keep it. Regulation six. Now and then he takes out his whistle, looks at it, and puts it away again."
+
+[[epilogue.entry]]
+when = [{ remembers = "met_below" }]
+text = "Holloway Pike still guards the Dead Letter Office. It is quiet there, and he likes that, mostly. Some nights he would give a good deal for one knock."
+
+[[epilogue.entry]]
+text = "Holloway Pike has submitted transfer request number ten. They lost it."
+
+[[epilogue]]
+character = "broker"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "felix_tore_contract" }]
+text = "Felix Arbogast has taken thirty-one laminated cards out of his wallet and is visiting the families, one by one. He doesn't bring anything to sign. He listens, mostly. It is the first time he has been good at it."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Felix Arbogast is in talent relations for a talent show, with actual talent. Glimmer Cola has asked him never to mention them again. He agreed to it with feeling."
+
+[[epilogue.entry]]
+when = [{ flag = "felix_tore_contract" }]
+text = "Felix Arbogast was let go for tearing up a contract. He says he'd do it again for the noise. He sells umbrellas now. He gives most of them away when it rains."
+
+[[epilogue.entry]]
+when = [{ flag = "glimmer_sponsored" }]
+text = "Felix Arbogast sent you a last care package and an invoice for it. Clause forty lapsed, since you were not memorably killed. Glimmer Cola has kept the rhyme. They'll use it for somebody."
+
+[[epilogue.entry]]
+text = "Felix Arbogast has signed four contestants for season twelve. He has had four new cards laminated. The offer to you still stands. It is contractually unable to sit."
+
+[[epilogue]]
+character = "registrar"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "registrar_attends" }]
+text = "Philippa Oduya saw a ruling go against the house, from the front row, with the sign up on her desk downstairs. BACK SOON, it said. There was a queue when she got back. She cried a bit, and then she rang the bell."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Philippa Oduya's department has been found to exist. There is a plaque. There is a second chair. It's still ten to four in there, but she says that now it feels like plenty of time."
+
+[[epilogue.entry]]
+endings = ["settled"]
+text = "Philippa Oduya kept your file open for thirty days, in case. The rules allow for that. Then she closed it, and wound the clock, and polished the bell, because it was Friday."
+
+[[epilogue.entry]]
+text = "Philippa Oduya has put the chair back out. The Tribunal is open nine to four. There's still one form. If you know anybody who might need it, she'd be so pleased."
+
+[[epilogue]]
+character = "counsel"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ remembers = "asked_file" }]
+text = "Barnaby Stroud-Hale gave evidence for six days, unprompted and without charge, beginning with page one, second line. He was magnificent. He slept in his house that night. He says it has a lovely ceiling."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Barnaby Stroud-Hale retired before anybody asked what he had known. Nobody has asked yet. He goes to the door whenever the bell rings. It has been years. It's always the milk."
+
+[[epilogue.entry]]
+endings = ["settled"]
+text = "Barnaby Stroud-Hale sends you a card each winter. It has no message and no signature, on advice. He is the only person who knows what you did. You are the only person who knows what he did. Neither of you ever writes back."
+
+[[epilogue.entry]]
+text = "Barnaby Stroud-Hale has billed the acquirer for a hundred and thirty-five sheets. He counted the new one himself. Then he went and had a very long lunch."
+
+[[epilogue]]
+character = "mascot"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "fizzwick_on_break" }]
+text = "Fizzwick is still on break. Its union rep has confirmed this in writing. Children visit. Fizzwick waves, very gently, when Fizzwick feels like it."
+
+[[epilogue.entry]]
+when = [{ flag = "fizzwick_on_break" }]
+text = "Fizzwick was replaced for season twelve by Fizzwick Two, which has no off switch. The first one is on break, in a cupboard. Somebody has left the light on for it."
+
+[[epilogue]]
+character = "regulator"
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+when = [{ flag = "regulator_vented" }]
+text = "The Regulator is using up its leave. It has nine hundred days. It spends them by the sea, reading out the tide. NOMINAL, it says. NOMINAL. NOMINAL. NOMINAL."
+
+[[epilogue.entry]]
+when = [{ flag = "regulator_vented" }]
+text = "The Regulator was called back from leave after nine days. SHIFT LENGTH: ONE, it said, and looked at all forty of its gauges, and began to hold it again."
+
+[[epilogue]]
+character = "administrator"
+
+[[epilogue.entry]]
+when = [{ dead = "administrator" }]
+text = "Emeric Thole's lanyard was found on the steps of the Bench. The word on it had worn away completely. They buried it with him. Nobody could say what his job had been before."
+
+[[epilogue.entry]]
+endings = ["everyone", "collective", "audience"]
+text = "Emeric Thole pleaded guilty to everything, courteously, and thanked the usher. He has been given a fixed term. He is said to find it a great relief to know when it ends."
+
+[[epilogue.entry]]
+endings = ["settled"]
+text = "Emeric Thole tells people you did very well. He says it exactly the same way every time."
+
+[[epilogue.entry]]
+text = "Emeric Thole has renewed his appointment for another thirty days. He still keeps a chair free by the door, for whoever is coming to relieve him."
+
+# --------------------------------------------------------------- you ---
+
+# One line for the class you signed on as, whatever the ending.
+[[you]]
+when = [{ class = "brawler" }]
+text = "You have hit things on four floors, two of them load-bearing. People still flinch when you reach for the salt. You've learned to do it slowly."
+
+[[you]]
+when = [{ class = "fixer" }]
+text = "You find it hard to walk past anything broken. Yesterday it was a gate. It wasn't your gate. It works now."
+
+[[you]]
+when = [{ class = "grifter" }]
+text = "You talked your way through four floors of professionals. Nobody has entirely believed you since. You did tell them it was true. That's what gave them doubts."
+
+[[you]]
+when = [{ class = "medic" }]
+text = "You still count the exits, and the bandages, and then the people. In that order. You're working on the order."
+
+[[you]]
+text = "You never did sign on as anything. The form had a box for it. In the box, in somebody's handwriting, it says 'contestant'. You've crossed it out."
+
+# Floors started again after a defeat, most first; `{n}` is the number.
+[[restarts]]
+at_least = 4
+text = "The record shows that you died {n} times. The Registry has asked whether you would like them back."
+
+[[restarts]]
+at_least = 2
+text = "The record shows that you died {n} times. The producers cut those episodes. They said it hurt the pacing."
+
+[[restarts]]
+at_least = 1
+text = "The record shows that you died once. You don't talk about it. You did, however, come back."

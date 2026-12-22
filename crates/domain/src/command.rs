@@ -121,4 +121,6 @@ pub enum Command {
     Player(PlayerCommand),
     Narrative(NarrativeBatch),
     EnterFloor(FloorEntry),
+    /// After a defeat: start the current floor again, as it was entered.
+    RestartFloor,
 }

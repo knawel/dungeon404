@@ -14,6 +14,8 @@ dungeon404 demo [--seed N]                        # headless autopilot plays one
 
 A save from an older supported version (from ruleset 9 on) is backed up and upgraded when `play` opens it; one that cannot be upgraded is left untouched.
 
+After a defeat, `r` starts the current floor again as you entered it; the ending counts how often. The last floor leads to one of five endings and tells you what became of the people you met.
+
 In the TUI: hjkl/arrows move (bump to attack or open doors), `t` talk, `g` pick up, `u`/`d`/`v` + slot number to use/drop/give, `>` leave through the exit (needs the checkpoint pass, and the floor boss must be down), `.` wait, `q` quit. Between floors, the sponsor stand sells gear for credits (`1`–`9`) and gives one free loot box (`o`); `b` reopens it until your first turn. In a conversation, `1`–`9` choose and Esc walks away.
 
 Settings: copy `config.example.toml` to `config.toml`, or pass `--config PATH`. Unknown keys are errors (settings removed in M2 are ignored with a warning). Logs go to the journal's path with a `.log` extension (set the filter with `DUNGEON404_LOG=debug`). They contain request IDs and statuses only: no story text, prompts or keys.

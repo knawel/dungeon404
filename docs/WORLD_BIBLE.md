@@ -22,7 +22,7 @@ Run by the Maintenance Collective. The notice of humanity's acquisition was post
 ## Floor 4: the Appeals Tribunal
 A department that does not exist, and the live season final. The thirty days to object run from service of the notice, which never happened, so the player can still object. Administrator Emeric Thole was appointed for thirty days, eleven seasons ago, and has renewed himself since (`interim_administrator`). Every sponsor bet on day one that Dani Ferreira would reach the final and die there (`sponsor_book`).
 
-The objection is filed in one name, or sold. Slice 4's endings read:
+The objection is filed in one name, or sold. The endings (`content/endings.toml`) read:
 - **Name:** `objected_for_all`, `objected_for_collective`, `objected_for_audience`, `settled`, or none of them (nothing filed). `settled` never occurs with an objection.
 - **How it ended:** `administrator_conceded` (argued down), `left_by_settlement` (he opened the door), or Thole dead. An objection can be filed after he concedes, before the player leaves.
 - **People:** `dani_off_script` (it wins over `dani_in_the_dark`, which stays set after a lie is taken back), `prisk_sworn`, `prisk_against_you`, `ottilie_sworn`, `oskar_sworn`, `pike_sworn`, `ines_at_the_door`, `twill_on_cue`, `feed_is_live`, `felix_tore_contract`, `registrar_attends`.

@@ -72,10 +72,16 @@ fn old_save(path: &Path) -> (CampaignId, Value) {
     let id = s.campaign().id;
     let mut state = serde_json::to_value(s.world()).expect("json");
     drop(s);
-    let player = state["player"].as_object_mut().expect("player");
-    let credits = player.remove("credits").expect("credits");
-    player.insert("coins".into(), credits);
-    state.as_object_mut().expect("object").remove("rng_loot");
+    let age = |state: &mut Value| {
+        let player = state["player"].as_object_mut().expect("player");
+        let credits = player.remove("credits").expect("credits");
+        player.insert("coins".into(), credits);
+        state.as_object_mut().expect("object").remove("rng_loot");
+        state["ruleset_version"] = json!(OLD.0);
+    };
+    age(&mut state);
+    // The recorded start of the floor is a state of the old shape too.
+    age(&mut state["checkpoint"]);
     store_state(path, id, &state);
     let db = open(path);
     let c = db.connection_for_tests();
@@ -176,7 +182,37 @@ fn a_finished_campaign_goes_on_to_the_next_new_floor() {
 fn goes_on(old: &str, version: (u32, &str), floor: &str) {
     let was: Value = serde_json::from_str(old).expect("json");
     assert_eq!(was["campaign_completed"], json!(true));
-    let d = dir(floor);
+    let (d, mut s) = upgraded(old, &was, version, floor);
+    assert!(s.world().is_floor_completed() && !s.world().is_campaign_completed());
+    s.enter_floor_with_fallback().expect("next floor");
+    assert_eq!(s.world().floor_content().key, floor);
+    assert_eq!(json!(s.world().player().xp), was["player"]["xp"]);
+    s.verify_journal().expect("replays");
+    std::fs::remove_dir_all(&d).ok();
+}
+
+/// A campaign finished before there was a finale stays finished and gets
+/// one.
+#[test]
+fn a_campaign_finished_before_the_finale_gets_its_ending() {
+    let old = include_str!("fixtures/finished_r10_m5.2.json");
+    let was: Value = serde_json::from_str(old).expect("json");
+    let (d, s) = upgraded(old, &was, (10, "campaign-m5.2"), "finale");
+    assert!(s.world().is_campaign_completed());
+    let finale = s.world().finale().expect("a finale");
+    assert!(finale.people.len() > 10, "{finale:?}");
+    assert_eq!(finale.restarts, None);
+    std::fs::remove_dir_all(&d).ok();
+}
+
+/// A save holding exactly `old`, opened and upgraded.
+fn upgraded(
+    old: &str,
+    was: &Value,
+    version: (u32, &str),
+    name: &str,
+) -> (PathBuf, GameSession<SqliteJournal>) {
+    let d = dir(name);
     let path = d.join("save.db");
     let mut s = GameSession::new_campaign(open(&path), common::SEED).expect("campaign");
     s.execute_player(PlayerCommand::Wait)
@@ -209,14 +245,9 @@ fn goes_on(old: &str, version: (u32, &str), floor: &str) {
     )
     .expect("snapshot");
 
-    let (mut s, made) = GameSession::open_upgrading(open(&path), id).expect("upgraded");
+    let (s, made) = GameSession::open_upgrading(open(&path), id).expect("upgraded");
     assert_eq!(made.expect("an upgrade").to, current());
-    assert!(s.world().is_floor_completed() && !s.world().is_campaign_completed());
-    s.enter_floor_with_fallback().expect("next floor");
-    assert_eq!(s.world().floor_content().key, floor);
-    assert_eq!(json!(s.world().player().xp), was["player"]["xp"]);
-    s.verify_journal().expect("replays");
-    std::fs::remove_dir_all(&d).ok();
+    (d, s)
 }
 
 #[test]

@@ -122,5 +122,8 @@ Characters remember through journal events: what the player did to them and in f
 ## Pacing
 Floor arc: arrival, complication, escalation, boss, resolution, intermission. Delayed consequences are authored as conditions on later floors that read earlier facts, plus knobs that adaptation can set. Every reveal must be prepared by an earlier clue.
 
+## Finale
+Leaving the last floor shows the finale from `content/endings.toml`, whose header documents the format. One of five endings is chosen by whose name is on the objection (everyone, the Collective, the audience), or because the player settled or filed nothing. Then come one entry for each person the player met, a line for the player's class, a line if floors were started again after a defeat, and the sign-off. Every list is read in order and the first entry that fits is used. Validation requires a last entry that always fits, an entry for every cast member, and only flags, memories and quests that some floor can set. No model is involved, and the same state always gives the same finale.
+
 ## Tone
 Original, energetic game-show satire: a sardonic system announcer, sponsors, loot boxes, absurd achievements, bureaucratic cruelty and occasional sincere moments. Humour reacts to what the player actually did. Keep lines short for a terminal. Do not copy existing characters, catchphrases or plots, and describe the tone in our own words in prompts. Achievements never reveal hidden facts.

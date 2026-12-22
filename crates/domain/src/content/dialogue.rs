@@ -271,7 +271,7 @@ impl StoryKeys {
 }
 
 /// Text shown to the player must fit and be printable.
-fn check_text(owner: &str, text: &str) -> Result<(), ContentError> {
+pub(super) fn check_text(owner: &str, text: &str) -> Result<(), ContentError> {
     if text.trim().is_empty() || text.chars().count() > limits::MAX_LINE {
         return Err(ContentError::Invalid(format!(
             "{owner}: text must be 1..={} characters",
@@ -554,7 +554,7 @@ impl Catalog {
         Ok(())
     }
 
-    fn check_condition<'c>(
+    pub(super) fn check_condition<'c>(
         &self,
         index: usize,
         at: &str,

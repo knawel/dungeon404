@@ -14,6 +14,7 @@ pub mod content;
 pub mod dialogue;
 pub mod error;
 pub mod event;
+pub mod finale;
 pub mod geometry;
 pub mod hash;
 pub mod ids;
@@ -36,6 +37,7 @@ pub use command::{
 pub use dialogue::{CheckOdds, CheckOutcome, Conversation, DialogueOption};
 pub use error::DomainError;
 pub use event::{DomainEvent, EVENT_SCHEMA_VERSION};
+pub use finale::Finale;
 pub use geometry::{Direction, Pos};
 pub use hash::StateHash;
 pub use ids::{
@@ -51,4 +53,4 @@ pub use world::{Committed, Faction, Intermission, Player, PlayerStats, World};
 
 /// Version of the rules implemented by this crate. Recorded in every campaign;
 /// a replay with a different ruleset version must be treated as a migration.
-pub const RULESET_VERSION: u32 = 10;
+pub const RULESET_VERSION: u32 = 11;

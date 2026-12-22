@@ -339,8 +339,13 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             "The exit lets you through. {} complete.",
             world.floor_content().def.name
         ),
-        DomainEvent::CampaignCompleted => {
-            "That was the last floor. You made it out, and the audience is thrilled.".to_owned()
+        DomainEvent::CampaignCompleted => "That was the last floor.".to_owned(),
+        DomainEvent::FloorRestarted { index, .. } => {
+            let name = &content::floor(usize::from(*index))?.def.name;
+            format!(
+                "You start floor {} again: {name}. What you did on it is undone.",
+                u16::from(*index) + 1
+            )
         }
         DomainEvent::QuestExpired { .. } => "An unfinished task expires with the floor.".to_owned(),
         DomainEvent::FloorEntered { index, recap, .. } => {
@@ -469,7 +474,24 @@ pub fn floor_setup(world: &World) -> Vec<String> {
     lines
 }
 
-/// The end-of-demo summary: what the player did over the whole campaign.
+/// The finale of a finished campaign, in the sections it is shown in: the
+/// ending, everyone else, the player, and the summary.
+pub fn finale_sections(world: &World) -> Option<Vec<Vec<String>>> {
+    let f = world.finale()?;
+    let owned = |t: &[&str]| t.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>();
+    let mut you = vec![f.you.to_owned()];
+    you.extend(f.restarts);
+    you.push(f.sign_off.to_owned());
+    let people = f.people.iter().map(|(_, t)| (*t).to_owned()).collect();
+    Some(vec![
+        owned(&f.text),
+        people,
+        you,
+        vec![campaign_summary(world).join("\n")],
+    ])
+}
+
+/// The closing summary: what the player did over the whole campaign.
 /// Mechanical facts only; hidden canon (regard, secrets not learned) stays
 /// hidden.
 pub fn campaign_summary(world: &World) -> Vec<String> {
@@ -499,9 +521,14 @@ pub fn campaign_summary(world: &World) -> Vec<String> {
     let p = world.player();
     vec![
         format!(
-            "You cleared {floors} floor{} in {} turns.",
+            "You cleared {floors} floor{} in {} turns{}.",
             if floors == 1 { "" } else { "s" },
-            world.turn().get()
+            world.turn().get(),
+            match world.restarts() {
+                0 => String::new(),
+                1 => ", starting a floor again once".to_owned(),
+                n => format!(", starting a floor again {n} times"),
+            }
         ),
         format!(
             "XP {}, HP {}/{}, {} credits.",

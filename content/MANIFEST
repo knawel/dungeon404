@@ -1,4 +1,4 @@
-version campaign-m5.2
+version campaign-m5.3
 95657334b8050459  campaign.toml
 9a2b6c4151c55b11  world/factions.toml
 05325016eb42d273  mechanics/rules.toml
@@ -6,6 +6,7 @@ version campaign-m5.2
 b3580b855ca8f6ec  mechanics/items.toml
 b245e4a0c6d164b5  mechanics/classes.toml
 016bbe5e115d0f34  mechanics/skills.toml
+8fa22e1fcdfe11ee  endings.toml
 b0f76e2763804274  floors/intake/floor.toml
 4a0395aa3d5c3a4a  floors/intake/dialogue.toml
 734a78e1efb62784  floors/intake/knobs.toml

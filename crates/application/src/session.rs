@@ -266,6 +266,11 @@ impl<S: JournalStore> GameSession<S> {
         )
     }
 
+    /// After a defeat, start the current floor again as it was entered.
+    pub fn restart_floor(&mut self) -> Result<Committed, AppError> {
+        self.commit(Command::RestartFloor, None)
+    }
+
     /// Enter the next floor as the deterministic fallback adjuster sets it
     /// up from the report on the floor just finished. Returns the commit
     /// and the keys of the rules that fired.
@@ -648,16 +653,24 @@ impl<S: JournalStore> GameSession<S> {
     }
 
     /// Recent committed events, oldest first, for rendering history. Never
-    /// from before an upgrade: those may be in an older format.
+    /// from before an upgrade (those may be in an older format) or before the
+    /// last floor restart (what they refer to was undone).
     pub fn recent_events(&self, max_entries: u64) -> Result<Vec<DomainEvent>, AppError> {
         let after = WorldRevision::new(self.world.revision().get().saturating_sub(max_entries))
             .max(self.base_revision()?);
-        Ok(self
+        let mut events: Vec<DomainEvent> = self
             .store
             .entries_after(self.campaign.id, after)?
             .into_iter()
             .flat_map(|e| e.events)
-            .collect())
+            .collect();
+        if let Some(last) = events
+            .iter()
+            .rposition(|e| matches!(e, DomainEvent::FloorRestarted { .. }))
+        {
+            events.drain(..last);
+        }
+        Ok(events)
     }
 
     fn commit(

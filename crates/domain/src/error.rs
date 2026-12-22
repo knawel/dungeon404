@@ -31,6 +31,10 @@ pub enum DomainError {
     NoSuchOption(u8),
     #[error("the player has been defeated")]
     PlayerDefeated,
+    #[error("only a defeated player can start the floor again")]
+    NotDefeated,
+    #[error("this save has no record of how the floor was entered")]
+    NoCheckpoint,
     #[error("this floor is complete")]
     FloorCompleted,
     #[error("there is no floor to enter now")]

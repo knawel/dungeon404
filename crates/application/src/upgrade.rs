@@ -19,7 +19,8 @@ use crate::journal::{Snapshot, Upgrade, Version};
 pub struct UpgradeStep {
     pub from: (u32, &'static str),
     pub to: (u32, &'static str),
-    /// Edit the state. The version fields are updated afterwards.
+    /// Edit the state. The version fields are updated afterwards. Also run
+    /// on the saved start of the floor.
     pub apply: fn(&mut Value) -> Result<(), String>,
 }
 
@@ -39,7 +40,28 @@ pub const STEPS: &[UpgradeStep] = &[
         to: (10, "campaign-m5.2"),
         apply: reopen_campaign,
     },
+    // The finale and floor restarts. A finished campaign stays finished and
+    // gets its ending. The floor in progress has no recorded start, so it
+    // cannot be started again; the next one can.
+    UpgradeStep {
+        from: (10, "campaign-m5.2"),
+        to: (11, "campaign-m5.3"),
+        apply: |_| Ok(()),
+    },
 ];
+
+/// `f` on the state and on the floor start saved inside it, which is a
+/// whole state too.
+fn on_each_state(
+    state: &mut Value,
+    f: impl Fn(&mut Value) -> Result<(), String>,
+) -> Result<(), String> {
+    f(state)?;
+    match state.get_mut("checkpoint") {
+        Some(start @ Value::Object(_)) => f(start),
+        _ => Ok(()),
+    }
+}
 
 /// A floor was added after the last one: a campaign that had ended there
 /// waits at its exit instead.
@@ -116,7 +138,7 @@ pub fn upgrade(
             break;
         };
         at = version(step.to);
-        (step.apply)(&mut state).map_err(|reason| UpgradeError::Step {
+        on_each_state(&mut state, step.apply).map_err(|reason| UpgradeError::Step {
             to: at.clone(),
             reason,
         })?;
@@ -127,8 +149,12 @@ pub fn upgrade(
             to,
         });
     }
-    state["ruleset_version"] = json!(to.ruleset);
-    state["content_version"] = json!(to.content);
+    on_each_state(&mut state, |s| {
+        s["ruleset_version"] = json!(to.ruleset);
+        s["content_version"] = json!(to.content);
+        Ok(())
+    })
+    .map_err(UpgradeError::Invalid)?;
     let world: World =
         serde_json::from_value(state).map_err(|e| UpgradeError::Invalid(e.to_string()))?;
     if world.revision() != head {

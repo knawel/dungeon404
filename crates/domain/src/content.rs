@@ -7,6 +7,7 @@
 mod catalog;
 mod dialogue;
 mod economy;
+mod endings;
 mod knobs;
 mod rules;
 
@@ -22,6 +23,7 @@ pub use dialogue::{
 pub use economy::{
     AchievementDef, CreditRules, LootBias, LootBoxDef, LootEntry, OfferDef, ShopDef,
 };
+pub use endings::{EndingDef, Endings, EpilogueDef, EpilogueEntry, RestartLine, TextDef};
 pub use knobs::{Disposition, KnobDef, KnobSet, Presence};
 pub use rules::{FallbackAdjustment, ReportCondition, RuleDef};
 
@@ -32,7 +34,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "campaign-m5.2";
+pub const CONTENT_VERSION: &str = "campaign-m5.3";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)

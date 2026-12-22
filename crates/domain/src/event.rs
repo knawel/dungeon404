@@ -253,6 +253,12 @@ pub enum DomainEvent {
         id: CharacterId,
         at: Pos,
     },
+    /// After a defeat, the floor was put back as the player entered it.
+    FloorRestarted {
+        index: u8,
+        /// Restarts in this campaign so far, this one included.
+        restarts: u32,
+    },
     /// The last floor is complete.
     CampaignCompleted,
 }
@@ -315,6 +321,7 @@ impl DomainEvent {
             Self::FloorLeft { .. } => "floor_left",
             Self::FloorEntered { .. } => "floor_entered",
             Self::CharacterReturned { .. } => "character_returned",
+            Self::FloorRestarted { .. } => "floor_restarted",
             Self::CampaignCompleted => "campaign_completed",
         }
     }

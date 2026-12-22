@@ -27,6 +27,11 @@ Same workflow as M4: one slice at a time, all four checks green, straight to `ma
   - **Upgrade:** `campaign-m5.1` to `campaign-m5.2`; finished three-floor campaigns go on to floor 4, tested with a state saved by that build.
   - **Balance** (seeds 1-200 per row, fallback rules, boss always fought): 45-68% finish four floors by class and persona, 60% classless loyal. Of those who reach floor 4, 12-19% fall there for most builds and 27% for the classless whistleblower. Thole's attack went from 4 to 3. The autopilot's win guard went from 70% (two floors) to 45% (four). Slice 5 sets the campaign target.
   - **Tests:** `domain/tests/tribunal.rs` (6). No paid model run was made on the new transition.
+- Slice 4: done (all four checks green). The finale and floor restarts (ADR 0010):
+  - **Endings:** five in `content/endings.toml`, chosen by whose name is on the objection, plus an epilogue for everyone the player met. Text read and approved by the user. A paged screen replaces "End of demo".
+  - **Checked** on 4,000 random end states: each gets exactly one ending, and the game picks the same texts as an independent script.
+  - **Restarts:** after a defeat, `r` starts the floor again as it was entered. Loot and negotiation rolls stay the same; fights are rolled anew.
+  - **Upgrade:** ruleset 10 / `campaign-m5.2` to 11 / `campaign-m5.3`, tested with a finished state saved by that build. A floor already in progress in an older save cannot be started again; the next one can.
 
 ## Slices
 1. **Save migrations.** Today a save from another ruleset or content version is refused.

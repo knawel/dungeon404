@@ -43,6 +43,7 @@ pub struct Sources<'a> {
     pub items: &'a str,
     pub classes: &'a str,
     pub skills: &'a str,
+    pub endings: &'a str,
     /// In campaign order; `campaign.toml` must list the same keys.
     pub floors: [FloorSources<'a>; FLOOR_COUNT],
 }
@@ -71,6 +72,7 @@ pub const EMBEDDED: Sources<'static> = Sources {
     items: include_str!("../../../../content/mechanics/items.toml"),
     classes: include_str!("../../../../content/mechanics/classes.toml"),
     skills: include_str!("../../../../content/mechanics/skills.toml"),
+    endings: include_str!("../../../../content/endings.toml"),
     floors: [
         embedded_floor!("intake"),
         embedded_floor!("showroom"),
@@ -90,6 +92,7 @@ impl<'a> Sources<'a> {
             ("mechanics/items.toml".to_owned(), self.items),
             ("mechanics/classes.toml".to_owned(), self.classes),
             ("mechanics/skills.toml".to_owned(), self.skills),
+            ("endings.toml".to_owned(), self.endings),
         ];
         for f in &self.floors {
             for (name, text) in [
@@ -545,6 +548,8 @@ pub struct Catalog {
     pub classes: Vec<ClassDef>,
     pub skills: Vec<SkillDef>,
     pub rules: Rules,
+    /// The finale: endings and what became of everyone.
+    pub endings: super::Endings,
     /// In campaign order.
     pub floors: Vec<FloorContent>,
 }
@@ -603,6 +608,7 @@ impl Catalog {
             .collect();
         let classes = parse::<ClassFile>("mechanics/classes.toml", src.classes)?.class;
         let skills = parse::<SkillFile>("mechanics/skills.toml", src.skills)?.skill;
+        let endings = parse::<super::Endings>("endings.toml", src.endings)?;
         let mut floors = Vec::with_capacity(src.floors.len());
         for f in &src.floors {
             let path = |name: &str| format!("floors/{}/{name}.toml", f.key);
@@ -628,6 +634,7 @@ impl Catalog {
             classes,
             skills,
             rules,
+            endings,
             floors,
         };
         catalog.tabulate_rewards();
@@ -889,7 +896,7 @@ impl Catalog {
             self.validate_knobs(i)?;
             self.validate_economy(i, &story)?;
         }
-        Ok(())
+        self.validate_endings(&story)
     }
 
     fn validate_floor(&self, index: usize) -> Result<(), ContentError> {
@@ -1231,6 +1238,42 @@ mod tests {
 
     fn unknown(r: &Result<Catalog, ContentError>, what: &str) -> bool {
         matches!(r, Err(ContentError::UnknownRef { kind, .. }) if *kind == what)
+    }
+
+    #[test]
+    fn rejects_broken_endings() {
+        let text = EMBEDDED.endings;
+        let edit = |from: &str, to: &str| {
+            assert!(text.contains(from), "{from}");
+            with(|s| s.endings = leak(text.replacen(from, to, 1)))
+        };
+        let add = |more: &str| with(|s| s.endings = leak(format!("{text}\n{more}\n")));
+        let flag = "{ flag = \"settled\" }";
+        assert!(unknown(&edit(flag, "{ flag = \"nope\" }"), "flag"));
+        // Only an epilogue entry is about a person.
+        assert!(is_invalid(&edit(flag, "{ remembers = \"helper\" }")));
+        // Somebody nobody ever met, or somebody left out.
+        assert!(unknown(
+            &add("[[epilogue]]\ncharacter = \"nobody\"\n[[epilogue.entry]]\ntext = \"x\""),
+            "character"
+        ));
+        let start = text
+            .find("[[epilogue]]\ncharacter = \"broker\"")
+            .expect("broker");
+        let next = text[start + 1..].find("[[epilogue]]").expect("next") + start + 1;
+        let without = format!("{}{}", &text[..start], &text[next..]);
+        assert!(is_invalid(&with(|s| s.endings = leak(without))));
+        // Every list ends in an entry that always fits, and only there.
+        assert!(is_invalid(&add("[[you]]\ntext = \"x\"")));
+        assert!(is_invalid(&add(
+            "[[you]]\nwhen = [{ class = \"medic\" }]\ntext = \"x\""
+        )));
+        assert!(is_invalid(&add("[[restarts]]\nat_least = 1\ntext = \"x\"")));
+        assert!(is_invalid(&edit("at_least = 1", "at_least = 0")));
+        assert!(is_invalid(&edit(
+            "title = \"Season Twelve\"",
+            "title = \"\""
+        )));
     }
 
     #[test]

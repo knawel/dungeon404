@@ -1,7 +1,7 @@
 //! Minimal Ratatui front end. Renders only committed state and events.
 
 use dungeon404_application::presentation::{
-    achievements_of, campaign_summary, describe_all, floor_setup, item_label, sponsor_stand,
+    achievements_of, describe_all, finale_sections, floor_setup, item_label, sponsor_stand,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -89,6 +89,9 @@ struct App {
     intermission: Option<Intermission>,
     /// The sponsor stand is on screen (while the world keeps it open).
     stand: bool,
+    /// The finale page on screen, and how many there were when last drawn.
+    finale_page: usize,
+    finale_pages: usize,
     tick: usize,
     quit: bool,
 }
@@ -115,6 +118,8 @@ pub fn run(
         prefetched_floor: None,
         intermission: None,
         stand: false,
+        finale_page: 0,
+        finale_pages: 0,
         tick: 0,
         quit: false,
     };
@@ -261,7 +266,11 @@ impl App {
     fn event_loop(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         while !self.quit {
             self.poll_worker();
-            terminal.draw(|f| self.draw(f))?;
+            let mut pages = 0;
+            terminal.draw(|f| pages = self.draw(f))?;
+            // A resize may have left fewer pages.
+            self.finale_pages = pages;
+            self.finale_page = self.finale_page.min(pages.saturating_sub(1));
             self.tick = self.tick.wrapping_add(1);
             if event::poll(POLL)?
                 && let Event::Key(key) = event::read()?
@@ -351,6 +360,32 @@ impl App {
                     }
                 }
                 _ => self.status = "The story is still being written. Esc skips it.".into(),
+            }
+            return;
+        }
+        if self.session.world().player().is_defeated() {
+            match code {
+                KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
+                KeyCode::Char('r') if self.session.world().can_restart_floor() => {
+                    self.restart_floor();
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.session.world().is_campaign_completed() {
+            let last = self.finale_pages.saturating_sub(1);
+            match code {
+                KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
+                KeyCode::Enter | KeyCode::Char(' ' | 'l') | KeyCode::Right | KeyCode::PageDown => {
+                    self.finale_page = (self.finale_page + 1).min(last);
+                }
+                KeyCode::Backspace | KeyCode::Char('b' | 'h') | KeyCode::Left | KeyCode::PageUp => {
+                    self.finale_page = self.finale_page.saturating_sub(1);
+                }
+                KeyCode::Char('s') | KeyCode::End => self.finale_page = last,
+                KeyCode::Home => self.finale_page = 0,
+                _ => {}
             }
             return;
         }
@@ -490,6 +525,23 @@ impl App {
         }
     }
 
+    /// Start the floor again after a defeat. An adjustment prefetched for
+    /// the next floor was based on what is now undone.
+    fn restart_floor(&mut self) {
+        self.drop_prefetch("floor restarted");
+        match self.session.restart_floor() {
+            Ok(committed) => {
+                let lines = describe_all(self.session.world(), &committed.events);
+                self.log.clear();
+                self.push(lines);
+                self.item_prompt = None;
+                self.prefetched_floor = None;
+                self.stand = self.session.world().intermission().is_some();
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     /// Ask the provider to adjust the next floor; the answer arrives
     /// through the worker and [`Self::finish_transition`] enters the floor.
     /// A prefetched answer is used if it arrived (and validated now, at the
@@ -599,7 +651,8 @@ impl App {
             .map(|c| c.id)
     }
 
-    fn draw(&self, frame: &mut Frame) {
+    /// Draw everything; returns the number of finale pages (0 before it).
+    fn draw(&self, frame: &mut Frame) -> usize {
         let world = self.session.world();
         let [top, log_area, footer] = Layout::vertical([
             Constraint::Length(world.map().height() + 2),
@@ -650,11 +703,15 @@ impl App {
         } else if self.session.world().conversation().is_some() {
             "1-9 choose · Esc walk away · q quit".to_owned()
         } else if self.session.world().is_campaign_completed() {
-            "Campaign complete! Press q to quit (the journal is saved).".to_owned()
+            "Enter next page · b back · s skip to the end · q quit".to_owned()
         } else if self.session.world().is_floor_completed() {
             "Floor complete. Enter continues to the next floor · q quit".to_owned()
         } else if self.session.world().player().is_defeated() {
-            "You were defeated. Press q to quit.".to_owned()
+            if world.can_restart_floor() {
+                "r start this floor again · q quit".to_owned()
+            } else {
+                "You were defeated. Press q to quit.".to_owned()
+            }
         } else {
             "move hjkl/arrows · t talk · s skill · g pick up · u/e/d/v use/wear/drop/give · > exit · . wait · q quit"
                 .to_owned()
@@ -665,7 +722,10 @@ impl App {
         );
         draw_conversation(frame, map_area, world);
         if world.is_campaign_completed() {
-            draw_end_of_demo(frame, world);
+            return draw_finale(frame, world, self.finale_page);
+        }
+        if world.player().is_defeated() {
+            draw_defeat(frame, world);
         }
         if needs_class(world) {
             draw_class_picker(frame);
@@ -686,6 +746,7 @@ impl App {
         {
             draw_approval(frame, budget);
         }
+        0
     }
 
     fn side_lines(&self, world: &World) -> Vec<Line<'static>> {
@@ -908,7 +969,11 @@ fn skill_line(world: &World) -> String {
 
 /// A fresh campaign waits for its class before the first move.
 fn needs_class(world: &World) -> bool {
-    world.player().class.is_none() && world.revision() == dungeon404_domain::WorldRevision::GENESIS
+    // Also after floor 1 is started again.
+    world.player().class.is_none()
+        && world.floor_index() == 0
+        && world.turn() == dungeon404_domain::Turn::default()
+        && world.conversation().is_none()
 }
 
 fn draw_class_picker(frame: &mut Frame) {
@@ -1007,22 +1072,135 @@ fn intermission(world: &World, events: &[DomainEvent], source_note: String) -> I
     }
 }
 
-/// Shown over everything once the last floor is done.
-fn draw_end_of_demo(frame: &mut Frame, world: &World) {
+/// Widest finale text, and the rows and columns around it: a border, a blank
+/// column each side, a blank row and the page number.
+const FINALE_WIDTH: u16 = 72;
+
+/// Break `text` into lines of at most `width` characters, at spaces.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for part in text.lines() {
+        let mut line = String::new();
+        for word in part.split_whitespace() {
+            let longer = line.chars().count() + 1 + word.chars().count();
+            if !line.is_empty() && longer > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+/// Lay the finale's sections out on pages of `width` by `height`: every
+/// section starts a page, and a paragraph is kept whole unless it is longer
+/// than a page.
+fn paginate(sections: &[Vec<String>], width: usize, height: usize) -> Vec<Vec<String>> {
+    let height = height.max(1);
+    let mut pages: Vec<Vec<String>> = Vec::new();
+    for section in sections {
+        let mut page: Vec<String> = Vec::new();
+        for paragraph in section {
+            let lines = wrap(paragraph, width.max(1));
+            if !page.is_empty() {
+                if page.len() + 1 + lines.len() <= height {
+                    page.push(String::new());
+                } else {
+                    pages.push(std::mem::take(&mut page));
+                }
+            }
+            for line in lines {
+                if page.len() == height {
+                    pages.push(std::mem::take(&mut page));
+                }
+                page.push(line);
+            }
+        }
+        if !page.is_empty() {
+            pages.push(page);
+        }
+    }
+    pages
+}
+
+/// The finale over the whole screen (above the footer): page `page`, or the
+/// last if there are fewer. Returns how many pages there are.
+fn draw_finale(frame: &mut Frame, world: &World, page: usize) -> usize {
+    let (Some(finale), Some(sections)) = (world.finale(), finale_sections(world)) else {
+        return 0;
+    };
+    let screen = frame.area();
+    let area = ratatui::layout::Rect {
+        height: screen.height.saturating_sub(1),
+        ..screen
+    };
+    let width = area.width.min(FINALE_WIDTH + 4);
+    let pages = paginate(
+        &sections,
+        usize::from(width.saturating_sub(4)),
+        usize::from(area.height.saturating_sub(4)),
+    );
+    let page = page.min(pages.len().saturating_sub(1));
+    let mut lines: Vec<Line> = pages
+        .get(page)
+        .into_iter()
+        .flatten()
+        .map(|l| Line::raw(l.as_str()))
+        .collect();
+    let rows = usize::from(area.height.saturating_sub(3));
+    lines.resize(rows.max(lines.len()), Line::from(""));
+    lines.push(Line::styled(
+        format!("Page {} of {}", page + 1, pages.len()),
+        Style::new().fg(Color::DarkGray),
+    ));
+    let rect = ratatui::layout::Rect {
+        x: area.x + (area.width - width) / 2,
+        width,
+        ..area
+    };
+    frame.render_widget(Clear, area);
+    frame.render_widget(
+        Paragraph::new(lines).block(
+            Block::bordered()
+                .padding(ratatui::widgets::Padding::horizontal(1))
+                .border_style(Style::new().fg(Color::Yellow))
+                .title(finale.title),
+        ),
+        rect,
+    );
+    pages.len()
+}
+
+/// Shown when the player is defeated: the way back, if there is one.
+fn draw_defeat(frame: &mut Frame, world: &World) {
     let mut lines = vec![
         Line::styled(
-            "That was the last floor of the demo. The audience is on its feet.",
-            Style::new().fg(Color::Yellow),
+            format!(
+                "You were defeated on floor {}: {}.",
+                world.floor_index() + 1,
+                world.floor_content().def.name
+            ),
+            Style::new().fg(Color::Red),
         ),
         Line::from(""),
     ];
-    lines.extend(campaign_summary(world).into_iter().map(Line::from));
-    lines.push(Line::from(""));
-    lines.push(Line::styled(
-        "Press q to quit. The journal is saved and replays as-is.",
-        Style::new().fg(Color::DarkGray),
-    ));
-    draw_dialog(frame, "End of demo", lines);
+    if world.can_restart_floor() {
+        lines.push(Line::from(
+            "r  Start this floor again, just as you first entered it. What you \
+             did on it is undone. The ending will mention it.",
+        ));
+    } else {
+        lines.push(Line::from(
+            "This save is from an older version that did not record how you \
+             entered the floor, so it cannot be started again.",
+        ));
+    }
+    lines.push(Line::from("q  Quit. You can come back to this later."));
+    draw_dialog(frame, "Defeated", lines);
 }
 
 fn draw_dialog(frame: &mut Frame, title: &str, lines: Vec<Line<'static>>) {
@@ -1252,6 +1430,83 @@ mod tests {
         ] {
             assert!(text.contains(part), "{part}: {text}");
         }
+    }
+
+    /// A finished campaign in which everybody was met.
+    fn finished() -> World {
+        let state = include_str!("../../infrastructure/tests/fixtures/finished_r10_m5.2.json");
+        let mut v: serde_json::Value = serde_json::from_str(state).expect("json");
+        v["restarts"] = 3.into();
+        serde_json::from_value(v).expect("world")
+    }
+
+    #[test]
+    fn the_finale_can_be_paged_through_and_loses_nothing() {
+        let world = finished();
+        let finale = world.finale().expect("a finale");
+        for (width, height) in [(80, 24), (120, 50), (50, 16)] {
+            let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+            let mut show = |page| {
+                let mut pages = 0;
+                terminal
+                    .draw(|f| pages = draw_finale(f, &world, page))
+                    .expect("draw");
+                let buffer = terminal.backend().buffer();
+                let text = (0..height)
+                    .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect())
+                    .collect::<Vec<String>>()
+                    .join("\n");
+                (pages, text)
+            };
+            let (pages, first) = show(0);
+            assert!(pages > 3, "{width}x{height}: {pages}");
+            assert!(first.contains(finale.title), "{first}");
+            let mut all = String::new();
+            for page in 0..pages {
+                let (_, text) = show(page);
+                assert!(
+                    text.contains(&format!("Page {} of {pages}", page + 1)),
+                    "{text}"
+                );
+                all.push_str(&text);
+            }
+            let words = |t: &str| {
+                t.split(|c: char| c.is_whitespace() || c == '│')
+                    .filter(|w| !w.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let all = words(&all);
+            for t in finale_sections(&world).expect("sections")[2].iter() {
+                assert!(all.contains(&words(t)), "{width}x{height}: {t}");
+            }
+            for (who, t) in &finale.people {
+                let start: Vec<&str> = t.split(' ').take(5).collect();
+                assert!(all.contains(&start.join(" ")), "{width}x{height}: {who}");
+            }
+            // Past the end shows the last page, with the summary.
+            assert!(words(&show(99).1).contains("starting a floor again 3 times"));
+        }
+    }
+
+    #[test]
+    fn defeat_offers_the_floor_again_only_if_its_start_is_known() {
+        let mut v = serde_json::to_value(World::new_campaign(31).expect("campaign")).expect("json");
+        v["player"]["hp"] = 0.into();
+        let show = |v: &serde_json::Value| {
+            let world: World = serde_json::from_value(v.clone()).expect("world");
+            let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("terminal");
+            terminal.draw(|f| draw_defeat(f, &world)).expect("draw");
+            terminal.backend().to_string()
+        };
+        assert!(show(&v).contains("r  Start this floor again"));
+        v["checkpoint"] = serde_json::Value::Null;
+        let text = show(&v);
+        assert!(
+            !text.contains("r  Start") && text.contains("older version"),
+            "{text}"
+        );
     }
 
     #[test]

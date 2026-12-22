@@ -2,6 +2,7 @@
 //! [`World::execute`], which works on a copy and swaps it in only on success.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -163,6 +164,14 @@ pub struct World {
     /// What happened on the current floor so far, for the floor report.
     #[serde(default)]
     floor_log: FloorLog,
+    /// This floor as the player entered it, to start it again after a
+    /// defeat. Its own `checkpoint` is always empty. Missing on a floor
+    /// entered before ruleset 11.
+    #[serde(default)]
+    checkpoint: Option<Arc<World>>,
+    /// Floors started again after a defeat, over the whole campaign.
+    #[serde(default)]
+    restarts: u32,
 }
 
 impl World {
@@ -214,6 +223,7 @@ impl World {
             {
                 Ok(()) => {
                     world.floor_log = FloorLog::begin(&world);
+                    world.set_checkpoint();
                     return Ok((world, attempt));
                 }
                 Err(e) => {
@@ -244,6 +254,7 @@ impl World {
         if let Err(e) = tx.place_floor_basics(&content::first_floor().def) {
             panic!("test floor: {e}");
         }
+        world.set_checkpoint();
         world
     }
 
@@ -312,7 +323,15 @@ impl World {
             retired_item_id: 0,
             floor_log: FloorLog::default(),
             campaign_completed: false,
+            checkpoint: None,
+            restarts: 0,
         }
+    }
+
+    /// Remember this state as the start of the floor.
+    fn set_checkpoint(&mut self) {
+        self.checkpoint = None;
+        self.checkpoint = Some(Arc::new(self.clone()));
     }
 
     /// Validate and apply a command atomically. On error the world is unchanged.
@@ -326,6 +345,7 @@ impl World {
             Command::Player(c) => tx.player(c)?,
             Command::Narrative(b) => tx.narrative(b)?,
             Command::EnterFloor(e) => tx.enter_floor(e)?,
+            Command::RestartFloor => tx.restart_floor()?,
         }
         let events = tx.events;
         next.revision = next.revision.next()?;
@@ -335,6 +355,15 @@ impl World {
     }
 
     // ----- read-only accessors -------------------------------------------
+
+    /// Whether `RestartFloor` would be accepted now.
+    pub fn can_restart_floor(&self) -> bool {
+        self.player.is_defeated() && self.checkpoint.is_some()
+    }
+    /// Floors started again after a defeat, over the whole campaign.
+    pub fn restarts(&self) -> u32 {
+        self.restarts
+    }
 
     pub fn seed(&self) -> u64 {
         self.seed
@@ -736,6 +765,9 @@ impl World {
         if self.map.tile(self.player.position) == crate::map::Tile::Wall {
             issues.push("the player is inside a wall".into());
         }
+        if let Some(Err(at_start)) = self.checkpoint.as_ref().map(|c| c.check_content()) {
+            issues.extend(at_start.into_iter().map(|i| format!("floor start: {i}")));
+        }
         if issues.is_empty() {
             Ok(())
         } else {
@@ -1003,6 +1035,20 @@ impl World {
                     .ok_or(DomainError::UnknownCharacter(*id))?;
                 c.position = *at;
                 self.characters.insert(*id, c);
+            }
+            DomainEvent::FloorRestarted { restarts, .. } => {
+                let start = self.checkpoint.clone().ok_or(DomainError::NoCheckpoint)?;
+                let mut world = World::clone(&start);
+                // What must not go back: the journal position, the requests
+                // already used, and the fight dice, so that the same moves
+                // do not lose the same fight. Loot and negotiation rolls do
+                // go back: dying is not a way to roll them again.
+                world.revision = self.revision;
+                world.committed_requests = std::mem::take(&mut self.committed_requests);
+                world.rng_combat = self.rng_combat.clone();
+                world.restarts = *restarts;
+                world.checkpoint = Some(start);
+                *self = world;
             }
             DomainEvent::CampaignCompleted => self.campaign_completed = true,
             DomainEvent::CharacterTurnedHostile { id } => {
@@ -2320,7 +2366,24 @@ impl Tx<'_> {
         self.place_floor_basics(&fc.def)?;
         self.author_floor(fc)?;
         self.world.floor_log = FloorLog::begin(self.world);
+        self.world.set_checkpoint();
         Ok(())
+    }
+
+    /// After a defeat, put the floor back as the player entered it.
+    fn restart_floor(&mut self) -> Result<(), DomainError> {
+        if !self.world.player.is_defeated() {
+            return Err(DomainError::NotDefeated);
+        }
+        let restarts = self
+            .world
+            .restarts
+            .checked_add(1)
+            .ok_or(DomainError::Overflow("restarts"))?;
+        self.emit(DomainEvent::FloorRestarted {
+            index: self.world.floor,
+            restarts,
+        })
     }
 
     /// The floor's generic enemy, its exit pass and its loose items, placed

@@ -301,8 +301,22 @@ fn demo(seed: u64, class: Option<&str>) -> Result<(), BoxError> {
         &mut |line| println!("  {line}"),
         Transition::Adjust,
     )?;
-    for line in dungeon404_application::presentation::campaign_summary(s.world()) {
-        println!("  {line}");
+    use dungeon404_application::presentation::{campaign_summary, finale_sections};
+    match (s.world().finale(), finale_sections(s.world())) {
+        (Some(finale), Some(sections)) => {
+            println!("\n  {}", finale.title);
+            for block in sections.iter().flatten() {
+                println!();
+                for line in block.lines() {
+                    println!("  {line}");
+                }
+            }
+        }
+        _ => {
+            for line in campaign_summary(s.world()) {
+                println!("  {line}");
+            }
+        }
     }
     let report = s.verify_journal()?;
     println!(
