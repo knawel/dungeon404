@@ -44,6 +44,33 @@ pub enum Persona {
     /// Before handing in a quest item, takes it to anyone whose dialogue
     /// lets the player turn the giver in (failing the quest).
     Whistleblower,
+    /// Loyal, except that it takes every choice that sets a flag in `want`
+    /// (even a betrayal) and never one that sets a flag in `avoid`: for
+    /// showing that an ending can be reached.
+    Aiming {
+        want: &'static [&'static str],
+        avoid: &'static [&'static str],
+    },
+}
+
+impl Persona {
+    /// How much the pilot is after a choice with these effects: never
+    /// (`None`), as usual (`Some(false)`) or above all else.
+    fn wants(self, effects: &[Effect]) -> Option<bool> {
+        let sets = |flags: &[&str]| {
+            effects
+                .iter()
+                .any(|e| matches!(e, Effect::SetFlag(f) if flags.contains(&f.as_str())))
+        };
+        let betrays = effects.iter().any(|e| matches!(e, Effect::FailQuest(_)));
+        match self {
+            Self::Loyal => (!betrays).then_some(false),
+            Self::Whistleblower => Some(betrays),
+            Self::Aiming { avoid, .. } if sets(avoid) => None,
+            Self::Aiming { want, .. } if sets(want) => Some(true),
+            Self::Aiming { .. } => (!betrays).then_some(false),
+        }
+    }
 }
 
 struct Pilot<'a, S: JournalStore> {
@@ -363,11 +390,7 @@ impl<S: JournalStore> Pilot<'_, S> {
                     if effects.iter().any(|e| matches!(e, Effect::TurnHostile)) {
                         return None;
                     }
-                    let betrays = effects.iter().any(|e| matches!(e, Effect::FailQuest(_)));
-                    if betrays && self.persona != Persona::Whistleblower {
-                        return None;
-                    }
-                    let score = if betrays {
+                    let score = if self.persona.wants(effects)? {
                         4
                     } else if effects
                         .iter()
@@ -507,9 +530,11 @@ impl<S: JournalStore> Pilot<'_, S> {
                     .and_then(|k| fc.dialogue_tree(k))
                     .is_some_and(|t| {
                         t.nodes.iter().flat_map(|n| &n.choices).any(|ch| {
-                            ch.effects
-                                .iter()
-                                .any(|e| matches!(e, Effect::FailQuest(q) if *q == key))
+                            self.persona.wants(&ch.effects) == Some(true)
+                                && ch
+                                    .effects
+                                    .iter()
+                                    .any(|e| matches!(e, Effect::FailQuest(q) if *q == key))
                         })
                     })
             })
@@ -640,30 +665,30 @@ impl<S: JournalStore> Pilot<'_, S> {
             if let Some(end) = self.fetch(item)? {
                 return Ok(end);
             }
-            if self.persona == Persona::Whistleblower {
-                for who in self.informants(quest) {
-                    if let Some(end) = self.visit(who)? {
-                        return Ok(end);
-                    }
-                }
-                let failed = self
-                    .world()
-                    .quest(quest)
-                    .is_some_and(|q| q.status != QuestStatus::Active);
-                if failed {
-                    continue;
+            for who in self.informants(quest) {
+                if let Some(end) = self.visit(who)? {
+                    return Ok(end);
                 }
             }
-            if let Some(end) = self.visit(giver)? {
-                return Ok(end);
-            }
-            let open = self
+            let settled = self
                 .world()
                 .quest(quest)
-                .is_some_and(|q| q.status == QuestStatus::Active);
-            if open {
-                (self.log)("[autopilot: no hand-over in dialogue; giving directly]".into());
-                self.act(PlayerCommand::Give { item, to: giver })?;
+                .is_some_and(|q| q.status != QuestStatus::Active);
+            if settled {
+                continue;
+            }
+            // Twice if the giver had something else to say first.
+            for _ in 0..2 {
+                if self
+                    .world()
+                    .quest(quest)
+                    .is_none_or(|q| q.status != QuestStatus::Active)
+                {
+                    break;
+                }
+                if let Some(end) = self.visit(giver)? {
+                    return Ok(end);
+                }
             }
         }
         // Gear lying on the floor that beats what is worn: wear it.

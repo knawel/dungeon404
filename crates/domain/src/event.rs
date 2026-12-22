@@ -218,7 +218,8 @@ pub enum DomainEvent {
     QuestFailed {
         quest: QuestId,
     },
-    /// A character handed the player a new item.
+    /// A character handed the player a new item (put on the floor if the
+    /// player's pockets are full).
     ItemReceived {
         item: Item,
         from: CharacterId,

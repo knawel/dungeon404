@@ -323,10 +323,15 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
         DomainEvent::QuestFailed { .. } => "Task failed.".to_owned(),
         DomainEvent::DialogueChoiceMade { text, .. } => format!("You: \"{text}\""),
         DomainEvent::ItemReceived { item, from } => format!(
-            "{} gives you the {}.",
+            "{} gives you the {}.{}",
             party_name(world, Party::Character(*from)),
             content::item_template(&item.template)
-                .map_or_else(|| "something".to_owned(), |t| t.name.to_lowercase())
+                .map_or_else(|| "something".to_owned(), |t| t.name.to_lowercase()),
+            if item.location == ItemLocation::Player {
+                ""
+            } else {
+                " Your pockets are full, so it lies at your feet."
+            }
         ),
         DomainEvent::CharacterTurnedHostile { id } => {
             format!("{} turns on you!", party_name(world, Party::Character(*id)))

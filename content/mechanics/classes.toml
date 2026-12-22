@@ -20,7 +20,7 @@ key = "fixer"
 skill = "overclock"
 name = "Fixer"
 pitch = "Contract technician. Knows which panel to kick."
-stats = { max_hp = 22, attack_bonus = 3, armor = 1, damage_die = 6 }
+stats = { max_hp = 24, attack_bonus = 3, armor = 1, damage_die = 6 }
 kit = ["multitool", "ration_bar"]
 
 [[class]]

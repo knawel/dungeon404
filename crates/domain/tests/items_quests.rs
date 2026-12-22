@@ -141,14 +141,16 @@ fn retrieve_quest_completes_and_awards_xp() {
     let giver_pos = w.character(quest.giver).expect("giver").position;
     goto(&mut w, giver_pos, true);
     let xp_before = w.player().xp;
-    let c = act(
-        &mut w,
-        PlayerCommand::Give {
-            item,
-            to: quest.giver,
-        },
-    )
-    .expect("give");
+    // Handing it over without a word would skip the choice it is about.
+    let before = w.clone();
+    let give = PlayerCommand::Give {
+        item,
+        to: quest.giver,
+    };
+    assert_eq!(act(&mut w, give), Err(DomainError::NeedsTalk));
+    assert_eq!(w, before);
+    talk_to(&mut w, "clerk");
+    let c = say(&mut w, "Here it is. I didn't read it.");
     assert!(
         c.events
             .contains(&DomainEvent::QuestCompleted { quest: quest.id })

@@ -1280,7 +1280,7 @@ impl Tx<'_> {
                 self.emit(DomainEvent::ItemDropped { item: *item, at })?;
             }
             PlayerCommand::Use { item } => self.use_item(*item)?,
-            PlayerCommand::Give { item, to } => self.give(*item, *to)?,
+            PlayerCommand::Give { item, to } => self.hand_over(*item, *to)?,
             PlayerCommand::Equip { item } => self.equip(*item)?,
             PlayerCommand::UseSkill { target } => self.player_skill(*target)?,
             PlayerCommand::Unequip { item } => {
@@ -1421,6 +1421,17 @@ impl Tx<'_> {
             self.emit(DomainEvent::ItemUnequipped { item })?;
         }
         Ok(())
+    }
+
+    /// The player's plain "give". What a quest item means is decided in
+    /// dialogue: handed over silently it would skip that choice, or be
+    /// lost for good.
+    fn hand_over(&mut self, item: ItemId, to: CharacterId) -> Result<(), DomainError> {
+        let template = &self.carried(item)?.template;
+        if content::item_template(template).is_some_and(|t| t.quest_target) {
+            return Err(DomainError::NeedsTalk);
+        }
+        self.give(item, to)
     }
 
     fn give(&mut self, item: ItemId, to: CharacterId) -> Result<(), DomainError> {
@@ -1788,11 +1799,20 @@ impl Tx<'_> {
             }
             Effect::GiveItem(template) => {
                 let id = self.world.next_item_id()?;
+                let full =
+                    self.world.inventory().count() >= content::rules().limits.inventory_capacity;
+                let location = if full {
+                    ItemLocation::Floor {
+                        at: self.world.player.position,
+                    }
+                } else {
+                    ItemLocation::Player
+                };
                 self.emit(DomainEvent::ItemReceived {
                     item: Item {
                         id,
                         template: template.clone(),
-                        location: ItemLocation::Player,
+                        location,
                         inscription: None,
                         equipped: false,
                     },

@@ -48,6 +48,13 @@ pub const STEPS: &[UpgradeStep] = &[
         to: (11, "campaign-m5.3"),
         apply: |_| Ok(()),
     },
+    // Quest items change hands in dialogue only, gifts never hide a choice,
+    // and new Fixers have more hit points (a saved one keeps theirs).
+    UpgradeStep {
+        from: (11, "campaign-m5.3"),
+        to: (12, "campaign-m5.4"),
+        apply: |_| Ok(()),
+    },
 ];
 
 /// `f` on the state and on the floor start saved inside it, which is a

@@ -278,16 +278,17 @@ impl World {
             }),
             Effect::FailQuest(k) => quest(k)
                 .is_some_and(|q| matches!(q.status, QuestStatus::Available | QuestStatus::Active)),
-            Effect::GiveItem(_) | Effect::GiveKnobItem(_) => {
-                self.inventory().count() < content::rules().limits.inventory_capacity
-            }
             Effect::TakeItem(t) => self.inventory().any(|i| i.template == *t),
             Effect::SetFlag(_)
             | Effect::Remember(_)
             | Effect::Relationship(_)
             | Effect::Reveal(_)
             | Effect::TurnHostile
-            | Effect::Status(..) => true,
+            | Effect::Status(..)
+            // With full pockets it is put at the player's feet: the choice
+            // must not disappear without a word.
+            | Effect::GiveItem(_)
+            | Effect::GiveKnobItem(_) => true,
             Effect::StandDown => speaker.is_hostile(),
         }
     }

@@ -25,3 +25,8 @@ unwrap_used = "warn"
 
 [profile.release]
 debug = false
+
+# The scripted player's tests play whole campaigns; overflow and debug checks
+# stay on.
+[profile.test]
+opt-level = 1

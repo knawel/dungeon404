@@ -32,6 +32,15 @@ Same workflow as M4: one slice at a time, all four checks green, straight to `ma
   - **Checked** on 4,000 random end states: each gets exactly one ending, and the game picks the same texts as an independent script.
   - **Restarts:** after a defeat, `r` starts the floor again as it was entered. Loot and negotiation rolls stay the same; fights are rolled anew.
   - **Upgrade:** ruleset 10 / `campaign-m5.2` to 11 / `campaign-m5.3`, tested with a finished state saved by that build. A floor already in progress in an older save cannot be started again; the next one can.
+- Slice 5: free checks done (all four checks green). The paid run of the three transitions is still open.
+  - **Target:** the scripted player, which always fights the boss, should finish 50-70% of campaigns without dying, with every class within 10 points of the others, each floor harder than the one before, and at least 85% finishing with three restarts or fewer.
+  - **Measured** (1,000 seeds for each class or none, loyal and whistleblower: 10,000 games). Nobody got stuck. 58% finish without dying: brawler 65/60, grifter 62/58, fixer 60/55, medic 59/55, no class 56/50. Of those who arrive, 5%, 11%, 14% and 19% die on floors 1 to 4. With restarts 78% need one at most and 91% three at most.
+  - **Fixer:** 22 to 24 HP, which closed the gap (48/46 before, 400 seeds). A longer or faster Overclock helped less.
+  - **Open:** 87 games (0.9%) died ten times on one floor, nearly always at Thole with poor gear. The scripted player never tries to argue or settle, as a person could. Watch for it in the playtest.
+  - **Endings:** `every_ending_can_be_reached` plays from a new campaign to each of the five with ordinary commands.
+  - **Two bugs found.** The give key could hand over a quest item silently: the objection was then filed in nobody's name, and an item given to the wrong person was lost. Quest items now change hands in dialogue only. And choices that come with a gift vanished when the pockets were full, which could close off the audience ending. They now stay, and the gift lies at the player's feet.
+  - **Earlier choices on floors 3 and 4** (from the content's conditions). Read there: Prisk's secret kept, reported or exposed; Pike's transfer; Oskar's keycard; Felix's contract; Dani as rival or scoop; Gloss exposed or kept; the apology to Prisk; Ruben helped. Read on floor 2 only: taking Prisk's bribe. Read only in the epilogue: talking Fizzwick down.
+  - **Upgrade:** ruleset 11 / `campaign-m5.3` to 12 / `campaign-m5.4`; nothing in the state changes.
 
 ## Slices
 1. **Save migrations.** Today a save from another ruleset or content version is refused.

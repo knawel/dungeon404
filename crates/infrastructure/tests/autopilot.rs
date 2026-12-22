@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use dungeon404_application::GameSession;
-use dungeon404_application::autopilot::{self, AutopilotEnd};
+use dungeon404_application::autopilot::{self, AutopilotEnd, Persona, Transition};
 use dungeon404_domain::{DomainEvent, QuestPrimitive, QuestStatus, World, content};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
 
@@ -111,19 +111,19 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     }
     // Balance guard (deterministic for these seeds): each boss is a real
     // fight but a prepared player usually gets through every floor. Over
-    // seeds 1-200 at campaign-m5.2 (classless, fallback rules between
+    // seeds 1-1000 at campaign-m5.4 (classless, fallback rules between
     // floors, shopping, wearing the best gear found, always fighting the
-    // boss) 60% finish four floors as loyal and 50% as a whistleblower; of
-    // those who reach each floor, 6%, 11%, 13% and 18% fall there as loyal.
+    // boss) 56% finish four floors as loyal and 50% as a whistleblower; of
+    // those who reach each floor, 9%, 10%, 15% and 19% fall there as loyal.
     let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
     assert!(wins * 100 >= SEEDS as u32 * 45, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
 }
 
 /// Every class can finish the campaign, and its choice replays.
-/// Over seeds 1-200 (loyal / whistleblower, fallback rules) at
-/// campaign-m5.2, the finishers are: brawler 67% / 64%, fixer 53% / 45%,
-/// grifter 68% / 62%, medic 61% / 53%.
+/// Over seeds 1-1000 (loyal / whistleblower, fallback rules) at
+/// campaign-m5.4, the finishers are: brawler 65% / 60%, fixer 60% / 55%,
+/// grifter 62% / 58%, medic 59% / 55%.
 #[test]
 fn every_class_gets_through() {
     in_parallel(&content::catalog().classes, |class| {
@@ -148,5 +148,72 @@ fn every_class_gets_through() {
         // A guard against a broken class, not a balance measure (ten
         // seeds is too few; the sweep above is the measure).
         assert!(wins >= 5, "{}: {wins} of 10", class.key);
+    });
+}
+
+/// Every ending can be reached from a new campaign with ordinary commands:
+/// the pilot plays all four floors aiming for it, starting a floor again
+/// when it dies.
+#[test]
+fn every_ending_can_be_reached() {
+    const FILED: [&str; 3] = [
+        "objected_for_all",
+        "objected_for_collective",
+        "objected_for_audience",
+    ];
+    let aim = |want, avoid| Persona::Aiming { want, avoid };
+    let aims: [(&str, Persona); 5] = [
+        ("everyone", aim(&["objected_for_all"], &[])),
+        (
+            "collective",
+            aim(&["notice_to_collective", "objected_for_collective"], &[]),
+        ),
+        (
+            "audience",
+            aim(&["notice_to_broadcast", "objected_for_audience"], &[]),
+        ),
+        ("settled", aim(&["settled"], &FILED)),
+        (
+            "nothing",
+            aim(&[], &[FILED[0], FILED[1], FILED[2], "settled"]),
+        ),
+    ];
+    let known: Vec<&str> = content::catalog()
+        .endings
+        .ending
+        .iter()
+        .map(|e| e.key.as_str())
+        .collect();
+    assert!(known.iter().all(|k| aims.iter().any(|(a, _)| a == k)));
+    std::thread::scope(|scope| {
+        for (key, persona) in aims {
+            scope.spawn(move || {
+                let mut s = GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), 414)
+                    .expect("campaign");
+                loop {
+                    let end = autopilot::run_with(
+                        &mut s,
+                        &MockProvider,
+                        persona,
+                        &mut |_| {},
+                        Transition::Fallback,
+                    )
+                    .expect("autopilot");
+                    if end != AutopilotEnd::PlayerDefeated {
+                        assert_eq!(end, AutopilotEnd::CampaignCompleted, "{key}");
+                        break;
+                    }
+                    assert!(s.world().restarts() < 20, "{key}: never gets through");
+                    s.restart_floor().expect("restart");
+                }
+                let finale = s.world().finale().expect("finale");
+                assert_eq!(
+                    finale.key,
+                    key,
+                    "{:?}",
+                    s.world().flags().collect::<Vec<_>>()
+                );
+            });
+        }
     });
 }

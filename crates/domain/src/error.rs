@@ -49,6 +49,8 @@ pub enum DomainError {
     InventoryFull,
     #[error("you are not carrying {0}")]
     NotCarried(ItemId),
+    #[error("not without a word: talk to them about it")]
+    NeedsTalk,
     #[error("that cannot be used")]
     NotUsable,
     #[error("that is not something you can wear")]

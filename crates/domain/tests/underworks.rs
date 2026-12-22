@@ -209,3 +209,45 @@ fn floor_one_choices_change_floor_three() {
     talk_to(&mut w, "steward");
     assert!(line(&w).starts_with("Oskar's keycard."), "{}", line(&w));
 }
+
+/// The same world with every free pocket holding a ration bar.
+fn full_pockets(w: &World) -> World {
+    let mut v = serde_json::to_value(w).expect("json");
+    let limit = content::rules().limits.inventory_capacity;
+    for n in w.inventory().count()..limit {
+        let id = 9000 + n;
+        v["items"][id.to_string()] = serde_json::json!({
+            "id": id, "template": "ration_bar", "location": ItemLocation::Player,
+            "inscription": null, "equipped": false,
+        });
+    }
+    let w: World = serde_json::from_value(v).expect("world");
+    assert_eq!(w.inventory().count(), limit);
+    w
+}
+
+#[test]
+fn full_pockets_hide_no_choice() {
+    let limit = content::rules().limits.inventory_capacity;
+    let mut w = underworks(kept_prisks_secret());
+    talk_to(&mut w, "postmaster");
+    say(&mut w, "I could go and get it.");
+    w.execute(&Command::Player(PlayerCommand::Leave)).ok();
+    fetch(&mut w, "pneumatic_capsule");
+    let mut w = full_pockets(&w);
+    // The capsule leaves a pocket free for what he gives in return.
+    talk_to(&mut w, "inspector");
+    say(&mut w, "Everyone should see it. Deal.");
+    assert!(w.has_flag("notice_to_broadcast"));
+    assert_eq!(w.inventory().count(), limit);
+    assert_eq!(w.items_at(w.player().position).count(), 0);
+
+    // Nothing leaves a pocket here: the gift lies at the player's feet.
+    let mut w = full_pockets(&common::campaign(25));
+    talk_to(&mut w, "broker");
+    say(&mut w, "What's the deal?");
+    say(&mut w, "Sign me up.");
+    assert!(w.has_flag("glimmer_sponsored"));
+    assert_eq!(w.inventory().count(), limit);
+    assert_eq!(w.items_at(w.player().position).count(), 1);
+}
