@@ -67,6 +67,16 @@ pub enum DomainError {
     ClassLocked,
     #[error("there is no class called {0}")]
     UnknownClass(String),
+    #[error("the sponsors have packed up: the floor has begun")]
+    IntermissionOver,
+    #[error("there is no offer {0}")]
+    NoSuchOffer(u8),
+    #[error("that is sold out")]
+    SoldOut,
+    #[error("that costs {price} credits; you have {credits}")]
+    NotEnoughCredits { price: u32, credits: u32 },
+    #[error("there is no loot box left to open")]
+    NoLootBox,
     #[error("you are not standing on the exit")]
     NotOnExit,
     #[error("the checkpoint scanner refuses you: {0}")]

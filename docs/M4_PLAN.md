@@ -167,6 +167,34 @@ Gate (PLAN.md): equipment, four provisional classes, skills, status effects, neg
       - the mascot stands down, or is exposed or hyped, across seeds, and the check is once.
     - Catalog `negotiation_is_checked`.
     - A TUI render test of the odds label.
+- Slice 5: done (all four checks green). Economy:
+  - **Credits** (`Player::credits`, event `CreditsGained`): quests pay by tier (`rules.toml [credits]`: 10, 20, 40), hostile archetypes carry a `credits` bounty, and achievements pay their own amount. Credits carry over between floors.
+  - **Achievements:** `[[achievement]]` in `floor.toml`, with the same conditions as the fallback rules. They are awarded on `Descend` from the final floor report (`AchievementEarned`). Validation refuses conditions on regard or on secrets not known, because an achievement is shown to the player. Five on Intake, four in the Showroom.
+  - **Sponsor stand:** `[shop]` and `[loot_box]` of the floor being entered.
+    - It opens on `EnterFloor` and closes with the floor's first turn. `Buy { offer }` and `OpenLootBox` take no game time.
+    - It comes after the transition, not before, for two reasons: shopping cannot make a prefetched adjustment stale, and slice 6 can let the adjustment choose the stand's stock.
+    - One of each offer. A purchase needs room in the pockets; a loot prize lands at the player's feet if there is none.
+    - Loot chances are whole percentages that add up to 100, shown before opening, and rolled as a d100 on a new `loot` RNG stream.
+  - **Reward budget:** one cap per floor, in points (1 XP = 1 credit = 1 point of item `value`).
+    - It counts the worst case: quest XP and credits, bounties, achievements, the item each knob picks (once per choice that hands it over), the shop's whole stock and the best loot prize. Kill XP, loose items and authored gifts are the floor's fixed design and stay outside.
+    - Content validation requires the defaults and everything the fallback rules can set to fit. `KnobSet::check` refuses any other set over the cap, so model validation, the dry run and `EnterFloor` all do.
+    - Budgets are now 180 (Intake) and 260 (Showroom).
+  - **TUI:** credits in the status panel. The intermission lists achievements, then the stand opens as a second page (`1`-`9` buy, `o` opens the box, Enter starts the floor, `b` reopens the stand until the first turn). A game reloaded at the stand shows it again.
+  - **Autopilot:** opens the box, buys gear that beats what is worn, then healing, keeping three pockets free.
+  - **Balance** over seeds 1-200 (loyal / whistleblower), finishers. The stand alone put the loyal Brawler at 186 and the loyal Medic at 184, above the 70-90% band, so Fizzwick went from 20 to 23 HP:
+
+    | Class | Finish |
+    |---|---|
+    | Classless | 165 / 157 |
+    | Brawler | 179 / 174 |
+    | Fixer | 158 / 145 |
+    | Grifter | 169 / 161 |
+    | Medic | 175 / 159 |
+
+  - **Report:** unchanged. Credits and achievements join it in slice 6 (REPORT_VERSION 2).
+  - **Versions:** `RULESET_VERSION = 8`, `CONTENT_VERSION = campaign-m4.5`, and the fixture was regenerated.
+  - **Tests:** `domain/tests/economy.rs` (5), catalog `the_economy_is_checked` and `a_knob_set_over_the_reward_budget_is_refused`, a TUI render test of the stand, and a check over the 40 autopilot seeds that what each floor paid fits its budget.
+
 ## Slice 1: equipment
 - Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.
 - Commands `Equip` and `Unequip`. A player's stats are derived: base stats plus class plus gear. Bump `RULESET_VERSION` and regenerate the replay fixture.

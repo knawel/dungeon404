@@ -59,6 +59,13 @@ pub enum PlayerCommand {
     },
     /// End the current conversation. Takes no game time.
     Leave,
+    /// Buy the `offer`-th item of the sponsor shop. Only in the
+    /// intermission, before the floor's first turn; takes no game time.
+    Buy {
+        offer: u8,
+    },
+    /// Open the intermission's loot box. Takes no game time.
+    OpenLootBox,
 }
 
 /// Typed effects of an accepted narrative proposal.

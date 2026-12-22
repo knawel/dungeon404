@@ -22,6 +22,9 @@ At or above the difficulty, the success outcome applies. Up to `partial_band` (4
 - **Negotiate quests:** a `[[quest]]` with `negotiate = "<cast key>"` instead of an item and room is completed by a check's success (or partial) outcome in that character's dialogue, and failed by its fail outcome. Validation requires a successful check that completes it. The main quest is never a negotiation, so the exit never hangs on a roll.
 - **Talking to hostiles:** a hostile character talks only through an entry node that requires `hostile = true`. The `stand_down` effect makes a hostile stop fighting, and a boss that stands down no longer guards the exit (but gives no kill XP). `status = ["kind", turns]` puts a status on the speaker.
 
+## Rewards
+Implemented in M4 slice 5 (`content/economy.rs` in the domain). Quests, bounties and achievements pay sponsor credits. The next floor's sponsor stand, open from entering the floor until its first turn, sells one of each offer and gives one free loot box whose exact odds are shown first. Achievements are authored in `floor.toml`, awarded on leaving from the final floor report, and may not depend on hidden facts. A floor's `reward_budget` caps the worst case of all of these plus items picked by knobs, in points (1 XP = 1 credit = 1 point of item `value`); a knob set that would exceed it is refused.
+
 ## Knobs
 A knob is a named, typed parameter that an authored floor exposes to adaptation. Every knob has a finite domain and a default, and defaults alone must produce a good floor. Initial kinds:
 - `disposition` of an NPC (hostile, wary, neutral, friendly, devoted);

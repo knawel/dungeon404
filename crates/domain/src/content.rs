@@ -6,6 +6,7 @@
 
 mod catalog;
 mod dialogue;
+mod economy;
 mod knobs;
 mod rules;
 
@@ -18,6 +19,7 @@ pub use catalog::{
 pub use dialogue::{
     CheckDef, ChoiceDef, Condition, DialogueTree, Effect, ModifierDef, NodeDef, OutcomeDef,
 };
+pub use economy::{AchievementDef, CreditRules, LootBoxDef, LootEntry, OfferDef, ShopDef};
 pub use knobs::{Disposition, KnobDef, KnobSet, Presence};
 pub use rules::{FallbackAdjustment, ReportCondition, RuleDef};
 
@@ -28,7 +30,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "campaign-m4.4";
+pub const CONTENT_VERSION: &str = "campaign-m4.5";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)
@@ -40,6 +42,14 @@ pub fn skill(key: &str) -> Option<&'static SkillDef> {
 
 pub fn class(key: &str) -> Option<&'static ClassDef> {
     catalog().class(key)
+}
+
+pub fn achievement(key: &str) -> Option<&'static AchievementDef> {
+    catalog()
+        .floors
+        .iter()
+        .flat_map(|f| &f.def.achievements)
+        .find(|a| a.key == key)
 }
 
 pub fn item_template(key: &str) -> Option<&'static ItemTemplate> {

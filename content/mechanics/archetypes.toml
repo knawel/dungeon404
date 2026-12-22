@@ -1,5 +1,5 @@
 # Mechanical templates for characters and enemies. A hostile archetype may
-# have a `skill` (skills.toml), used on the player when adjacent and ready.
+# have a `credits` bounty and a `skill` (skills.toml), used on the player when adjacent and ready.
 
 [[archetype]]
 key = "clerk"
@@ -69,6 +69,7 @@ damage_die = 3
 policy = "hostile_melee"
 glyph = "d"
 xp = 15
+credits = 5
 species = "drone"
 appearance = "A dented floor-cleaning unit with a stun prod where the mop used to be."
 
@@ -84,6 +85,7 @@ policy = "hostile_melee"
 default_faction = "broadcast_office"
 glyph = "S"
 xp = 60
+credits = 15
 
 [[archetype]]
 key = "host"
@@ -120,6 +122,7 @@ damage_die = 3
 policy = "hostile_melee"
 glyph = "d"
 xp = 15
+credits = 5
 species = "drone"
 appearance = "A hovering sample tray that insists you try the new flavour, at speed."
 
@@ -127,10 +130,11 @@ appearance = "A hovering sample tray that insists you try the new flavour, at sp
 key = "brand_mascot"
 skill = "confetti_cannon"
 label = "Brand mascot"
-max_hp = 20
+max_hp = 23
 attack_bonus = 2
 armor = 2
 damage_die = 6
 policy = "hostile_melee"
 glyph = "M"
 xp = 80
+credits = 20

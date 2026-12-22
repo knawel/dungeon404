@@ -12,8 +12,10 @@ genesis_items = ["ration_bar", "first_aid_kit", "complimentary_mug", "letter_ope
 # Room affordance where the floor's generic enemy spawns, and its archetype.
 enemy_spawn = "archive"
 enemy = "maintenance_drone"
-# Total quest XP the floor may award.
-reward_budget = 100
+# Cap, in points, on what the floor can hand out at most: quest XP and
+# credits, bounties, achievements, items picked by knobs, the shop's stock
+# and the best loot box prize. 1 XP = 1 credit = 1 point of item value.
+reward_budget = 180
 # Item template that carries clues.
 clue_template = "memo"
 
@@ -160,3 +162,41 @@ key = "transfer"
 giver = "guard"
 negotiate = "clerk"
 reward = "minor"
+
+# Achievements are awarded on leaving, when every `when` condition holds on
+# the floor's report (conditions: floors/showroom/knobs.toml). They are
+# shown to the player, so they may not depend on hidden facts.
+[[achievement]]
+key = "paperwork_enthusiast"
+name = "Paperwork Enthusiast"
+caption = "Finished every task on the floor. Human Resources is frightened of you."
+when = [{ tag = "completionist" }]
+credits = 15
+
+[[achievement]]
+key = "whistle_on_a_chain"
+name = "Whistle While You Work"
+caption = "Reported a clerk to a man with an actual whistle."
+when = [{ flag = "prisk_reported" }]
+credits = 10
+
+[[achievement]]
+key = "discretion_advised"
+name = "Discretion Advised"
+caption = "Kept a secret on live television. Nobody has the heart to explain."
+when = [{ flag = "kept_prisk_secret" }]
+credits = 10
+
+[[achievement]]
+key = "small_talk"
+name = "Small Talk, Big Ratings"
+caption = "Spoke to everyone in Intake. Voluntarily."
+when = [{ tag = "sociable" }]
+credits = 5
+
+[[achievement]]
+key = "percussive_maintenance"
+name = "Percussive Maintenance"
+caption = "Hit things until the floor worked."
+when = [{ tag = "brawler" }]
+credits = 5

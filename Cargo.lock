@@ -475,6 +475,7 @@ dependencies = [
  "dungeon404-infrastructure",
  "dungeon404-narrative",
  "ratatui",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]

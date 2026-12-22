@@ -174,52 +174,70 @@ impl Catalog {
                     return bad(r, format!("{v:?} is not an option of {k}"));
                 }
             }
-            let character = |c: &str| {
-                self.character_upto(prev, c)
-                    .then_some(())
-                    .ok_or_else(|| unknown(r, "character", c))
-            };
             for c in &rule.when {
-                match c {
-                    ReportCondition::Flag(f) | ReportCondition::NotFlag(f) => {
-                        if !story.has_flag(f) {
-                            return Err(unknown(r, "flag", f));
-                        }
-                    }
-                    ReportCondition::Remembers(ch, m) | ReportCondition::NotRemembers(ch, m) => {
-                        character(ch)?;
-                        if !story.has_memory(ch, m) {
-                            return Err(unknown(r, "memory", m));
-                        }
-                    }
-                    ReportCondition::Helped(ch)
-                    | ReportCondition::LetDown(ch)
-                    | ReportCondition::Talked(ch)
-                    | ReportCondition::Alive(ch)
-                    | ReportCondition::Hostile(ch)
-                    | ReportCondition::Dead(ch)
-                    | ReportCondition::RegardAtLeast(ch, _)
-                    | ReportCondition::RegardBelow(ch, _) => character(ch)?,
-                    ReportCondition::QuestCompleted(q)
-                    | ReportCondition::QuestFailed(q)
-                    | ReportCondition::QuestUnfinished(q) => {
-                        if !self.floors[prev].def.quests.iter().any(|d| &d.key == q) {
-                            return Err(unknown(r, "quest of the previous floor", q));
-                        }
-                    }
-                    ReportCondition::Knows(s) | ReportCondition::NotKnows(s) => {
-                        if !self.secret_upto(prev, s) {
-                            return Err(unknown(r, "secret", s));
-                        }
-                    }
-                    ReportCondition::Carries(t) => {
-                        if !self.items.iter().any(|i| &i.key == t) {
-                            return Err(unknown(r, "item", t));
-                        }
-                    }
-                    ReportCondition::Tag(_) | ReportCondition::NotTag(_) => {}
+                self.validate_condition(&owner(r), prev, story, c)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Every reference of `c` must exist by the end of floor `finished`,
+    /// whose report it reads.
+    pub(super) fn validate_condition(
+        &self,
+        owner: &str,
+        finished: usize,
+        story: &StoryKeys,
+        c: &ReportCondition,
+    ) -> Result<(), ContentError> {
+        let unknown = |kind: &'static str, key: &str| ContentError::UnknownRef {
+            owner: owner.to_owned(),
+            kind,
+            key: key.to_owned(),
+        };
+        let character = |c: &str| {
+            self.character_upto(finished, c)
+                .then_some(())
+                .ok_or_else(|| unknown("character", c))
+        };
+        match c {
+            ReportCondition::Flag(f) | ReportCondition::NotFlag(f) => {
+                if !story.has_flag(f) {
+                    return Err(unknown("flag", f));
                 }
             }
+            ReportCondition::Remembers(ch, m) | ReportCondition::NotRemembers(ch, m) => {
+                character(ch)?;
+                if !story.has_memory(ch, m) {
+                    return Err(unknown("memory", m));
+                }
+            }
+            ReportCondition::Helped(ch)
+            | ReportCondition::LetDown(ch)
+            | ReportCondition::Talked(ch)
+            | ReportCondition::Alive(ch)
+            | ReportCondition::Hostile(ch)
+            | ReportCondition::Dead(ch)
+            | ReportCondition::RegardAtLeast(ch, _)
+            | ReportCondition::RegardBelow(ch, _) => character(ch)?,
+            ReportCondition::QuestCompleted(q)
+            | ReportCondition::QuestFailed(q)
+            | ReportCondition::QuestUnfinished(q) => {
+                if !self.floors[finished].def.quests.iter().any(|d| &d.key == q) {
+                    return Err(unknown("quest of the previous floor", q));
+                }
+            }
+            ReportCondition::Knows(s) | ReportCondition::NotKnows(s) => {
+                if !self.secret_upto(finished, s) {
+                    return Err(unknown("secret", s));
+                }
+            }
+            ReportCondition::Carries(t) => {
+                if !self.items.iter().any(|i| &i.key == t) {
+                    return Err(unknown("item", t));
+                }
+            }
+            ReportCondition::Tag(_) | ReportCondition::NotTag(_) => {}
         }
         Ok(())
     }

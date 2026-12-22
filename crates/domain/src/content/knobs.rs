@@ -251,6 +251,12 @@ impl KnobSet {
                 }
             }
         }
+        let (rewards, budget) = (floor.rewards(self), floor.def.reward_budget);
+        if rewards > budget {
+            issues.push(format!(
+                "rewards of up to {rewards} exceed the floor's budget of {budget}"
+            ));
+        }
         if issues.is_empty() {
             Ok(())
         } else {

@@ -23,7 +23,7 @@ use crate::ids::{
 use crate::item::{Inscription, Item, ItemKind, ItemLocation, Slot};
 use crate::knowledge::{Fact, Party, Provenance, Relationship, Visibility};
 use crate::map::{Affordance, Map, Tile};
-use crate::quest::{Quest, QuestPrimitive, QuestStatus};
+use crate::quest::{Quest, QuestPrimitive, QuestStatus, RewardTier};
 use crate::report::{FloorLog, FloorReport};
 use crate::rng::{RngStream, StreamKind};
 use crate::status::{StatusKind, Statuses};
@@ -60,6 +60,9 @@ pub struct Player {
     pub armor: u8,
     pub damage_die: u8,
     pub xp: u32,
+    /// Sponsor credits; they carry over between floors.
+    #[serde(default)]
+    pub credits: u32,
     /// Content key of the chosen class; `None` plays with the base
     /// statistics of `rules.toml`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -93,6 +96,15 @@ pub struct Committed {
     pub events: Vec<DomainEvent>,
 }
 
+/// The sponsors' stand between floors: open from entering a floor until its
+/// first turn.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Intermission {
+    /// Shop offers already bought.
+    pub sold: BTreeSet<u8>,
+    pub box_opened: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct World {
     seed: u64,
@@ -118,6 +130,13 @@ pub struct World {
     rng_combat: RngStream,
     /// Negotiation checks in dialogue.
     rng_talk: RngStream,
+    /// Loot boxes.
+    rng_loot: RngStream,
+    /// Achievements earned so far.
+    #[serde(default)]
+    achievements: BTreeSet<String>,
+    #[serde(default)]
+    intermission: Option<Intermission>,
     /// Floor-wide story flags set by dialogue effects.
     #[serde(default)]
     flags: BTreeSet<String>,
@@ -263,6 +282,7 @@ impl World {
                 armor: content::rules().player.armor,
                 damage_die: content::rules().player.damage_die,
                 xp: 0,
+                credits: 0,
                 class: None,
                 statuses: Statuses::new(),
                 skill_ready: Turn::default(),
@@ -280,6 +300,9 @@ impl World {
             floor_completed: false,
             rng_combat: RngStream::new(seed, StreamKind::Combat),
             rng_talk: RngStream::new(seed, StreamKind::Talk),
+            rng_loot: RngStream::new(seed, StreamKind::Loot),
+            achievements: BTreeSet::new(),
+            intermission: None,
             flags: BTreeSet::new(),
             taken_choices: BTreeSet::new(),
             conversation: None,
@@ -407,6 +430,15 @@ impl World {
     pub fn is_campaign_completed(&self) -> bool {
         self.campaign_completed
     }
+    /// The sponsors' stand, while it is open.
+    pub fn intermission(&self) -> Option<&Intermission> {
+        self.intermission.as_ref()
+    }
+
+    pub fn has_achievement(&self, key: &str) -> bool {
+        self.achievements.contains(key)
+    }
+
     pub fn floor_index(&self) -> usize {
         usize::from(self.floor)
     }
@@ -663,7 +695,11 @@ impl World {
             DomainEvent::CharacterDied { id } => {
                 self.character_mut(*id)?.status = LifecycleStatus::Dead;
             }
-            DomainEvent::TurnAdvanced { turn } => self.turn = *turn,
+            DomainEvent::TurnAdvanced { turn } => {
+                self.turn = *turn;
+                // The first turn on a floor ends its intermission.
+                self.intermission = None;
+            }
             DomainEvent::CharacterIntroduced { character, .. } => {
                 if self.characters.contains_key(&character.id) {
                     return Err(DomainError::Corrupt(format!("duplicate {}", character.id)));
@@ -769,6 +805,25 @@ impl World {
                 self.item_mut(*item)?.location = ItemLocation::Character { id: *to };
             }
             DomainEvent::XpGained { total, .. } => self.player.xp = *total,
+            DomainEvent::CreditsGained { total, .. } => self.player.credits = *total,
+            DomainEvent::AchievementEarned { achievement } => {
+                self.achievements.insert(achievement.clone());
+            }
+            DomainEvent::ItemBought { offer, item, price } => {
+                self.player.credits = self
+                    .player
+                    .credits
+                    .checked_sub(*price)
+                    .ok_or(DomainError::Overflow("credits"))?;
+                self.intermission_mut()?.sold.insert(*offer);
+                self.insert_item(item)?;
+            }
+            DomainEvent::LootBoxOpened { item, .. } => {
+                self.intermission_mut()?.box_opened = true;
+                if let Some(item) = item {
+                    self.insert_item(item)?;
+                }
+            }
             DomainEvent::QuestOffered { quest, item } => {
                 if item
                     .as_ref()
@@ -859,6 +914,8 @@ impl World {
                 self.player.statuses.clear();
                 self.exit_pass = fc.def.exit_pass.clone();
                 self.floor_completed = false;
+                self.intermission = (fc.def.shop.is_some() || fc.def.loot_box.is_some())
+                    .then(Intermission::default);
             }
             DomainEvent::CharacterReturned { id, at } => {
                 let mut c = self
@@ -889,6 +946,20 @@ impl World {
             .get_mut(&id)
             .ok_or_else(|| DomainError::Corrupt(format!("unknown quest {id}")))?
             .status = status;
+        Ok(())
+    }
+
+    fn intermission_mut(&mut self) -> Result<&mut Intermission, DomainError> {
+        self.intermission
+            .as_mut()
+            .ok_or(DomainError::IntermissionOver)
+    }
+
+    fn insert_item(&mut self, item: &Item) -> Result<(), DomainError> {
+        if self.items.contains_key(&item.id) {
+            return Err(DomainError::Corrupt("duplicate item".into()));
+        }
+        self.items.insert(item.id, item.clone());
         Ok(())
     }
 
@@ -1052,6 +1123,8 @@ impl Tx<'_> {
             PlayerCommand::Choose { option } => return self.choose(*option),
             PlayerCommand::Leave => return self.leave(),
             PlayerCommand::ChooseClass { class } => return self.choose_class(class),
+            PlayerCommand::Buy { offer } => return self.buy(*offer),
+            PlayerCommand::OpenLootBox => return self.open_loot_box(),
             _ if self.world.conversation.is_some() => return Err(DomainError::InConversation),
             PlayerCommand::Wait => {}
             _ if self
@@ -1067,7 +1140,9 @@ impl Tx<'_> {
         match command {
             PlayerCommand::Choose { .. }
             | PlayerCommand::Leave
-            | PlayerCommand::ChooseClass { .. } => {}
+            | PlayerCommand::ChooseClass { .. }
+            | PlayerCommand::Buy { .. }
+            | PlayerCommand::OpenLootBox => {}
             PlayerCommand::Move { dir } => self.player_move(*dir)?,
             PlayerCommand::Wait => self.emit(DomainEvent::PlayerWaited)?,
             PlayerCommand::Talk { target } => self.talk(*target)?,
@@ -1241,7 +1316,7 @@ impl Tx<'_> {
         self.take_off(item)?;
         self.emit(DomainEvent::ItemGiven { item, to })?;
         self.remember(to, &format!("received:{template}"))?;
-        let completed: Vec<(QuestId, u32)> = self
+        let completed: Vec<(QuestId, RewardTier)> = self
             .world
             .quests
             .values()
@@ -1249,11 +1324,125 @@ impl Tx<'_> {
             .filter(
                 |q| matches!(q.primitive, QuestPrimitive::Retrieve { item: i, .. } if i == item),
             )
-            .map(|q| (q.id, q.reward.xp()))
+            .map(|q| (q.id, q.reward))
             .collect();
-        for (quest, xp) in completed {
-            self.emit(DomainEvent::QuestCompleted { quest })?;
-            self.gain_xp(xp)?;
+        for (quest, reward) in completed {
+            self.complete_quest(quest, reward)?;
+        }
+        Ok(())
+    }
+
+    fn complete_quest(&mut self, quest: QuestId, reward: RewardTier) -> Result<(), DomainError> {
+        self.emit(DomainEvent::QuestCompleted { quest })?;
+        self.gain_xp(reward.xp())?;
+        self.gain_credits(content::rules().credits.quest(reward))
+    }
+
+    /// Nothing happens for 0 credits.
+    fn gain_credits(&mut self, amount: u32) -> Result<(), DomainError> {
+        if amount == 0 {
+            return Ok(());
+        }
+        let total = self
+            .world
+            .player
+            .credits
+            .checked_add(amount)
+            .ok_or(DomainError::Overflow("credits"))?;
+        self.emit(DomainEvent::CreditsGained { amount, total })
+    }
+
+    // ----- intermission ----------------------------------------------------
+
+    fn buy(&mut self, offer: u8) -> Result<(), DomainError> {
+        let w = &*self.world;
+        let stand = w
+            .intermission
+            .as_ref()
+            .ok_or(DomainError::IntermissionOver)?;
+        let def = w
+            .floor_content()
+            .def
+            .shop
+            .as_ref()
+            .and_then(|s| s.offers.get(usize::from(offer)))
+            .ok_or(DomainError::NoSuchOffer(offer))?;
+        if stand.sold.contains(&offer) {
+            return Err(DomainError::SoldOut);
+        }
+        let credits = w.player.credits;
+        if credits < def.price {
+            return Err(DomainError::NotEnoughCredits {
+                price: def.price,
+                credits,
+            });
+        }
+        if w.inventory().count() >= content::rules().limits.inventory_capacity {
+            return Err(DomainError::InventoryFull);
+        }
+        self.emit(DomainEvent::ItemBought {
+            offer,
+            item: Item {
+                id: w.next_item_id()?,
+                template: def.item.clone(),
+                location: ItemLocation::Player,
+                inscription: None,
+                equipped: false,
+            },
+            price: def.price,
+        })
+    }
+
+    fn open_loot_box(&mut self) -> Result<(), DomainError> {
+        let stand = self
+            .world
+            .intermission
+            .as_ref()
+            .ok_or(DomainError::IntermissionOver)?;
+        let def = self
+            .world
+            .floor_content()
+            .def
+            .loot_box
+            .as_ref()
+            .filter(|_| !stand.box_opened)
+            .ok_or(DomainError::NoLootBox)?;
+        let roll = self.world.rng_loot.die(100);
+        let prize = def
+            .prize(roll)
+            .ok_or_else(|| DomainError::Corrupt(format!("no loot prize for {roll}")))?;
+        let full = self.world.inventory().count() >= content::rules().limits.inventory_capacity;
+        let item = match &prize.item {
+            Some(template) => Some(Item {
+                id: self.world.next_item_id()?,
+                template: template.clone(),
+                // A prize is never lost to full pockets.
+                location: if full {
+                    ItemLocation::Floor {
+                        at: self.world.player.position,
+                    }
+                } else {
+                    ItemLocation::Player
+                },
+                inscription: None,
+                equipped: false,
+            }),
+            None => None,
+        };
+        self.emit(DomainEvent::LootBoxOpened { roll, item })?;
+        self.gain_credits(prize.credits)
+    }
+
+    /// On leaving a floor: the achievements its final report earns.
+    fn award_achievements(&mut self) -> Result<(), DomainError> {
+        let report = self.world.floor_report();
+        for a in &self.world.floor_content().def.achievements {
+            if !self.world.has_achievement(&a.key) && a.when.iter().all(|c| c.holds(&report)) {
+                self.emit(DomainEvent::AchievementEarned {
+                    achievement: a.key.clone(),
+                })?;
+                self.gain_credits(a.credits)?;
+            }
         }
         Ok(())
     }
@@ -1284,6 +1473,7 @@ impl Tx<'_> {
             )));
         }
         self.emit(DomainEvent::FloorCompleted)?;
+        self.award_achievements()?;
         if self.world.next_floor().is_none() {
             self.emit(DomainEvent::CampaignCompleted)?;
         }
@@ -1469,9 +1659,8 @@ impl Tx<'_> {
                 match q.primitive {
                     QuestPrimitive::Retrieve { item, .. } => self.give(item, with),
                     QuestPrimitive::Negotiate { .. } => {
-                        let xp = q.reward.xp();
-                        self.emit(DomainEvent::QuestCompleted { quest })?;
-                        self.gain_xp(xp)
+                        let reward = q.reward;
+                        self.complete_quest(quest, reward)
                     }
                 }
             }
@@ -1623,12 +1812,13 @@ impl Tx<'_> {
             {
                 self.emit(DomainEvent::CharacterDied { id })?;
                 if attacker == Party::Player {
-                    let xp = self
+                    let (xp, bounty) = self
                         .world
                         .character(id)
                         .and_then(|c| content::archetype(c.archetype.as_str()))
-                        .map_or(0, |a| a.xp);
+                        .map_or((0, 0), |a| (a.xp, a.credits));
                     self.gain_xp(xp)?;
+                    self.gain_credits(bounty)?;
                 }
                 Ok(())
             }
@@ -2480,15 +2670,16 @@ impl Tx<'_> {
                 .iter()
                 .any(|d| q.key.as_deref() == Some(&d.key))
         };
+        let points = |r: RewardTier| r.xp().saturating_add(content::rules().credits.quest(r));
         let committed: u32 = self
             .world
             .quests
             .values()
             .filter(on_this_floor)
             .filter(|q| q.status != QuestStatus::Failed)
-            .map(|q| q.reward.xp())
+            .map(|q| points(q.reward))
             .sum();
-        if committed.saturating_add(reward.xp()) > floor.reward_budget {
+        if committed.saturating_add(points(reward)) > floor.reward_budget {
             return Err(invalid("floor reward budget exceeded"));
         }
         // Solvability: a cell next to the giver (and the other party of a

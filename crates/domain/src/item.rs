@@ -65,6 +65,8 @@ pub struct ItemTemplate {
     pub kind: ItemKind,
     /// May be the target of a retrieve quest.
     pub quest_target: bool,
+    /// Worth in reward-budget points; 0 for things never sold or won.
+    pub value: u32,
     pub glyph: char,
 }
 

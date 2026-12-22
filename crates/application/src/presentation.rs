@@ -2,7 +2,8 @@
 
 use dungeon404_domain::content;
 use dungeon404_domain::{
-    CheckOutcome, DomainEvent, ItemId, Party, Quest, QuestId, QuestPrimitive, QuestStatus, World,
+    CheckOutcome, DomainEvent, ItemId, ItemKind, ItemLocation, Party, Quest, QuestId,
+    QuestPrimitive, QuestStatus, World,
 };
 
 fn item_name(world: &World, id: ItemId) -> String {
@@ -10,6 +11,74 @@ fn item_name(world: &World, id: ItemId) -> String {
         .item(id)
         .and_then(|i| content::item_template(&i.template))
         .map_or_else(|| "something".to_owned(), |t| t.name.to_lowercase())
+}
+
+fn template_name(key: &str) -> &str {
+    content::item_template(key).map_or(key, |t| t.name.as_str())
+}
+
+/// An item's name with what it does, e.g. "Letter opener (d6 +1)".
+pub fn item_label(key: &str) -> String {
+    let name = template_name(key);
+    match content::item_template(key).map(|t| t.kind) {
+        Some(ItemKind::Weapon { die, attack: 0 }) => format!("{name} (d{die})"),
+        Some(ItemKind::Weapon { die, attack }) => format!("{name} (d{die} +{attack})"),
+        Some(ItemKind::Armor { armor } | ItemKind::Trinket { attack: 0, armor }) => {
+            format!("{name} (+{armor} armor)")
+        }
+        Some(ItemKind::Trinket { attack, .. }) => format!("{name} (+{attack} attack)"),
+        Some(ItemKind::Consumable { heal }) => format!("{name} (heals {heal})"),
+        _ => name.to_owned(),
+    }
+}
+
+/// The sponsor stand while it is open: the numbered shop offers and the
+/// loot box with its exact odds.
+pub fn sponsor_stand(world: &World) -> Vec<String> {
+    let Some(stand) = world.intermission() else {
+        return Vec::new();
+    };
+    let def = &world.floor_content().def;
+    let mut lines = Vec::new();
+    if let Some(shop) = &def.shop {
+        lines.push(format!("{}: {}", shop.name, shop.pitch));
+        for (n, o) in (0u8..).zip(&shop.offers) {
+            let label = item_label(&o.item);
+            lines.push(if stand.sold.contains(&n) {
+                format!("[{}] {label}: sold out", n + 1)
+            } else {
+                format!("[{}] {label}: {} credits", n + 1, o.price)
+            });
+        }
+    }
+    if let Some(b) = &def.loot_box {
+        lines.push(String::new());
+        if stand.box_opened {
+            lines.push(format!("{}: opened.", b.name));
+        } else {
+            lines.push(format!("[o] {}: {}", b.name, b.pitch));
+            let odds: Vec<String> = b
+                .entries
+                .iter()
+                .map(|e| match &e.item {
+                    Some(i) => format!("{}% {}", e.chance, item_label(i)),
+                    None => format!("{}% {} credits", e.chance, e.credits),
+                })
+                .collect();
+            lines.push(format!("Odds: {}.", odds.join(", ")));
+        }
+    }
+    lines
+}
+
+/// Achievements earned on the floor at `index`, with what they paid.
+pub fn achievements_of(world: &World, index: usize) -> Vec<String> {
+    content::floor(index)
+        .into_iter()
+        .flat_map(|f| &f.def.achievements)
+        .filter(|a| world.has_achievement(&a.key))
+        .map(|a| format!("{} (+{} credits): {}", a.name, a.credits, a.caption))
+        .collect()
 }
 
 fn party_name(world: &World, party: Party) -> String {
@@ -190,6 +259,29 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             party_name(world, Party::Character(*to))
         ),
         DomainEvent::XpGained { amount, .. } => format!("+{amount} XP."),
+        DomainEvent::CreditsGained { amount, .. } => format!("+{amount} credits."),
+        DomainEvent::AchievementEarned { achievement } => {
+            let a = content::achievement(achievement)?;
+            format!("Achievement: {}! {}", a.name, a.caption)
+        }
+        DomainEvent::ItemBought { item, price, .. } => format!(
+            "You buy the {} for {price} credits.",
+            item_name(world, item.id)
+        ),
+        DomainEvent::LootBoxOpened { roll, item } => match item {
+            Some(i) => {
+                let at_feet = if matches!(i.location, ItemLocation::Floor { .. }) {
+                    " It lands at your feet: your pockets are full."
+                } else {
+                    ""
+                };
+                format!(
+                    "You open the loot box (roll {roll}): {}.{at_feet}",
+                    template_name(&i.template)
+                )
+            }
+            None => format!("You open the loot box (roll {roll}): credits."),
+        },
         DomainEvent::QuestOffered { quest, .. } => task_line(world, quest),
         DomainEvent::CheckRolled {
             with,
@@ -373,6 +465,13 @@ pub fn campaign_summary(world: &World) -> Vec<String> {
         .chain(world.departed())
         .filter(|c| c.key.is_some() && c.interactions > 0)
         .count();
+    let achievements: Vec<&str> = content::catalog()
+        .floors
+        .iter()
+        .flat_map(|f| &f.def.achievements)
+        .filter(|a| world.has_achievement(&a.key))
+        .map(|a| a.name.as_str())
+        .collect();
     let p = world.player();
     vec![
         format!(
@@ -380,7 +479,18 @@ pub fn campaign_summary(world: &World) -> Vec<String> {
             if floors == 1 { "" } else { "s" },
             world.turn().get()
         ),
-        format!("XP {}, HP {}/{}.", p.xp, p.hp, p.max_hp),
+        format!(
+            "XP {}, HP {}/{}, {} credits.",
+            p.xp, p.hp, p.max_hp, p.credits
+        ),
+        format!(
+            "Achievements: {}.",
+            if achievements.is_empty() {
+                "none".to_owned()
+            } else {
+                achievements.join(", ")
+            }
+        ),
         format!(
             "Tasks: {} completed, {} failed, {} expired.",
             count(QuestStatus::Completed),
@@ -410,7 +520,8 @@ mod tests {
             campaign_summary(&w),
             vec![
                 "You cleared 0 floors in 0 turns.".to_owned(),
-                format!("XP 0, HP {0}/{0}.", w.player().max_hp),
+                format!("XP 0, HP {0}/{0}, 0 credits.", w.player().max_hp),
+                "Achievements: none.".to_owned(),
                 "Tasks: 0 completed, 0 failed, 0 expired.".to_owned(),
                 "Switched off: nobody.".to_owned(),
                 "People you talked to: 0.".to_owned(),

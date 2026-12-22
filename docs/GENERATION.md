@@ -14,7 +14,7 @@
 1. When the exit becomes reachable, the application builds a provisional floor report and starts the adaptation request (prefetch), with an idempotency key per floor transition.
 2. On exit, the final report is built. If it differs from the provisional one in a way that matters to the adjustment, the prefetched result is revalidated, and if needed discarded and requested again.
 3. The adjustment is validated and committed atomically together with the floor transition. If the provider fails, retries are exhausted or the budget is spent, the fallback adjuster's result is committed instead; the player is never blocked.
-4. The intermission screen shows the recap, achievements, sponsor offers and loot box while any remaining work completes.
+4. Once the floor is committed, the intermission shows the recap, achievements and what changed, then the sponsor stand (shop and loot box) of the floor just entered. The stand closes with the floor's first turn. It comes after the transition so that shopping never makes a prefetched adjustment stale.
 
 Replay never calls the model; accepted adjustments and their text are stored in the journal.
 

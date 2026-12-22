@@ -141,6 +141,9 @@ pub struct Archetype {
     pub glyph: char,
     /// Experience for defeating one.
     pub xp: u32,
+    /// Sponsor credits for defeating one (hostile archetypes).
+    #[serde(default)]
+    pub credits: u32,
     /// Used on the player when adjacent and ready (hostile archetypes).
     #[serde(default)]
     pub skill: Option<String>,
@@ -265,6 +268,7 @@ pub struct Rules {
     pub limits: Limits,
     pub statuses: StatusRules,
     pub negotiation: NegotiationRules,
+    pub credits: super::economy::CreditRules,
 }
 
 /// Seeded layout bounds for a floor.
@@ -396,7 +400,7 @@ pub struct FloorDef {
     pub enemy_spawn: Affordance,
     /// Archetype of that enemy.
     pub enemy: String,
-    /// Total quest XP the floor may award.
+    /// Cap on what the floor may hand out, in points (`economy.rs`).
     pub reward_budget: u32,
     /// Item template that carries clues.
     pub clue_template: String,
@@ -412,6 +416,13 @@ pub struct FloorDef {
     /// Characters from earlier floors who appear here too.
     #[serde(default)]
     pub returning: Vec<ReturningDef>,
+    #[serde(default, rename = "achievement")]
+    pub achievements: Vec<super::economy::AchievementDef>,
+    /// Sponsor shop and loot box of the intermission before this floor.
+    #[serde(default)]
+    pub shop: Option<super::economy::ShopDef>,
+    #[serde(default)]
+    pub loot_box: Option<super::economy::LootBoxDef>,
 }
 
 /// A cast member of an earlier floor who appears on this one, keeping their
@@ -452,6 +463,8 @@ struct ItemDef {
     kind: ItemKind,
     #[serde(default)]
     quest_target: bool,
+    #[serde(default)]
+    value: u32,
     glyph: char,
 }
 
@@ -493,6 +506,7 @@ pub struct FloorContent {
     pub knobs: Vec<KnobDef>,
     /// Fallback adjustment rules, read against the previous floor's report.
     pub rules: Vec<super::rules::RuleDef>,
+    pub(super) reward_table: super::economy::RewardTable,
 }
 
 impl FloorContent {
@@ -574,6 +588,7 @@ impl Catalog {
                 name: d.name,
                 kind: d.kind,
                 quest_target: d.quest_target,
+                value: d.value,
                 glyph: d.glyph,
             })
             .collect();
@@ -593,9 +608,10 @@ impl Catalog {
                 dialogue_index,
                 knobs: knob_file.knob,
                 rules: knob_file.rule,
+                reward_table: Default::default(),
             });
         }
-        let catalog = Self {
+        let mut catalog = Self {
             name: campaign.name,
             factions,
             archetypes,
@@ -605,6 +621,7 @@ impl Catalog {
             rules,
             floors,
         };
+        catalog.tabulate_rewards();
         catalog.validate()?;
         Ok(catalog)
     }
@@ -802,6 +819,7 @@ impl Catalog {
         }
         self.validate_classes()?;
         self.validate_skills()?;
+        self.validate_bounties()?;
         let p = &self.rules.player;
         if p.max_hp == 0 || p.damage_die == 0 {
             return Err(ContentError::Invalid(
@@ -846,6 +864,12 @@ impl Catalog {
                     .flat_map(|t| t.nodes.iter().map(|n| n.key.as_str()))
             }),
         )?;
+        unique(
+            "achievement",
+            self.floors
+                .iter()
+                .flat_map(|f| f.def.achievements.iter().map(|a| a.key.as_str())),
+        )?;
         let mut story = super::dialogue::StoryKeys::default();
         for i in 0..self.floors.len() {
             self.validate_floor(i)?;
@@ -854,6 +878,7 @@ impl Catalog {
             self.validate_rules(i, &story)?;
             self.validate_dialogue(i, &mut story)?;
             self.validate_knobs(i)?;
+            self.validate_economy(i, &story)?;
         }
         Ok(())
     }
@@ -1026,10 +1051,6 @@ impl Catalog {
         if f.quests.len() > self.rules.limits.max_active_quests {
             return bad("more quests than may be active at once".into());
         }
-        let total: u32 = f.quests.iter().map(|q| q.reward.xp()).sum();
-        if total > f.reward_budget {
-            return bad(format!("quest rewards {total} exceed the budget"));
-        }
         for q in &f.quests {
             require_character(f, &q.key, &q.giver)?;
             match (&q.item, q.room, &q.negotiate) {
@@ -1137,7 +1158,7 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 23);
+        assert_eq!(c.items.len(), 26);
         assert_eq!(c.factions.len(), 2);
         assert_eq!(c.floors.len(), FLOOR_COUNT);
         assert_eq!(c.floors[0].def.cast.len(), 5);
@@ -1267,7 +1288,7 @@ mod tests {
         let r = floor_with("room = \"storage\"", "room = \"vault\"");
         assert!(is_invalid(&r), "{r:?}");
         // Rewards above the floor budget.
-        let r = floor_with("reward_budget = 100", "reward_budget = 20");
+        let r = floor_with("reward_budget = 180", "reward_budget = 20");
         assert!(is_invalid(&r), "{r:?}");
         // A major character without goals.
         let r = floor_with(
@@ -1573,6 +1594,90 @@ mod tests {
             "",
         );
         assert!(is_invalid(&r), "{r:?}");
+    }
+
+    /// Floor 2 with one text replacement (which must apply).
+    fn showroom_with(from: &str, to: &str) -> Result<Catalog, ContentError> {
+        let text = EMBEDDED.floors[1].floor;
+        assert!(text.contains(from), "{from}");
+        with(|s| s.floors[1].floor = leak(text.replacen(from, to, 1)))
+    }
+
+    #[test]
+    fn the_economy_is_checked() {
+        for (from, to) in [
+            // Odds add up to 100.
+            ("chance = 35", "chance = 36"),
+            // Never sold below value; bounded.
+            ("price = 45", "price = 29"),
+            ("price = 45", "price = 5000"),
+            // Keys and quest items are not rewards.
+            (
+                "item = \"glimmer_cola\"\nprice",
+                "item = \"vip_wristband\"\nprice",
+            ),
+            ("item = \"foam_finger\"\n", "item = \"demo_unit\"\n"),
+            // An entry is an item or credits.
+            (
+                "item = \"foam_finger\"\n",
+                "item = \"foam_finger\"\ncredits = 5\n",
+            ),
+            // Achievements never reveal hidden facts.
+            (
+                "when = [{ tag = \"battered\" }]",
+                "when = [{ regard_at_least = [\"host\", 3] }]",
+            ),
+            (
+                "when = [{ tag = \"battered\" }]",
+                "when = [{ not_knows = \"gloss_rigged\" }]",
+            ),
+            ("when = [{ tag = \"battered\" }]", "when = []"),
+            // Everything counts against the budget.
+            ("reward_budget = 260", "reward_budget = 250"),
+        ] {
+            let r = showroom_with(from, to);
+            assert!(is_invalid(&r), "{from} -> {to}: {r:?}");
+        }
+        let r = showroom_with("{ flag = \"gloss_exposed\" }", "{ flag = \"gloss_typo\" }");
+        assert!(unknown(&r, "flag"), "{r:?}");
+        let r = with(|s| {
+            s.archetypes = leak(EMBEDDED.archetypes.replacen(
+                "key = \"clerk\"\n",
+                "key = \"clerk\"\ncredits = 5\n",
+                1,
+            ));
+        });
+        assert!(is_invalid(&r), "a bounty on cast: {r:?}");
+        // The first floor has no intermission.
+        let r = floor_with(
+            "[layout]",
+            "[shop]\nname = \"S\"\npitch = \"P\"\n[[shop.offer]]\nitem = \"ration_bar\"\nprice = 5\n\n[layout]",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+    }
+
+    #[test]
+    fn a_knob_set_over_the_reward_budget_is_refused() {
+        // An option no rule picks may be dearer than the budget allows...
+        let knobs = EMBEDDED.floors[1].knobs.replacen(
+            "options = [\"first_aid_kit\", \"ration_bar\"]",
+            "options = [\"first_aid_kit\", \"ration_bar\", \"branded_vest\"]",
+            1,
+        );
+        let c = with(|s| s.floors[1].knobs = leak(knobs)).expect("valid content");
+        let floor = &c.floors[1];
+        let mut set = super::super::KnobSet::defaults();
+        assert_eq!(set.check(floor), Ok(()));
+        set.set("sponsor_care", "first_aid_kit");
+        assert_eq!(set.check(floor), Ok(()));
+        // ...and then an adjustment that asks for it is refused.
+        set.set("sponsor_care", "branded_vest");
+        let issues = set.check(floor).expect_err("over budget");
+        assert!(
+            issues[0].contains("exceed the floor's budget"),
+            "{issues:?}"
+        );
+        assert!(floor.rewards(&set) > floor.def.reward_budget);
     }
 
     /// Floor 2's knobs file with `rule` appended.

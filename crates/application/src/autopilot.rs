@@ -130,6 +130,14 @@ pub fn run_with<S: JournalStore>(
         for line in describe_all(session.world(), &committed.events) {
             log(line);
         }
+        let mut p = Pilot {
+            session: &mut *session,
+            provider,
+            log: &mut *log,
+            persona,
+            steps: 0,
+        };
+        p.visit_stand()?;
     }
 }
 
@@ -507,6 +515,64 @@ impl<S: JournalStore> Pilot<'_, S> {
             })
             .map(|c| c.id)
             .collect()
+    }
+
+    /// The sponsor stand between floors: open the loot box, buy gear that
+    /// beats what is worn, then the best healing that fits, and wear what
+    /// is better.
+    fn visit_stand(&mut self) -> Result<(), AppError> {
+        let Some(stand) = self.world().intermission() else {
+            return Ok(());
+        };
+        let def = &self.world().floor_content().def;
+        if def.loot_box.is_some() && !stand.box_opened {
+            self.act(PlayerCommand::OpenLootBox)?;
+        }
+        let capacity = content::rules().limits.inventory_capacity;
+        loop {
+            let w = self.world();
+            // Room for the floor's quest items and pass.
+            if w.inventory().count() + 3 > capacity {
+                break;
+            }
+            let Some(stand) = w.intermission() else { break };
+            let best = def
+                .shop
+                .iter()
+                .flat_map(|s| (0u8..).zip(&s.offers))
+                .filter(|(n, o)| !stand.sold.contains(n) && o.price <= w.player().credits)
+                .filter_map(|(n, o)| {
+                    let rank = match content::item_template(&o.item)?.kind {
+                        ItemKind::Consumable { heal } => (0, u32::from(heal)),
+                        // Not a second piece for a slot just bought for.
+                        k if k.slot().is_some()
+                            && self.upgrade(&o.item)
+                            && !w.inventory().any(|i| i.template == o.item) =>
+                        {
+                            (1, o.price)
+                        }
+                        _ => return None,
+                    };
+                    Some((rank, std::cmp::Reverse(n)))
+                })
+                .max();
+            let Some((_, std::cmp::Reverse(offer))) = best else {
+                break;
+            };
+            self.act(PlayerCommand::Buy { offer })?;
+        }
+        let carried: Vec<(ItemId, String)> = self
+            .world()
+            .inventory()
+            .filter(|i| !i.equipped)
+            .map(|i| (i.id, i.template.clone()))
+            .collect();
+        for (item, template) in carried {
+            if self.upgrade(&template) {
+                self.act(PlayerCommand::Equip { item })?;
+            }
+        }
+        Ok(())
     }
 
     fn visit(&mut self, who: CharacterId) -> Result<Option<AutopilotEnd>, AppError> {

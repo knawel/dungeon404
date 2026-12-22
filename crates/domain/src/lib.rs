@@ -47,8 +47,8 @@ pub use knowledge::{Fact, Party, Provenance, Relationship, Visibility};
 pub use quest::{Quest, QuestPrimitive, QuestStatus, RewardTier};
 pub use report::{FloorReport, ReportHash};
 pub use status::{StatusKind, Statuses};
-pub use world::{Committed, Faction, Player, PlayerStats, World};
+pub use world::{Committed, Faction, Intermission, Player, PlayerStats, World};
 
 /// Version of the rules implemented by this crate. Recorded in every campaign;
 /// a replay with a different ruleset version must be treated as a migration.
-pub const RULESET_VERSION: u32 = 7;
+pub const RULESET_VERSION: u32 = 8;

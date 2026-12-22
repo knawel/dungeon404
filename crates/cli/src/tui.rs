@@ -1,6 +1,8 @@
 //! Minimal Ratatui front end. Renders only committed state and events.
 
-use dungeon404_application::presentation::{campaign_summary, describe_all, floor_setup};
+use dungeon404_application::presentation::{
+    achievements_of, campaign_summary, describe_all, floor_setup, item_label, sponsor_stand,
+};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,7 +10,7 @@ use std::time::Duration;
 use dungeon404_application::{Adjuster, Beat, BeatPolicy, GameSession, NarrativeOutcome};
 use dungeon404_domain::content;
 use dungeon404_domain::{
-    AdjustmentSource, Character, Direction, DomainEvent, ItemKind, PlayerCommand, Pos, Tier, World,
+    AdjustmentSource, Character, Direction, DomainEvent, PlayerCommand, Pos, Tier, World,
 };
 use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError, ProviderResponse};
@@ -85,6 +87,8 @@ struct App {
     /// The floor whose adjustment was already prefetched (once per floor).
     prefetched_floor: Option<usize>,
     intermission: Option<Intermission>,
+    /// The sponsor stand is on screen (while the world keeps it open).
+    stand: bool,
     tick: usize,
     quit: bool,
 }
@@ -109,6 +113,7 @@ pub fn run(
         prefetch: None,
         prefetched_floor: None,
         intermission: None,
+        stand: false,
         tick: 0,
         quit: false,
     };
@@ -117,6 +122,7 @@ pub fn run(
     let lines = describe_all(app.session.world(), &history);
     app.push(lines);
     app.maybe_prefetch();
+    app.stand = app.session.world().intermission().is_some();
     let result = ratatui::run(|terminal| app.event_loop(terminal));
     app.shutdown();
     result?;
@@ -293,6 +299,21 @@ impl App {
             }
             return;
         }
+        if self.stand_visible() {
+            match code {
+                KeyCode::Char('q') => self.quit = true,
+                KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Esc => self.stand = false,
+                KeyCode::Char('o') => self.execute(PlayerCommand::OpenLootBox),
+                KeyCode::Char(c @ '1'..='9') => {
+                    let n = c.to_digit(10).and_then(|d| u8::try_from(d).ok());
+                    if let Some(offer) = n.and_then(|n| n.checked_sub(1)) {
+                        self.execute(PlayerCommand::Buy { offer });
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         if let Some(purpose) = self.approval.clone() {
             match code {
                 KeyCode::Char('a') => {
@@ -393,6 +414,14 @@ impl App {
                     return;
                 }
             },
+            KeyCode::Char('b') => {
+                if self.session.world().intermission().is_some() {
+                    self.stand = true;
+                } else {
+                    self.status = "There is no sponsor stand open.".into();
+                }
+                return;
+            }
             KeyCode::Char('>') => PlayerCommand::Descend,
             KeyCode::Char(c @ ('u' | 'e' | 'd' | 'v')) => {
                 let action = match c {
@@ -524,9 +553,14 @@ impl App {
                     &t.committed.events,
                     note,
                 ));
+                self.stand = true;
             }
             Err(e) => self.status = e.to_string(),
         }
+    }
+
+    fn stand_visible(&self) -> bool {
+        self.stand && self.intermission.is_none() && self.session.world().intermission().is_some()
     }
 
     /// The target for the class skill: an adjacent hostile for a skill
@@ -605,7 +639,9 @@ impl App {
         } else if needs_class(world) {
             "1-4 pick a class · q quit".to_owned()
         } else if self.intermission.is_some() {
-            "Enter starts the floor · q quit".to_owned()
+            "Enter continues · q quit".to_owned()
+        } else if self.stand_visible() {
+            "1-9 buy · o open the loot box · Enter starts the floor · q quit".to_owned()
         } else if self.beat.is_some() {
             let spin = SPINNER[self.tick / 4 % SPINNER.len()];
             format!("{spin} Preparing the next floor... (Esc: set it up offline instead)")
@@ -636,10 +672,12 @@ impl App {
             let mut lines: Vec<Line<'static>> = i.lines.iter().cloned().map(Line::from).collect();
             lines.push(Line::from(""));
             lines.push(Line::styled(
-                "Press Enter to start the floor.",
+                "Press Enter to continue.",
                 Style::new().fg(Color::DarkGray),
             ));
             draw_dialog(frame, &i.title, lines);
+        } else if self.stand_visible() {
+            draw_stand(frame, world);
         }
         if self.approval.is_some()
             && let Some(budget) = &self.budget
@@ -662,7 +700,7 @@ impl App {
                 world.turn().get(),
                 world.revision()
             )),
-            Line::from(format!("XP {}", p.xp)),
+            Line::from(format!("XP {}  Credits {}", p.xp, p.credits)),
             {
                 let s = world.player_stats();
                 Line::from(format!(
@@ -875,21 +913,7 @@ fn draw_class_picker(frame: &mut Frame) {
     ];
     for (n, c) in (1..).zip(&content::catalog().classes) {
         let s = c.stats;
-        let kit: Vec<String> = c
-            .kit
-            .iter()
-            .filter_map(|k| content::item_template(k))
-            .map(|t| match t.kind {
-                ItemKind::Weapon { die, attack: 0 } => format!("{} (d{die})", t.name),
-                ItemKind::Weapon { die, attack } => format!("{} (d{die} +{attack})", t.name),
-                ItemKind::Armor { armor } => format!("{} (+{armor} armor)", t.name),
-                ItemKind::Trinket { attack, armor } if attack > 0 => {
-                    format!("{} (+{} attack)", t.name, attack + armor)
-                }
-                ItemKind::Trinket { .. } => format!("{} (+1 armor)", t.name),
-                _ => t.name.clone(),
-            })
-            .collect();
+        let kit: Vec<String> = c.kit.iter().map(|k| item_label(k)).collect();
         lines.push(Line::styled(
             format!("[{n}] {}: {}", c.name, c.pitch),
             Style::new().add_modifier(Modifier::BOLD),
@@ -921,6 +945,29 @@ fn draw_class_picker(frame: &mut Frame) {
     draw_dialog(frame, "Sign-on", lines);
 }
 
+/// The sponsor stand: credits, pockets, the shop and the loot box.
+fn draw_stand(frame: &mut Frame, world: &World) {
+    let mut lines = vec![
+        Line::styled(
+            format!(
+                "Credits: {}. Pockets: {} of {}.",
+                world.player().credits,
+                world.inventory().count(),
+                content::rules().limits.inventory_capacity
+            ),
+            Style::new().fg(Color::Yellow),
+        ),
+        Line::from(""),
+    ];
+    lines.extend(sponsor_stand(world).into_iter().map(Line::from));
+    lines.push(Line::from(""));
+    lines.push(Line::styled(
+        "Press Enter to start the floor. The stand closes with your first turn (b reopens it until then).",
+        Style::new().fg(Color::DarkGray),
+    ));
+    draw_dialog(frame, "Sponsor stand", lines);
+}
+
 /// The intermission for the floor just entered by `events`: who set it up,
 /// the model's recap (labelled), and what changed from the authored plan.
 fn intermission(world: &World, events: &[DomainEvent], source_note: String) -> Intermission {
@@ -932,6 +979,12 @@ fn intermission(world: &World, events: &[DomainEvent], source_note: String) -> I
             lines.push(String::new());
             lines.push(format!("Recap (model-written): {r}"));
         }
+    }
+    let earned = achievements_of(world, world.floor_index().saturating_sub(1));
+    if !earned.is_empty() {
+        lines.push(String::new());
+        lines.push("Achievements:".to_owned());
+        lines.extend(earned.into_iter().map(|l| format!("- {l}")));
     }
     lines.push(String::new());
     lines.push("What changed:".to_owned());
@@ -1160,6 +1213,30 @@ mod tests {
         world
             .execute(&Command::Player(PlayerCommand::Choose { option }))
             .expect("choose");
+    }
+
+    #[test]
+    fn the_stand_shows_prices_and_exact_odds() {
+        // The stand opens on entering floor 2; a scratch floor 1 finish is
+        // the application tests' job, so edit a serialised world.
+        let world = World::new_campaign(31).expect("campaign");
+        let mut v = serde_json::to_value(&world).expect("json");
+        v["floor"] = 1.into();
+        v["intermission"] = serde_json::json!({ "sold": [1], "box_opened": false });
+        v["player"]["credits"] = 60.into();
+        let world: World = serde_json::from_value(v).expect("world");
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).expect("terminal");
+        terminal.draw(|f| draw_stand(f, &world)).expect("draw");
+        let text = terminal.backend().to_string();
+        for part in [
+            "Credits: 60.",
+            "[1] First-aid kit (heals 8): 15 credits",
+            "[2] Glimmer Cola (heals 6): sold out",
+            "35% Ration bar",
+            "Press Enter to start the floor.",
+        ] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
     }
 
     #[test]

@@ -25,6 +25,8 @@ pub enum StreamKind {
     Combat,
     /// Negotiation checks in dialogue.
     Talk,
+    /// Loot boxes.
+    Loot,
 }
 
 impl StreamKind {
@@ -33,6 +35,7 @@ impl StreamKind {
             Self::MapGen => 1,
             Self::Combat => 2,
             Self::Talk => 3,
+            Self::Loot => 4,
         }
     }
 }

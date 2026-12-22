@@ -102,6 +102,26 @@ pub enum DomainEvent {
         amount: u32,
         total: u32,
     },
+    CreditsGained {
+        amount: u32,
+        total: u32,
+    },
+    /// Earned on leaving a floor; its credits follow.
+    AchievementEarned {
+        achievement: String,
+    },
+    /// Bought from the sponsor shop, for `price` credits.
+    ItemBought {
+        offer: u8,
+        item: Item,
+        price: u32,
+    },
+    /// The loot box gave `item` (at the player's feet if their pockets were
+    /// full), or credits, which follow. `roll` is a d100.
+    LootBoxOpened {
+        roll: u8,
+        item: Option<Item>,
+    },
     /// An authored quest placed on the floor, with its item for a retrieve
     /// quest.
     QuestOffered {
@@ -264,6 +284,10 @@ impl DomainEvent {
             Self::ItemUsed { .. } => "item_used",
             Self::ItemGiven { .. } => "item_given",
             Self::XpGained { .. } => "xp_gained",
+            Self::CreditsGained { .. } => "credits_gained",
+            Self::AchievementEarned { .. } => "achievement_earned",
+            Self::ItemBought { .. } => "item_bought",
+            Self::LootBoxOpened { .. } => "loot_box_opened",
             Self::QuestOffered { .. } => "quest_offered",
             Self::CheckRolled { .. } => "check_rolled",
             Self::CharacterStoodDown { .. } => "character_stood_down",

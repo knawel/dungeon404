@@ -13,7 +13,7 @@ exit_pass = "vip_wristband"
 genesis_items = ["ration_bar", "first_aid_kit", "foam_finger", "crowd_baton", "branded_vest", "lucky_lanyard"]
 enemy_spawn = "vault"
 enemy = "promo_drone"
-reward_budget = 100
+reward_budget = 260
 clue_template = "memo"
 
 [layout]
@@ -137,3 +137,84 @@ key = "spotlight"
 giver = "competitor"
 negotiate = "host"
 reward = "minor"
+
+# ------------------------------------------------------------ rewards ---
+
+[[achievement]]
+key = "brand_ambassador"
+name = "Brand Ambassador"
+caption = "Finished every task in the Showroom. Your face now belongs to a cola."
+when = [{ tag = "completionist" }]
+credits = 15
+
+[[achievement]]
+key = "unscheduled_break"
+name = "Unscheduled Break"
+caption = "Talked a foam bottle cap into asserting its labour rights."
+when = [{ flag = "fizzwick_on_break" }]
+credits = 15
+
+[[achievement]]
+key = "consumer_advocate"
+name = "Consumer Advocate"
+caption = "Exposed the loot boxes. Loot box sales are up."
+when = [{ flag = "gloss_exposed" }]
+credits = 10
+
+[[achievement]]
+key = "frequent_bleeder"
+name = "Frequent Bleeder"
+caption = "Lost more blood than a contestant is issued. Please return the excess."
+when = [{ tag = "battered" }]
+credits = 5
+
+# The intermission before this floor: a shop (one of each; a price is never
+# below the item's value) and one free loot box. Chances are percentages,
+# add up to 100 and are shown before opening.
+[shop]
+name = "Glimmer Cola Pop-up Stand"
+pitch = "Everything must go. So must you, shortly."
+
+[[shop.offer]]
+item = "first_aid_kit"
+price = 15
+
+[[shop.offer]]
+item = "glimmer_cola"
+price = 10
+
+[[shop.offer]]
+item = "autographed_bat"
+price = 45
+
+[[shop.offer]]
+item = "stunt_pads"
+price = 30
+
+[loot_box]
+name = "Contractual Gratitude Box"
+pitch = "Free, with the odds printed on the side. Legal insisted."
+
+[[loot_box.entry]]
+chance = 35
+item = "ration_bar"
+
+[[loot_box.entry]]
+chance = 25
+item = "glimmer_cola"
+
+[[loot_box.entry]]
+chance = 20
+credits = 15
+
+[[loot_box.entry]]
+chance = 12
+item = "first_aid_kit"
+
+[[loot_box.entry]]
+chance = 5
+item = "foam_finger"
+
+[[loot_box.entry]]
+chance = 3
+item = "lucky_lanyard"

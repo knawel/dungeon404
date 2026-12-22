@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use dungeon404_application::GameSession;
 use dungeon404_application::autopilot::{self, AutopilotEnd};
-use dungeon404_domain::{QuestPrimitive, QuestStatus, World};
+use dungeon404_domain::{DomainEvent, QuestPrimitive, QuestStatus, World, content};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
 
 const SEEDS: u64 = 40;
@@ -17,6 +17,36 @@ fn play(seed: u64) -> (AutopilotEnd, GameSession<SqliteJournal>) {
         GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign");
     let end = autopilot::run(&mut s, &MockProvider, &mut |_| {}).expect("autopilot");
     (end, s)
+}
+
+/// XP is left out for kills (they are not part of the budget); everything
+/// else paid on a floor, in points, fits its reward budget.
+fn rewards_stay_within_budget(s: &GameSession<SqliteJournal>) {
+    let value = |t: &str| content::item_template(t).map_or(0, |t| t.value);
+    let (mut floor, mut paid) = (0, 0);
+    let check = |floor: usize, paid: u32| {
+        let f = content::floor(floor).expect("floor");
+        assert!(paid <= f.def.reward_budget, "{}: {paid}", f.key);
+    };
+    for e in s.recent_events(u64::MAX).expect("events") {
+        match e {
+            DomainEvent::FloorEntered { .. } => {
+                check(floor, paid);
+                (floor, paid) = (floor + 1, 0);
+            }
+            DomainEvent::CreditsGained { amount, .. } => paid += amount,
+            DomainEvent::QuestCompleted { quest } => {
+                paid += s.world().quest(quest).map_or(0, |q| q.reward.xp());
+            }
+            DomainEvent::ItemBought { item, .. }
+            | DomainEvent::LootBoxOpened {
+                item: Some(item), ..
+            } => paid += value(&item.template),
+            _ => {}
+        }
+    }
+    assert!(paid > 0 || floor > 0);
+    check(floor, paid);
 }
 
 fn boss_alive(w: &World) -> bool {
@@ -54,14 +84,15 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
             AutopilotEnd::BetweenFloors => unreachable!("run never stops between floors"),
         }
         s.verify_journal().expect("replays without a provider");
+        rewards_stay_within_budget(&s);
         *ends.entry(format!("{end:?}")).or_default() += 1;
     }
     // Balance guard (deterministic for these seeds): each boss is a real
     // fight but a prepared player usually gets through both floors. Over
-    // seeds 1-200 at campaign-m4.3 (classless, loyal, fallback rules between
-    // floors, wearing the best gear found, bosses using their skills): 161
-    // finish, 12 fall on floor 1 and 27 on floor 2. As a whistleblower:
-    // 143, 12 and 45.
+    // seeds 1-200 at campaign-m4.5 (classless, loyal, fallback rules between
+    // floors, shopping at the sponsor stand, wearing the best gear found):
+    // 165 finish, 12 fall on floor 1 and 23 on floor 2. As a whistleblower:
+    // 157, 12 and 31.
     let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
     assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
@@ -69,8 +100,8 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
 
 /// Every class can finish the campaign, and its choice replays.
 /// Over seeds 1-200 (loyal / whistleblower, fallback rules) at
-/// campaign-m4.3, using their skills, the finishers are: brawler 183 / 172,
-/// fixer 154 / 143, grifter 178 / 157, medic 178 / 170; classless 161 / 143.
+/// campaign-m4.5, the finishers are: brawler 179 / 174, fixer 158 / 145,
+/// grifter 169 / 161, medic 175 / 159; classless 165 / 157.
 #[test]
 fn every_class_gets_through() {
     for class in &dungeon404_domain::content::catalog().classes {

@@ -23,3 +23,9 @@ exposed_armor = 2
 [negotiation]
 partial_band = 4
 regard_cap = 3
+
+# Sponsor credits for a completed quest, by reward tier (on top of its XP).
+[credits]
+quest_minor = 10
+quest_standard = 20
+quest_major = 40

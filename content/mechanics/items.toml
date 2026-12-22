@@ -3,6 +3,8 @@
 #   { weapon = { die = 4|6|8|10|12, attack = 0..2 } }  replaces the damage die
 #   { armor = { armor = 1..3 } }
 #   { trinket = { attack = 0..1, armor = 0..1 } }      one bonus point
+# `value` is an item's worth in reward-budget points (floor.toml); items
+# that are sold, won in a loot box or granted by a knob need one.
 # `quest_target` items may be retrieve targets (never gear).
 
 [[item]]
@@ -50,12 +52,14 @@ glyph = "?"
 key = "ration_bar"
 name = "Ration bar"
 kind = { consumable = { heal = 4 } }
+value = 5
 glyph = "!"
 
 [[item]]
 key = "first_aid_kit"
 name = "First-aid kit"
 kind = { consumable = { heal = 8 } }
+value = 10
 glyph = "!"
 
 [[item]]
@@ -100,6 +104,7 @@ glyph = "?"
 key = "foam_finger"
 name = "Foam finger"
 kind = "curio"
+value = 2
 glyph = "~"
 
 # ------------------------------------------------------------------ gear ---
@@ -108,30 +113,35 @@ glyph = "~"
 key = "letter_opener"
 name = "Letter opener"
 kind = { weapon = { die = 6, attack = 1 } }
+value = 15
 glyph = ")"
 
 [[item]]
 key = "padded_cardigan"
 name = "Padded cardigan"
 kind = { armor = { armor = 1 } }
+value = 15
 glyph = "["
 
 [[item]]
 key = "crowd_baton"
 name = "Crowd-control baton"
 kind = { weapon = { die = 8 } }
+value = 20
 glyph = ")"
 
 [[item]]
 key = "branded_vest"
 name = "Sponsor-branded vest"
 kind = { armor = { armor = 2 } }
+value = 30
 glyph = "["
 
 [[item]]
 key = "lucky_lanyard"
 name = "Lucky lanyard"
 kind = { trinket = { attack = 1 } }
+value = 15
 glyph = "\""
 
 # Class kits (classes.toml).
@@ -152,4 +162,27 @@ glyph = ")"
 key = "counterfeit_badge"
 name = "Counterfeit staff badge"
 kind = { trinket = { armor = 1 } }
+glyph = "\""
+
+# Sponsor stand (shop and loot box).
+
+[[item]]
+key = "glimmer_cola"
+name = "Glimmer Cola"
+kind = { consumable = { heal = 6 } }
+value = 8
+glyph = "!"
+
+[[item]]
+key = "autographed_bat"
+name = "Autographed bat"
+kind = { weapon = { die = 8, attack = 1 } }
+value = 30
+glyph = ")"
+
+[[item]]
+key = "stunt_pads"
+name = "Stunt pads"
+kind = { trinket = { armor = 1 } }
+value = 15
 glyph = "\""
