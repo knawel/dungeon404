@@ -1,6 +1,6 @@
 # M3 completion report (draft)
 
-Date: 2026-12-22. Toolchain: rustc/cargo 1.93.1 (pinned), edition 2024. Commits 272d1ff … slice 6 on main. Status: **gate met by automated tests and a scripted TUI smoke run. Still open: the paid live adjustment and a manual playthrough by a person** (see "Not yet run").
+Date: 2026-12-22. Toolchain: rustc/cargo 1.93.1 (pinned), edition 2024. Commits 272d1ff … slice 6 on main. Status: **gate met by automated tests, a scripted TUI smoke run and one paid live adjustment. Still open: a manual playthrough by a person** (see "Not yet run").
 
 ## Acceptance gate (PLAN.md: floor report, floor-adjustment schema and validator, prefetch with staleness revalidation, fallback adjuster, intermission screen; floor-1 choices visibly change floor 2; replay without model calls)
 | Gate | Status | Evidence |
@@ -49,8 +49,15 @@ Each run drove the release TUI under tmux from a save at floor 1's open exit, bu
 - **Mock provider (whistleblower save).** The prefetch went out at startup (request base revision r309, before the descend) and was the only request. It was accepted after leaving. The intermission listed the mock's `[model-written]` lines and the labelled recap.
 - **OpenAI provider, network off (loyal save).** The run used a dummy key, with every proxy variable pointed at a dead local port. User namespaces were not available, so the network could not be cut properly. The request failed with "cannot connect to the provider" and was recorded as failed. The floor was set up by the fallback (5 rules), and the intermission said so and showed no recap. The dummy key did not appear in the logs.
 
+## Paid live run
+`live_floor_adjustment_commits_and_replays` was run once on 2026-12-22: the whistleblower save's first request was accepted with no repair, cost $0.0106, took about 7 s in total, and the journal replayed (311 entries) without a provider. The model (the configured director, `gpt-6.2-sol`):
+- kept the fallback's choices: Prisk present, Pike present, the first-aid kit and the armored mascot;
+- rewrote the three greeting slots;
+- wrote a factual recap of floor 1, naming the boss, the quests, the ledger given to Pike, and the damage taken.
+
+One run is a smoke test, not an evaluation of schema validity or repair rates.
+
 ## Not yet run
-- **`live_floor_adjustment_commits_and_replays`** (billed, at most $0.25 by its budget cap). It awaits the user's go-ahead. Until it runs, no v2 prompt or schema has been tried against the real API.
 - **Manual TUI playthrough of both floors by a person** with the network off. Also still open from M1 and M2.
 - **Human playtest metrics** from docs/TESTING.md (players naming a change caused by their choices; fun and agency) are M5 work.
 

@@ -101,7 +101,7 @@ Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch wi
   - **Prefetch:** `World::exit_open()` and `GameSession::prefetch_purpose()`. The TUI sends the request when the exit opens (once per floor) and holds the answer unvalidated. After `Descend` it validates the answer against the final report (`advance_beat`), waits for it if still in flight, or replaces it with a fresh request if the budget guard refused it. `GameSession::adjust_next_floor_prefetched` is the synchronous form.
   - **Staleness:** `FloorReport::decision_hash()` and `decision_view()` leave out `VOLATILE` (turns, current HP, completed). The request's `report_hash` and the validator use it, and the model's context is the decision view. The full `hash()` changed on every step.
   - **Intermission:** a TUI dialog after each transition shows the floor, the adjuster (and why the model's answer was not used), the labelled recap, and "What changed" (`presentation::floor_setup`). Attitudes are named without direction, and model lines are marked. Dialog height now accounts for wrapping.
-  - **Live test:** `live_floor_adjustment_commits_and_replays` (billed, $0.25 cap, opt-in) has not been run.
+  - **Live test:** `live_floor_adjustment_commits_and_replays` (billed, $0.25 cap, opt-in) was run once on 2026-12-22: the whistleblower save's first request was accepted with no repair, cost $0.0106, took about 7 s in total, and the journal replayed (311 entries) without a provider.
   - **Tests:** `infrastructure/tests/prefetch.rs` (7):
     - nothing is prefetched before the exit opens or after leaving;
     - the decision hash ignores dawdling and leaving;
