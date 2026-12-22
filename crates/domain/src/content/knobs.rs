@@ -5,6 +5,7 @@
 //! declarations ([`KnobSet::check`]) before a floor is built with it. Keys a
 //! set leaves out take their default, so the defaults alone make the floor.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -365,27 +366,28 @@ impl FloorContent {
         })
     }
 
-    /// The line a node says under `knobs`: a text slot, a variant, or the
-    /// authored line.
-    pub fn node_line<'a>(&'a self, knobs: &'a KnobSet, node: &str) -> Option<&'a str> {
+    /// The line a node says under `knobs`: the authored line or a variant
+    /// of it, after the remark in its text slot if there is one. The
+    /// authored part is never left out, because the choices reply to it.
+    pub fn node_line<'a>(&'a self, knobs: &'a KnobSet, node: &str) -> Option<Cow<'a, str>> {
         let (_, def) = self.dialogue_node(node)?;
+        let (mut remark, mut line) = (None, def.line.as_str());
         for k in &self.knobs {
             match k {
                 KnobDef::TextSlot { key, node: n, .. } if n == node => {
-                    if let Some(text) = knobs.explicit(key) {
-                        return Some(text);
-                    }
+                    remark = knobs.explicit(key);
                 }
                 KnobDef::LineVariant { key, node: n, .. } if n == node => {
                     let variant = self.knob_value(knobs, key)?;
-                    if let Some(line) = def.variants.get(variant) {
-                        return Some(line);
-                    }
+                    line = def.variants.get(variant).map_or(line, String::as_str);
                 }
                 _ => {}
             }
         }
-        Some(&def.line)
+        Some(match remark {
+            Some(r) => Cow::Owned(format!("{r} {line}")),
+            None => Cow::Borrowed(line),
+        })
     }
 
     /// The boss modifier picked by the knobs, if any.
@@ -514,18 +516,12 @@ impl Catalog {
                 KnobDef::TextSlot {
                     node, max_chars, ..
                 } => {
-                    let (_, n) = fc
-                        .dialogue_node(node)
+                    fc.dialogue_node(node)
                         .ok_or_else(|| unknown(key, "dialogue node", node))?;
                     if *max_chars == 0 || *max_chars > crate::world::limits::MAX_LINE {
                         return bad(format!(
                             "{key}: max_chars must be 1..={}",
                             crate::world::limits::MAX_LINE
-                        ));
-                    }
-                    if n.line.chars().count() > *max_chars {
-                        return bad(format!(
-                            "{key}: the authored line of {node} is longer than max_chars"
                         ));
                     }
                 }

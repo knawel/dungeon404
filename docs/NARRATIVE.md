@@ -36,7 +36,7 @@ A knob is a named, typed parameter that an authored floor exposes to adaptation.
 - `rumour_pool` selection;
 - `sponsor_offer` and `loot_bias` from authored item templates within the floor reward budget;
 - `boss_modifier` from the boss's authored list;
-- `text_slot`: bounded rewritable text (greeting, rumour, sponsor pitch, recap episode, achievement caption), with a length limit and an authored default.
+- `text_slot`: a bounded remark said before a node's authored line, which always follows it because the choices reply to it (ADR 0011). Default: no remark.
 
 Main-quest givers, the exit and the boss's presence are not knobs.
 
@@ -92,7 +92,7 @@ Prefetch and the intermission (M3 slice 6, ADR 0007):
   - "What changed" against the authored defaults (`presentation::floor_setup`). Model-written lines are marked, and attitudes are named without their direction.
 
 ## Fallback adjuster
-A deterministic rule set maps report facts to knob values (for example: betrayed this NPC's ally → `wary`; carries fire items → fire-synergy sponsor offer). Text slots keep their authored defaults. It must always produce a valid adjustment.
+A deterministic rule set maps report facts to knob values (for example: betrayed this NPC's ally → `wary`; carries fire items → fire-synergy sponsor offer). Text slots stay empty, so only the authored lines are said. It must always produce a valid adjustment.
 
 Implemented in M3 slice 4. The rules live as `[[rule]]` entries in the next floor's `knobs.toml`; the file header documents the format. Each rule has a `key`, a list of `when` conditions on the report of the floor just finished, and a `set` table of knob values. The conditions cover flags, a character's memories, helped or let down, talked to, alive, hostile or dead, regard bands, the finished floor's quest outcomes, secrets known, habit tags and carried items, and since M4 the class, worn slots and achievements.
 

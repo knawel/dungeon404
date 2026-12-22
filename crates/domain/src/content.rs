@@ -34,7 +34,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "campaign-m5.4";
+pub const CONTENT_VERSION: &str = "campaign-m5.5";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)

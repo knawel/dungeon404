@@ -1644,7 +1644,7 @@ impl Tx<'_> {
             with,
             node: def.key.clone(),
         })?;
-        let line = self.world.node_line(def).to_owned();
+        let line = self.world.node_line(def).into_owned();
         self.emit(DomainEvent::DialogueSpoken {
             speaker: with,
             line,

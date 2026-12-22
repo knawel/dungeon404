@@ -1236,7 +1236,10 @@ fn draw_conversation(frame: &mut Frame, area: ratatui::layout::Rect, world: &Wor
         .character(conv.with)
         .map_or("Someone", |c| c.identity.name.as_str())
         .to_owned();
-    let mut lines = vec![Line::from(world.node_line(node).to_owned()), Line::from("")];
+    let mut lines = vec![
+        Line::from(world.node_line(node).into_owned()),
+        Line::from(""),
+    ];
     for o in world.dialogue_options() {
         lines.push(Line::from(vec![
             Span::styled(
@@ -1335,6 +1338,39 @@ mod tests {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// The longest remark, the authored line after it and every choice fit
+    /// the panel, whose size is the map's on any terminal.
+    #[test]
+    fn the_longest_remark_leaves_room_for_every_choice() {
+        let map = World::new_campaign(31).expect("campaign");
+        let map = map.map();
+        // Inside the margin and the border.
+        let width = usize::from(map.width()) + 2 - 4 - 2;
+        let height = usize::from(map.height()) + 2 - 2 - 2;
+        for f in &content::catalog().floors {
+            for k in &f.knobs {
+                let content::KnobDef::TextSlot {
+                    key,
+                    node,
+                    max_chars,
+                } = k
+                else {
+                    continue;
+                };
+                let (_, def) = f.dialogue_node(node).expect("node");
+                let remark = "remarks ".repeat(max_chars / 8);
+                let said = wrap(&format!("{remark}{}", def.line), width).len();
+                let choices: usize = def
+                    .choices
+                    .iter()
+                    .map(|c| wrap(&format!("1. {}", c.text), width).len())
+                    .sum();
+                let rows = said + 1 + choices + 1;
+                assert!(rows <= height, "{}: {key}: {rows} > {height}", f.key);
+            }
+        }
     }
 
     #[test]

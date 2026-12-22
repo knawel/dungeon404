@@ -84,19 +84,19 @@ default = "ration_bar"
 key = "host_greeting"
 kind = "text_slot"
 node = "gloss_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "competitor_greeting"
 kind = "text_slot"
 node = "dani2_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "clerk_greeting"
 kind = "text_slot"
 node = "prisk2_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "mascot_modifier"

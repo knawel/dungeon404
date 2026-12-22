@@ -205,6 +205,31 @@ fn a_campaign_finished_before_the_finale_gets_its_ending() {
     std::fs::remove_dir_all(&d).ok();
 }
 
+/// Up to campaign-m5.4 a model-written greeting replaced the authored one and
+/// could be longer than a remark may be. It is dropped, on the floor's
+/// recorded start too; every other knob stays.
+#[test]
+fn an_old_written_greeting_gives_way_to_the_authored_one() {
+    let mut s = common::between_floors(Persona::Whistleblower);
+    s.enter_floor_with_fallback().expect("floor 2");
+    let mut was = serde_json::to_value(s.world()).expect("json");
+    let knobs = was["knobs"].clone();
+    let age = |state: &mut Value| {
+        state["knobs"]["host_greeting"] = json!("x".repeat(300));
+        state["ruleset_version"] = json!(12);
+        state["content_version"] = json!("campaign-m5.4");
+    };
+    age(&mut was);
+    age(&mut was["checkpoint"]);
+    let old = was.to_string();
+    let (d, s) = upgraded(&old, &was, (12, "campaign-m5.4"), "greeting");
+    let now = serde_json::to_value(s.world()).expect("json");
+    assert_eq!(now["knobs"], knobs);
+    assert_eq!(now["checkpoint"]["knobs"], knobs);
+    assert_eq!(s.world().check_content(), Ok(()));
+    std::fs::remove_dir_all(&d).ok();
+}
+
 /// A save holding exactly `old`, opened and upgraded.
 fn upgraded(
     old: &str,

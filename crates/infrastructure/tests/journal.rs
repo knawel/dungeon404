@@ -297,10 +297,15 @@ fn a_model_adjustment_commits_and_replays_without_the_model() {
     let host = s
         .world()
         .floor_content()
-        .node_line(s.world().knobs(), "gloss_hello");
-    assert_eq!(
-        host,
-        Some("Darling! The discreet one. Discretion photographs beautifully.")
+        .node_line(s.world().knobs(), "gloss_hello")
+        .expect("line");
+    // The remark, then the authored line.
+    assert!(
+        host.starts_with(
+            "Darling! The discreet one. Discretion photographs beautifully. Welcome to the \
+             Sponsor Showroom"
+        ),
+        "{host}"
     );
 }
 

@@ -55,6 +55,13 @@ pub const STEPS: &[UpgradeStep] = &[
         to: (12, "campaign-m5.4"),
         apply: |_| Ok(()),
     },
+    // A model-written greeting is now a remark before the authored one. The
+    // old kind stood in for it and could be longer, so it is dropped.
+    UpgradeStep {
+        from: (12, "campaign-m5.4"),
+        to: (13, "campaign-m5.5"),
+        apply: drop_greetings,
+    },
 ];
 
 /// `f` on the state and on the floor start saved inside it, which is a
@@ -80,6 +87,26 @@ fn reopen_campaign(state: &mut Value) -> Result<(), String> {
         }
         _ => Err("campaign_completed is missing".into()),
     }
+}
+
+/// Every text slot up to campaign-m5.4 (`broker_greeting` is a variant).
+const OLD_GREETINGS: [&str; 7] = [
+    "clerk_greeting",
+    "competitor_greeting",
+    "host_greeting",
+    "postmaster_greeting",
+    "registrar_greeting",
+    "steward_greeting",
+    "technician_greeting",
+];
+
+fn drop_greetings(state: &mut Value) -> Result<(), String> {
+    let knobs = state
+        .get_mut("knobs")
+        .and_then(Value::as_object_mut)
+        .ok_or("knobs are missing")?;
+    knobs.retain(|key, _| !OLD_GREETINGS.contains(&key.as_str()));
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

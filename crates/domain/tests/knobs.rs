@@ -155,13 +155,40 @@ fn line_variants_and_text_slots_change_what_is_said() {
     let pitch = "Dani Ferreira! You again? No wait, we've never met. The audience thinks we have. Roll with it.";
     let mut w = with(44, &[("competitor_greeting", pitch)]);
     let c = talk_to(&mut w, "competitor");
-    assert_eq!(first_line(&c), pitch);
-    assert_eq!(line(&w), pitch, "the open conversation shows the slot too");
+    let said = first_line(&c);
+    assert!(said.starts_with(pitch), "{said}");
+    assert!(said.len() > pitch.len(), "the authored line follows");
+    assert_eq!(line(&w), said, "the open conversation shows the same");
 
     // Defaults keep the authored lines.
     let mut w = World::new_campaign(44).expect("defaults");
     let c = talk_to(&mut w, "broker");
     assert!(first_line(&c).starts_with("Felix Arbogast, talent relations, brought to you"));
+}
+
+/// Choices reply to the authored line, so a remark never replaces it.
+#[test]
+fn a_remark_never_hides_the_authored_line() {
+    let mut slots = 0;
+    for f in &content::catalog().floors {
+        for k in &f.knobs {
+            let content::KnobDef::TextSlot { key, node, .. } = k else {
+                continue;
+            };
+            slots += 1;
+            let (_, def) = f.dialogue_node(node).expect("node");
+            let mut knobs = KnobSet::defaults();
+            assert_eq!(f.node_line(&knobs, node).expect("line"), def.line);
+            knobs.set(key, "A remark.");
+            assert_eq!(
+                f.node_line(&knobs, node).expect("line"),
+                format!("A remark. {}", def.line),
+                "{}: {key}",
+                f.key
+            );
+        }
+    }
+    assert!(slots >= 10, "{slots}");
 }
 
 #[test]

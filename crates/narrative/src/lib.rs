@@ -28,4 +28,4 @@ pub const SCHEMA_VERSION: u32 = 3;
 /// Version of the prompt set: the directory under `prompts/` that the
 /// provider adapter embeds. Recorded with every request and accepted
 /// proposal.
-pub const PROMPT_VERSION: &str = "v3";
+pub const PROMPT_VERSION: &str = "v4";

@@ -80,19 +80,19 @@ default = "glimmer_cola"
 key = "registrar_greeting"
 kind = "text_slot"
 node = "reg_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "competitor_greeting"
 kind = "text_slot"
 node = "dani4_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "host_greeting"
 kind = "text_slot"
 node = "gloss4_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "administrator_modifier"

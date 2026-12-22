@@ -53,4 +53,4 @@ pub use world::{Committed, Faction, Intermission, Player, PlayerStats, World};
 
 /// Version of the rules implemented by this crate. Recorded in every campaign;
 /// a replay with a different ruleset version must be treated as a migration.
-pub const RULESET_VERSION: u32 = 12;
+pub const RULESET_VERSION: u32 = 13;

@@ -415,7 +415,7 @@ pub fn floor_setup(world: &World) -> Vec<String> {
                 && let Some((tree, _)) = fc.dialogue_node(node)
             {
                 lines.push(format!(
-                    "{} has a new line for you [model-written].",
+                    "{} has something to say to you first [model-written].",
                     who(&tree.character)
                 ));
             }

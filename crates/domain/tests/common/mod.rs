@@ -79,7 +79,7 @@ pub fn say(w: &mut World, prefix: &str) -> Committed {
 /// The line the speaker says at the current node (knobs applied).
 pub fn line(w: &World) -> String {
     w.current_node()
-        .map_or_else(String::new, |n| w.node_line(n).to_owned())
+        .map_or_else(String::new, |n| w.node_line(n).into_owned())
 }
 
 /// Step toward `target` (onto it, or next to it), attacking adjacent

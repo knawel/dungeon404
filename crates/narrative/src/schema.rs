@@ -50,7 +50,8 @@ pub fn floor_adjustment(floor: &FloorContent) -> Option<Value> {
                     described(
                         string(),
                         &format!(
-                            "One line in the speaker's voice, at most {max_chars} characters."
+                            "A remark in the speaker's voice, said just before the authored line, at \
+                             most {max_chars} characters."
                         ),
                     ),
                 ),

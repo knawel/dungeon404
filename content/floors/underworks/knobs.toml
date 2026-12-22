@@ -52,19 +52,19 @@ default = "thermos_soup"
 key = "postmaster_greeting"
 kind = "text_slot"
 node = "post_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "steward_greeting"
 kind = "text_slot"
 node = "ines_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "technician_greeting"
 kind = "text_slot"
 node = "oskar3_friend"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "regulator_modifier"

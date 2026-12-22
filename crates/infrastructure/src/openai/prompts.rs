@@ -1,17 +1,17 @@
-//! Prompt set `prompts/v3`, embedded at build time (ADR 0002 §4).
+//! Prompt set `prompts/v4`, embedded at build time (ADR 0002 §4).
 //!
-//! Prompts are trusted, versioned assets. `prompts/v3/MANIFEST` pins a hash
+//! Prompts are trusted, versioned assets. `prompts/v4/MANIFEST` pins a hash
 //! of each file; a test fails when a prompt changes without the manifest
 //! (and, for a behavioural change, `PROMPT_VERSION`) being updated.
 
 use dungeon404_narrative::NarrativePurpose;
 
 /// Directory name of the embedded set; equals `dungeon404_narrative::PROMPT_VERSION`.
-pub const PROMPT_SET: &str = "v3";
+pub const PROMPT_SET: &str = "v4";
 
-pub const SYSTEM: &str = include_str!("../../../../prompts/v3/system.md");
-pub const FLOOR_ADJUSTMENT: &str = include_str!("../../../../prompts/v3/floor_adjustment.md");
-pub const MANIFEST: &str = include_str!("../../../../prompts/v3/MANIFEST");
+pub const SYSTEM: &str = include_str!("../../../../prompts/v4/system.md");
+pub const FLOOR_ADJUSTMENT: &str = include_str!("../../../../prompts/v4/floor_adjustment.md");
+pub const MANIFEST: &str = include_str!("../../../../prompts/v4/MANIFEST");
 
 /// Every embedded prompt file, by file name.
 pub const FILES: &[(&str, &str)] = &[
@@ -45,13 +45,13 @@ mod tests {
             .map(|(name, text)| manifest_line(name, text) + "\n")
             .collect();
         if std::env::var_os("DUNGEON404_UPDATE_FIXTURES").is_some() {
-            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../prompts/v3/MANIFEST");
+            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../prompts/v4/MANIFEST");
             std::fs::write(path, &expected).expect("write manifest");
             return;
         }
         assert_eq!(
             MANIFEST, expected,
-            "prompts/v3 changed: if behaviour changed, start prompts/v4 and bump \
+            "prompts/v4 changed: if behaviour changed, start prompts/v5 and bump \
              PROMPT_VERSION; for a typo fix regenerate the manifest with \
              DUNGEON404_UPDATE_FIXTURES=1"
         );

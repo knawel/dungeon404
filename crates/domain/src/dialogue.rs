@@ -2,6 +2,8 @@
 //! conditions and effect preconditions. Effects themselves run inside the
 //! world transaction (`world.rs`), so a choice commits atomically.
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 
 use crate::character::Character;
@@ -91,12 +93,12 @@ impl World {
         self.floor_content().dialogue_node(&c.node).map(|(_, n)| n)
     }
 
-    /// What `node` says on this floor: a knob-picked variant or text slot,
-    /// else the authored line.
-    pub fn node_line(&self, node: &'static NodeDef) -> &str {
+    /// What `node` says on this floor: the authored line or a
+    /// knob-picked variant, after the text slot's remark if there is one.
+    pub fn node_line(&self, node: &'static NodeDef) -> Cow<'_, str> {
         self.floor_content()
             .node_line(self.knobs(), &node.key)
-            .unwrap_or(&node.line)
+            .unwrap_or(Cow::Borrowed(&node.line))
     }
 
     /// The first entry node of `speaker`'s tree whose conditions hold.

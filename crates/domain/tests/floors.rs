@@ -229,9 +229,9 @@ fn knob_values_shape_the_next_floor() {
     assert!(plain.quest_by_key("voucher").is_some());
     assert!(tuned.quest_by_key("voucher").is_none());
     talk_to(&mut tuned, "host");
-    assert_eq!(
-        common::line(&tuned),
-        "Darling! The survivor everyone bet against."
+    assert!(
+        common::line(&tuned).starts_with("Darling! The survivor everyone bet against. Welcome to"),
+        "the remark, then the authored line"
     );
 }
 

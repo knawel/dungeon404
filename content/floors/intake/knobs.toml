@@ -10,7 +10,8 @@
 #                 character's quests are not offered
 #   side_quest    quest (not the main quest), options offered|withheld
 #   line_variant  node, options "default" plus the node's [variants]
-#   text_slot     node, max_chars; the default is the node's authored line
+#   text_slot     node, max_chars; a remark said before the node's authored
+#                 line, which always follows it (default: no remark)
 #   item          options are item templates, used by `give_knob_item`
 #   boss_modifier options "none" plus the boss's authored [[boss.modifier]]
 #   sponsor_offer options from the floor's [[shop.featured]]
@@ -71,7 +72,7 @@ default = "default"
 key = "competitor_greeting"
 kind = "text_slot"
 node = "dani_hello"
-max_chars = 300
+max_chars = 160
 
 [[knob]]
 key = "sponsor_gift"

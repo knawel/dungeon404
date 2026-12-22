@@ -1656,8 +1656,8 @@ mod tests {
         );
         // A node's line has one knob.
         invalid(r#"node = "dani_hello""#, r#"node = "felix_hello""#);
-        // A text slot must fit its authored default.
-        invalid("max_chars = 300", "max_chars = 20");
+        // A text slot must have room for a remark.
+        invalid("max_chars = 160", "max_chars = 0");
         // Gifts are never quest items.
         invalid(
             r#"options = ["first_aid_kit", "ration_bar"]"#,

@@ -43,7 +43,7 @@ impl NarrativeProvider for MockProvider {
 }
 
 /// Keep every baseline value (stated explicitly, to exercise the whole
-/// path), prefix each text slot's authored line with `[mock]`, and recap
+/// path), fill each text slot with a `[mock]` remark, and recap
 /// the report's counts.
 fn mock_adjustment(context: &Value) -> Value {
     let mut intents = Vec::new();
@@ -55,7 +55,8 @@ fn mock_adjustment(context: &Value) -> Value {
         let key = k["key"].as_str().unwrap_or_default();
         if k["kind"] == "text_slot" {
             let max = k["max_chars"].as_u64().unwrap_or(0);
-            let line = format!("[mock] {}", k["authored_line"].as_str().unwrap_or_default());
+            let who = k["speaker"]["name"].as_str().unwrap_or("Someone");
+            let line = format!("[mock] {who} has read your file.");
             let text: String = line
                 .chars()
                 .take(usize::try_from(max).unwrap_or(0))
