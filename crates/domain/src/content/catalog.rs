@@ -382,6 +382,8 @@ pub struct FloorContent {
     pub(super) dialogue_index: DialogueIndex,
     /// Knob declarations.
     pub knobs: Vec<KnobDef>,
+    /// Fallback adjustment rules, read against the previous floor's report.
+    pub rules: Vec<super::rules::RuleDef>,
 }
 
 impl FloorContent {
@@ -469,13 +471,14 @@ impl Catalog {
             let def = parse::<FloorDef>(&path("floor"), f.floor)?;
             let dialogue = parse::<DialogueFile>(&path("dialogue"), f.dialogue)?.tree;
             let dialogue_index = DialogueIndex::build(&dialogue)?;
-            let knobs = parse::<KnobFile>(&path("knobs"), f.knobs)?.knob;
+            let knob_file = parse::<KnobFile>(&path("knobs"), f.knobs)?;
             floors.push(FloorContent {
                 key: f.key.to_owned(),
                 def,
                 dialogue,
                 dialogue_index,
-                knobs,
+                knobs: knob_file.knob,
+                rules: knob_file.rule,
             });
         }
         let catalog = Self {
@@ -605,6 +608,9 @@ impl Catalog {
         let mut story = super::dialogue::StoryKeys::default();
         for i in 0..self.floors.len() {
             self.validate_floor(i)?;
+            // Rules read earlier floors only: check before this floor's
+            // dialogue adds its flags and memories.
+            self.validate_rules(i, &story)?;
             self.validate_dialogue(i, &mut story)?;
             self.validate_knobs(i)?;
         }
@@ -1157,5 +1163,56 @@ mod tests {
             "",
         );
         assert!(is_invalid(&r), "{r:?}");
+    }
+
+    /// Floor 2's knobs file with `rule` appended.
+    fn with_rule(floor: usize, rule: &str) -> Result<Catalog, ContentError> {
+        let text = EMBEDDED.floors[floor].knobs;
+        with(|s| s.floors[floor].knobs = leak(format!("{text}\n[[rule]]\n{rule}\n")))
+    }
+
+    #[test]
+    fn fallback_rules_are_checked() {
+        let ok = "key = \"probe\"\nwhen = [{ flag = \"prisk_reported\" }]\nset = { guard_presence = \"present\" }";
+        assert!(with_rule(1, ok).is_ok());
+        // Nothing precedes the first floor.
+        let first = "key = \"probe\"\nset = { keycard_offer = \"withheld\" }";
+        assert!(is_invalid(&with_rule(0, first)));
+        // Values come from the knob's domain; text slots stay authored.
+        let r = with_rule(1, "key = \"probe\"\nset = { guard_presence = \"vault\" }");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = with_rule(1, "key = \"probe\"\nset = { host_greeting = \"Hi\" }");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = with_rule(1, "key = \"probe\"\nset = { moon_phase = \"full\" }");
+        assert!(unknown(&r, "knob"), "{r:?}");
+        let r = with_rule(1, "key = \"probe\"\nset = {}");
+        assert!(is_invalid(&r), "{r:?}");
+        // References must exist by the end of the previous floor: a flag
+        // set only on floor 2 cannot be in floor 1's report.
+        let r = with_rule(
+            1,
+            "key = \"probe\"\nwhen = [{ flag = \"gloss_exposed\" }]\nset = { guard_presence = \"present\" }",
+        );
+        assert!(unknown(&r, "flag"), "{r:?}");
+        let r = with_rule(
+            1,
+            "key = \"probe\"\nwhen = [{ remembers = [\"guard\", \"bribed\"] }]\nset = { guard_presence = \"present\" }",
+        );
+        assert!(unknown(&r, "memory"), "{r:?}");
+        let r = with_rule(
+            1,
+            "key = \"probe\"\nwhen = [{ quest_failed = \"demo\" }]\nset = { guard_presence = \"present\" }",
+        );
+        assert!(unknown(&r, "quest of the previous floor"), "{r:?}");
+        let r = with_rule(
+            1,
+            "key = \"probe\"\nwhen = [{ dead = \"host\" }]\nset = { guard_presence = \"present\" }",
+        );
+        assert!(unknown(&r, "character"), "{r:?}");
+        let r = with_rule(
+            1,
+            "key = \"probe\"\nwhen = [{ tag = \"speedrunner\" }]\nset = { guard_presence = \"present\" }",
+        );
+        assert!(matches!(r, Err(ContentError::Parse { .. })), "{r:?}");
     }
 }

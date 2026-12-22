@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use dungeon404_application::autopilot;
 use dungeon404_application::replay::replay;
 use dungeon404_application::{CampaignRecord, GameSession, JournalEntry, JournalStore};
-use dungeon404_domain::{Command, QuestStatus, StateHash, WorldRevision};
+use dungeon404_domain::{AdjustmentSource, Command, QuestStatus, StateHash, WorldRevision};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
 use serde::{Deserialize, Serialize};
 
@@ -46,7 +46,7 @@ fn record_scenario() -> Fixture {
         description: "M3 replay fixture (two authored floors, seeded layouts): on each floor \
                       one conversation with each character, the clue, both quests started and \
                       handed in through dialogue, supplies, combat and the boss; the floor \
-                      transition with default knobs and two returning characters. Seed 404. \
+                      transition set up by the fallback rules, with returning characters. Seed 404. \
                       No provider is involved."
             .into(),
         campaign,
@@ -80,12 +80,12 @@ fn fixture_replays_without_provider() {
     let (world, report) = replay(&fixture.campaign, &fixture.entries).expect("replay");
     assert_eq!(report.final_hash, fixture.final_hash);
     assert_eq!(report.entries, fixture.entries.len());
-    // Authored dialogue left its marks: memories, flags and a gift. The
-    // clerk stayed on floor 1 and keeps what she remembers.
-    assert!(world.character_by_key("clerk").is_none());
+    // Authored dialogue left its marks: memories, flags and a gift. Her
+    // secret kept, the clerk came back to floor 2 (fallback rule
+    // `prisk_grateful`), remembering it.
     assert!(
         world
-            .known_character_by_key("clerk")
+            .character_by_key("clerk")
             .is_some_and(|c| c.memories.contains("kept_secret"))
     );
     assert!(world.has_flag("glimmer_sponsored"));
@@ -104,5 +104,9 @@ fn fixture_replays_without_provider() {
         .filter(|e| matches!(e.command, Command::EnterFloor(_)))
         .count();
     assert_eq!(transitions, 1);
+    assert!(fixture.entries.iter().any(|e| matches!(
+        &e.command,
+        Command::EnterFloor(f) if f.source == AdjustmentSource::Fallback
+    )));
     assert!(world.quests().all(|q| q.status == QuestStatus::Completed));
 }

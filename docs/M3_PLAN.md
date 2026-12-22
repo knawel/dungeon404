@@ -55,6 +55,22 @@ Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch wi
   - habit counters, and tags from fixed rules.
 
   `FloorReport::hash()` (FNV-1a over canonical JSON) is the staleness key for slice 6. The counters and the floor-start baseline (regard, flags, turn) live in a `FloorLog` in the world. It is updated as events are applied, so replay rebuilds it, and reset when a floor is built. `RULESET_VERSION = 4`, and the fixture was regenerated. Tests in `domain/tests/report.rs`: a fresh floor, purity and hash, the report-Prisk run, the keep-secret run (different statuses, flags, memories, regard changes and hashes), and the report after entering floor 2. The route helpers moved to `tests/common`. Achievements and faction standing are not reported yet, because they do not exist.
+- Slice 4: done (all four checks green, 126 tests plus 1 ignored). The fallback adjuster is in `content/rules.rs` and documented in docs/NARRATIVE.md.
+  - **Rules:** `[[rule]] key / when / set` entries in the next floor's `knobs.toml`, with 20 report conditions. Rules are applied in order from the defaults, and the result is always a valid `KnobSet`. Validation checks:
+    - values are in the knob's domain, and text slots are never set;
+    - references (flags, memories, characters, quests, secrets) must exist by the previous floor;
+    - the first floor has no rules.
+  - **Showroom content:** 12 rules, tied to the Prisk outcome, Pike, Dani, Felix, the keycard quest and the habit tags.
+  - **Wiring:** `GameSession::enter_floor_with_fallback()` journals `source = fallback`. The TUI and `autopilot::run` now use the fallback between floors instead of the defaults.
+  - **Autopilot persona:** `Loyal` (as before) or `Whistleblower`, which takes a quest item to anyone whose dialogue can turn the giver in.
+  - **Gate test** (`infrastructure/tests/adaptation.rs`, seed 404):
+    - the loyal run keeps Prisk's secret, and she returns friendly (`prisk2_grateful`) without Pike;
+    - the whistleblower reports her, and she returns wary (`prisk2_demoted`) with Pike thanking the player (`pike2_hero`);
+    - both journals replay with no adjuster;
+    - the fallback recomputed from the replayed floor-1 world matches the journal.
+  - **Other tests:** rule validation (`fallback_rules_are_checked`) and rules against the scripted routes.
+  - **Balance** (200 seeds): loyal 158 finish / 29 die on floor 1 / 13 die on floor 2; whistleblower 150 / 29 / 21.
+  - `CONTENT_VERSION = campaign-m3.3`; fixture regenerated (its transition is now `fallback`).
 
 ## Open questions (defaults in brackets)
 - Floor 2 theme and boss [a new authored floor, "Sponsor Showroom": loot-box and sponsor satire, with a new boss].

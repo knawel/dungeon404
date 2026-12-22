@@ -313,3 +313,27 @@ fn prisk_rewards_discretion() {
         Some("pike2_hello")
     );
 }
+
+#[test]
+fn fallback_rules_read_the_floor_one_report() {
+    let fired = |w: &World| {
+        let a = w.next_floor().expect("floor 2").fallback(&w.floor_report());
+        assert!(a.knobs.check(w.next_floor().expect("floor 2")).is_ok());
+        (a.knobs, a.fired)
+    };
+    let (knobs, rules) = fired(&played_floor_one());
+    assert!(rules.contains(&"dani_rival".to_owned()), "{rules:?}");
+    assert!(rules.contains(&"felix_client".to_owned()), "{rules:?}");
+    assert_eq!(knobs.explicit("competitor_disposition"), Some("wary"));
+    assert_eq!(knobs.explicit("broker_disposition"), Some("friendly"));
+    assert_eq!(knobs.explicit("clerk_presence"), None, "Prisk stays behind");
+
+    let (knobs, rules) = fired(&kept_prisks_secret());
+    assert!(rules.contains(&"prisk_grateful".to_owned()), "{rules:?}");
+    assert_eq!(knobs.explicit("clerk_disposition"), Some("friendly"));
+
+    let (knobs, rules) = fired(&reported_prisk());
+    assert!(rules.contains(&"prisk_demoted".to_owned()), "{rules:?}");
+    assert_eq!(knobs.explicit("clerk_disposition"), Some("wary"));
+    assert_eq!(knobs.explicit("guard_presence"), Some("present"));
+}

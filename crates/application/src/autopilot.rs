@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use dungeon404_domain::content::{self, Effect, KnobSet};
 use dungeon404_domain::{
     AdjustmentSource, CharacterId, Direction, ItemId, ItemKind, ItemLocation, PlayerCommand, Pos,
-    QuestPrimitive, QuestStatus, World, map::Tile,
+    QuestId, QuestPrimitive, QuestStatus, World, map::Tile,
 };
 use dungeon404_narrative::NarrativePurpose;
 
@@ -32,31 +32,52 @@ pub enum AutopilotEnd {
     Stuck(&'static str),
 }
 
+/// How the pilot plays its conversations.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Persona {
+    /// Hands every quest item to its giver; never betrays or provokes.
+    #[default]
+    Loyal,
+    /// Before handing in a quest item, takes it to anyone whose dialogue
+    /// lets the player turn the giver in (failing the quest).
+    Whistleblower,
+}
+
 struct Pilot<'a, S: JournalStore> {
     session: &'a mut GameSession<S>,
     provider: &'a dyn NarrativeProvider,
     log: &'a mut dyn FnMut(String),
+    persona: Persona,
     steps: usize,
 }
 
-/// Every floor in turn: one conversation with each authored character,
-/// the floor's clues, the quests handed out in conversation, the floor's
+/// Next-floor knobs from the deterministic fallback adjuster (what an
+/// offline game does between floors).
+pub fn fallback(world: &World) -> (KnobSet, AdjustmentSource) {
+    let knobs = world.next_floor().map_or_else(KnobSet::defaults, |f| {
+        f.fallback(&world.floor_report()).knobs
+    });
+    (knobs, AdjustmentSource::Fallback)
+}
+
+/// Every floor in turn, as a loyal player, with the fallback adjuster
+/// between floors: one conversation with each authored character, the
+/// floor's clues, the quests handed out in conversation, the floor's
 /// consumables, the exit pass, the boss (healing when low), and the exit.
-/// Between floors `next_floor` decides the next floor's knob values.
 pub fn run<S: JournalStore>(
     session: &mut GameSession<S>,
     provider: &dyn NarrativeProvider,
     log: &mut dyn FnMut(String),
 ) -> Result<AutopilotEnd, AppError> {
-    run_with(session, provider, log, &mut |_| {
-        (KnobSet::defaults(), AdjustmentSource::Defaults)
-    })
+    run_with(session, provider, Persona::Loyal, log, &mut fallback)
 }
 
-/// [`run`], with the floor transition decided by `next_floor`.
+/// [`run`], as `persona`, with the floor transition decided by
+/// `next_floor`.
 pub fn run_with<S: JournalStore>(
     session: &mut GameSession<S>,
     provider: &dyn NarrativeProvider,
+    persona: Persona,
     log: &mut dyn FnMut(String),
     next_floor: &mut dyn FnMut(&World) -> (KnobSet, AdjustmentSource),
 ) -> Result<AutopilotEnd, AppError> {
@@ -65,6 +86,7 @@ pub fn run_with<S: JournalStore>(
             session: &mut *session,
             provider,
             log: &mut *log,
+            persona,
             steps: 0,
         };
         let end = p.run()?;
@@ -209,13 +231,16 @@ impl<S: JournalStore> Pilot<'_, S> {
                 .filter_map(|o| {
                     let def = node.choices.get(usize::try_from(o.choice).ok()?)?;
                     let effects = &def.effects;
-                    if effects
-                        .iter()
-                        .any(|e| matches!(e, Effect::TurnHostile | Effect::FailQuest(_)))
-                    {
+                    if effects.iter().any(|e| matches!(e, Effect::TurnHostile)) {
                         return None;
                     }
-                    let score = if effects
+                    let betrays = effects.iter().any(|e| matches!(e, Effect::FailQuest(_)));
+                    if betrays && self.persona != Persona::Whistleblower {
+                        return None;
+                    }
+                    let score = if betrays {
+                        4
+                    } else if effects
                         .iter()
                         .any(|e| matches!(e, Effect::StartQuest(_) | Effect::CompleteQuest(_)))
                     {
@@ -261,6 +286,35 @@ impl<S: JournalStore> Pilot<'_, S> {
         }
         self.act(PlayerCommand::PickUp)?;
         Ok(None)
+    }
+
+    /// Characters on the floor, other than the giver, whose dialogue can
+    /// fail `quest`.
+    fn informants(&self, quest: QuestId) -> Vec<CharacterId> {
+        let w = self.world();
+        let Some(q) = w.quest(quest) else {
+            return Vec::new();
+        };
+        let Some(key) = q.key.clone() else {
+            return Vec::new();
+        };
+        let fc = w.floor_content();
+        w.characters()
+            .filter(|c| c.id != q.giver && c.is_alive() && !c.is_hostile())
+            .filter(|c| {
+                c.key
+                    .as_deref()
+                    .and_then(|k| fc.dialogue_tree(k))
+                    .is_some_and(|t| {
+                        t.nodes.iter().flat_map(|n| &n.choices).any(|ch| {
+                            ch.effects
+                                .iter()
+                                .any(|e| matches!(e, Effect::FailQuest(q) if *q == key))
+                        })
+                    })
+            })
+            .map(|c| c.id)
+            .collect()
     }
 
     fn visit(&mut self, who: CharacterId) -> Result<Option<AutopilotEnd>, AppError> {
@@ -312,6 +366,20 @@ impl<S: JournalStore> Pilot<'_, S> {
         for (quest, giver, QuestPrimitive::Retrieve { item, .. }) in quests {
             if let Some(end) = self.fetch(item)? {
                 return Ok(end);
+            }
+            if self.persona == Persona::Whistleblower {
+                for who in self.informants(quest) {
+                    if let Some(end) = self.visit(who)? {
+                        return Ok(end);
+                    }
+                }
+                let failed = self
+                    .world()
+                    .quest(quest)
+                    .is_some_and(|q| q.status != QuestStatus::Active);
+                if failed {
+                    continue;
+                }
             }
             if let Some(end) = self.visit(giver)? {
                 return Ok(end);

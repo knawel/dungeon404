@@ -64,6 +64,27 @@ The provider returns a typed adjustment: a value for some or all knobs of the ne
 ## Fallback adjuster
 A deterministic rule set maps report facts to knob values (for example: betrayed this NPC's ally → `wary`; carries fire items → fire-synergy sponsor offer). Text slots keep their authored defaults. It must always produce a valid adjustment.
 
+Implemented in M3 slice 4. The rules live as `[[rule]]` entries in the next floor's `knobs.toml`; the file header documents the format. Each rule has a `key`, a list of `when` conditions on the report of the floor just finished, and a `set` table of knob values. The conditions cover flags, a character's memories, helped or let down, talked to, alive, hostile or dead, regard bands, the finished floor's quest outcomes, secrets known, habit tags and carried items.
+
+How a rule set is applied (`FloorContent::fallback(&FloorReport)`):
+- start from the defaults;
+- apply every rule whose conditions all hold, in file order (a later rule wins on the same knob);
+- return the knob set and the keys of the rules that fired.
+
+Content validation keeps the result valid:
+- values must be in the knob's domain;
+- text slots are never set by rules;
+- every flag, memory, character, secret or quest referenced must exist by the end of the previous floor;
+- the first floor has no rules.
+
+`GameSession::enter_floor_with_fallback()` commits the transition with `source = fallback`. The TUI and the autopilot use it between floors, and the TUI says the floor was set up offline. The Sponsor Showroom has 12 rules:
+- whether Prisk was reported, kept quiet or bribed sets her presence and disposition, Pike's presence and the host's warmth;
+- Pike also returns for whoever was kind to him;
+- Dani is wary after a rivalry and friendly after a shared scoop;
+- Felix is friendly to a client and wary to someone who declined him;
+- an ignored keycard quest withholds Ruben's;
+- the `battered` tag earns a first-aid kit, the `brawler` tag earns an armored mascot, and a reported-and-exposed audit hypes it.
+
 ## Memory
 Characters remember through journal events: what the player did to them and in front of them. Dialogue conditions query these facts. Store facts, beliefs (possibly false) and player discoveries separately. No embeddings or retrieval system is needed.
 

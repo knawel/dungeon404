@@ -184,6 +184,22 @@ pub(super) struct StoryKeys {
     memories: BTreeMap<String, BTreeSet<String>>,
 }
 
+impl StoryKeys {
+    pub(super) fn has_flag(&self, flag: &str) -> bool {
+        self.flags.contains(flag)
+    }
+
+    /// A memory some dialogue gives `character`, or an automatic
+    /// `received:<item>` one.
+    pub(super) fn has_memory(&self, character: &str, memory: &str) -> bool {
+        memory.starts_with("received:")
+            || self
+                .memories
+                .get(character)
+                .is_some_and(|m| m.contains(memory))
+    }
+}
+
 /// Text shown to the player must fit and be printable.
 fn check_text(owner: &str, text: &str) -> Result<(), ContentError> {
     if text.trim().is_empty() || text.chars().count() > limits::MAX_LINE {

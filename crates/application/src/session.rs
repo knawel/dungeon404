@@ -1,6 +1,6 @@
 //! The game session coordinator.
 
-use dungeon404_domain::content::KnobSet;
+use dungeon404_domain::content::{FallbackAdjustment, KnobSet};
 use dungeon404_domain::{
     AdjustmentSource, Command, Committed, DomainError, DomainEvent, FloorEntry, PlayerCommand,
     RequestId, World, WorldRevision,
@@ -192,6 +192,25 @@ impl<S: JournalStore> GameSession<S> {
             }),
             None,
         )
+    }
+
+    /// Enter the next floor as the deterministic fallback adjuster sets it
+    /// up from the report on the floor just finished. Returns the commit
+    /// and the keys of the rules that fired.
+    pub fn enter_floor_with_fallback(&mut self) -> Result<(Committed, Vec<String>), AppError> {
+        let adjustment = self.fallback_adjustment()?;
+        let committed = self.enter_floor(adjustment.knobs, AdjustmentSource::Fallback)?;
+        Ok((committed, adjustment.fired))
+    }
+
+    /// What the fallback adjuster would do now (pure; nothing is stored).
+    pub fn fallback_adjustment(&self) -> Result<FallbackAdjustment, AppError> {
+        let next = self
+            .world
+            .next_floor()
+            .filter(|_| self.world.is_floor_completed())
+            .ok_or(DomainError::NotBetweenFloors)?;
+        Ok(next.fallback(&self.world.floor_report()))
     }
 
     /// Build an immutable request at the current revision and record it as

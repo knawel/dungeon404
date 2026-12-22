@@ -314,9 +314,13 @@ fn a_floor_built_from_adjusted_knobs_replays_and_reloads() {
         "Back again? The odds just got interesting.",
     );
     let chosen = knobs.clone();
-    let end = autopilot::run_with(&mut s, &MockProvider, &mut |_| {}, &mut |_| {
-        (chosen.clone(), AdjustmentSource::Fallback)
-    })
+    let end = autopilot::run_with(
+        &mut s,
+        &MockProvider,
+        autopilot::Persona::Loyal,
+        &mut |_| {},
+        &mut |_| (chosen.clone(), AdjustmentSource::Fallback),
+    )
     .expect("autopilot");
     assert_ne!(s.world().floor_index(), 0, "floor 2 was entered ({end:?})");
     let hash = s.world().state_hash().expect("hash");

@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use dungeon404_application::{Beat, BeatPolicy, GameSession, NarrativeOutcome};
-use dungeon404_domain::content::{self, KnobSet};
-use dungeon404_domain::{AdjustmentSource, Character, Direction, PlayerCommand, Pos, Tier, World};
+use dungeon404_domain::content;
+use dungeon404_domain::{Character, Direction, PlayerCommand, Pos, Tier, World};
 use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
@@ -334,15 +334,19 @@ impl App {
         }
     }
 
-    /// Move on to the next floor. Until the floor adjustment exists (M3),
-    /// every knob takes its authored default.
+    /// Move on to the next floor, set up by the offline fallback rules
+    /// (the model adjustment and intermission arrive later in M3).
     fn enter_next_floor(&mut self) {
-        match self
-            .session
-            .enter_floor(KnobSet::defaults(), AdjustmentSource::Defaults)
-        {
-            Ok(committed) => {
-                let lines = describe_all(self.session.world(), &committed.events);
+        match self.session.enter_floor_with_fallback() {
+            Ok((committed, fired)) => {
+                let mut lines = describe_all(self.session.world(), &committed.events);
+                lines.insert(
+                    0,
+                    format!(
+                        "[Next floor set up offline by the fallback rules; {} applied.]",
+                        fired.len()
+                    ),
+                );
                 self.push(lines);
             }
             Err(e) => self.status = e.to_string(),

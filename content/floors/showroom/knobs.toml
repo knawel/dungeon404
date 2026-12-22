@@ -2,6 +2,25 @@
 #
 # On a returning character a disposition shifts the regard they already
 # have (earned on earlier floors) instead of setting it.
+#
+# Fallback rules (`[[rule]]`, after the knobs): the deterministic adjuster
+# used when no model adjustment is accepted. It starts from the defaults
+# and applies, in order, every rule whose `when` conditions all hold on
+# the report of the floor just finished; a later rule overrides an
+# earlier one on the same knob. Rules never set text slots.
+#
+# Conditions (characters, flags, memories, secrets and tags campaign-wide;
+# quests are the finished floor's):
+#   flag / not_flag = "f"
+#   remembers / not_remembers = ["character", "memory"]
+#   helped / let_down = "character"   completed / failed one of their quests
+#   talked / alive / hostile / dead = "character"
+#   regard_at_least / regard_below = ["character", N]
+#   quest_completed / quest_failed / quest_unfinished = "quest"
+#   knows / not_knows = "secret"
+#   tag / not_tag = brawler | avoider | sociable | loner | collector |
+#                   battered | snoop | completionist
+#   carries = "item template"
 
 [[knob]]
 key = "host_disposition"
@@ -81,3 +100,78 @@ key = "mascot_modifier"
 kind = "boss_modifier"
 options = ["none", "armored", "hyped"]
 default = "none"
+
+# ---------------------------------------------------------------- rules ---
+
+# Reported at Intake: Prisk is demoted to the depot and not pleased; Pike
+# got his transfer and is here to see it through.
+[[rule]]
+key = "prisk_demoted"
+when = [{ flag = "prisk_reported" }]
+set = { clerk_presence = "present", clerk_disposition = "wary", guard_presence = "present" }
+
+# Her secret kept: Prisk was moved sideways, and she remembers who helped.
+[[rule]]
+key = "prisk_grateful"
+when = [{ flag = "kept_prisk_secret" }]
+set = { clerk_presence = "present", clerk_disposition = "friendly" }
+
+# Bribe taken: Prisk turns up to keep an eye on her investment, and the
+# host has heard about a contestant who understands incentives.
+[[rule]]
+key = "prisk_bribed"
+when = [{ flag = "took_prisk_bribe" }]
+set = { clerk_presence = "present", host_disposition = "friendly" }
+
+# Pike's transfer came through for whoever wished him well.
+[[rule]]
+key = "pike_transferred"
+when = [{ remembers = ["guard", "kind"] }, { alive = "guard" }]
+set = { guard_presence = "present" }
+
+# A rival from Intake keeps her guard up; a scoop partner does not.
+[[rule]]
+key = "dani_rival"
+when = [{ remembers = ["competitor", "rival"] }]
+set = { competitor_disposition = "wary" }
+
+[[rule]]
+key = "dani_partner"
+when = [{ flag = "prisk_exposed" }]
+set = { competitor_disposition = "friendly" }
+
+# Felix loves a client and sulks at a free agent.
+[[rule]]
+key = "felix_client"
+when = [{ flag = "glimmer_sponsored" }]
+set = { broker_disposition = "friendly" }
+
+[[rule]]
+key = "felix_snubbed"
+when = [{ remembers = ["broker", "declined"] }]
+set = { broker_disposition = "wary" }
+
+# The collective looks after people who helped one of its own.
+[[rule]]
+key = "keycard_ignored"
+when = [{ quest_unfinished = "keycard" }]
+set = { unboxer_quest = "withheld" }
+
+# Sponsors notice how a contestant plays (synergy, not a counter): the
+# battered get medical supplies, fighters get a mascot that can take it.
+[[rule]]
+key = "care_for_the_battered"
+when = [{ tag = "battered" }]
+set = { sponsor_care = "first_aid_kit" }
+
+[[rule]]
+key = "brawler_mascot"
+when = [{ tag = "brawler" }]
+set = { mascot_modifier = "armored" }
+
+# A contestant who exposed the Intake audit is the season's draw; the
+# crowd hypes the mascot to match.
+[[rule]]
+key = "season_draw"
+when = [{ flag = "prisk_exposed" }, { flag = "prisk_reported" }]
+set = { mascot_modifier = "hyped" }

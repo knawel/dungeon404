@@ -192,6 +192,9 @@ impl KnobDef {
 pub(super) struct KnobFile {
     #[serde(default)]
     pub knob: Vec<KnobDef>,
+    /// Fallback adjustment rules (`rules.rs`).
+    #[serde(default)]
+    pub rule: Vec<super::rules::RuleDef>,
 }
 
 /// Knob values for one floor, by knob key. Missing keys take the default.
