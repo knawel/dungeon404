@@ -26,7 +26,7 @@ A native terminal RPG with tactical turn-based combat, exploration, loot and abs
 | M1 ✔ | Small playable dungeon and real OpenAI integration | Move, fight, talk, save; typed validation of model output; outage does not corrupt the save (manual TUI run outstanding) |
 | M2 ✔ | Authored content pipeline and first offline floor | Versioned `content/` format validated on load. Authored cast, dialogue trees with conditions, quests, items and boss. Knob declarations. One floor playable from start to finish with no provider. Per-dialogue model calls removed. (manual TUI run outstanding) |
 | M3 ✔ | Floor transition adaptation | Floor report, floor-adjustment schema and validator, prefetch with staleness revalidation, fallback adjuster, intermission screen. Two floors in which the choices on floor 1 visibly change floor 2. Replay works without model calls. (manual TUI run outstanding) |
-| M4 ✔ | RPG depth | Equipment, four provisional classes, skills, status effects, negotiation, sponsor and loot-box economy with reward budgets, inventory-driven synergy knobs. (paid live test of prompt set v3 and manual TUI run outstanding) |
+| M4 ✔ | RPG depth | Equipment, four provisional classes, skills, status effects, negotiation, sponsor and loot-box economy with reward budgets, inventory-driven synergy knobs. (manual TUI run outstanding) |
 | M5 | Short campaign | Three to four complete floors with recurring NPCs and delayed consequences, a closing finale, a human playtest of 1–3 hours, and save migrations |
 | M6 | Distribution | Linux/macOS/Windows CI builds, user configuration, documentation, cost controls and terminal compatibility |
 

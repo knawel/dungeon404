@@ -203,7 +203,8 @@ Gate (PLAN.md): equipment, four provisional classes, skills, status effects, neg
   - **Model side:** prompt set v3 and schema version 3. The context gains the class, item effects, loot tables, and the budget's cap, fixed part and points per option.
   - **Versions:** `RULESET_VERSION = 9`, `CONTENT_VERSION = campaign-m4.6`, `REPORT_VERSION = 2`; fixture and manifests regenerated.
   - **Balance** (1000 seeds) and findings: docs/M4_REPORT.md. Decisions: ADR 0008.
-  - **Not run:** the paid live test (waits for a go-ahead) and a manual TUI run.
+  - **Paid live test:** run once on 2026-12-22, accepted first time, $0.0148 (docs/M4_REPORT.md).
+  - **Not run:** a manual TUI run.
 
 ## Slice 1: equipment
 - Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.

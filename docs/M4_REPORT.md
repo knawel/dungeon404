@@ -1,6 +1,6 @@
 # M4 completion report
 
-Date: 2026-12-22. Toolchain: rustc/cargo 1.93.1 (pinned), edition 2024. Commits 5baa1bf … slice 6 on main. Status: **gate met by automated tests. Still open: the paid live test with prompt set v3, and a manual playthrough by a person** (see "Not yet run").
+Date: 2026-12-22. Toolchain: rustc/cargo 1.93.1 (pinned), edition 2024. Commits 5baa1bf … slice 6 on main. Status: **gate met by automated tests and one paid live adjustment. Still open: a manual playthrough by a person** (see "Not yet run").
 
 ## Acceptance gate (PLAN.md)
 | Gate | Status | Evidence |
@@ -39,8 +39,15 @@ The loyal Brawler is at the top edge of the band, within the measurement error. 
 - `cargo test --workspace --all-features`: 182 passed, 2 ignored (both opt-in paid tests).
 - `cargo build --release`: OK.
 
+## Paid live run
+Both tests in `openai_live.rs` were run once on 2026-12-22 with prompt set v3 and schema version 3 (`gpt-6.2-sol`, whistleblower save, no class). The API accepted the schema, the first request was accepted with no repair, it cost $0.0148, both tests together took 14 s, and the journal replayed (399 entries) without a provider. The model:
+- changed one baseline knob: the featured offer, from the default autographed bat to the prop breastplate, for a battered brawler wearing only a cardigan (+1 armor). That is synergy, and inside the reward budget;
+- kept every other choice of the fallback rules, including the medical loot table;
+- rewrote the three greeting slots and wrote a factual recap.
+
+One run is a smoke test, not an evaluation of schema validity, repair rates or budget discipline.
+
 ## Not yet run
-- **The paid live test.** Prompt set v3 and schema version 3 have been exercised only against the mock and scripted providers. Whether the API accepts the new schema, and whether the model stays inside the reward budget, is unknown until `live_floor_adjustment_commits_and_replays` runs.
 - **A manual TUI playthrough by a person**, network off. Also open from M1, M2 and M3. No scripted TUI run was made for M4 either; the stand and sign-on screens have render tests only.
 
 ## Carried into M5
