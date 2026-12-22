@@ -110,3 +110,25 @@ effects = [
     { kind = "damage", die = 6 },
     { kind = "status", status = "exposed", turns = 2, on = "foe" },
 ]
+
+[[skill]]
+key = "contempt_of_court"
+name = "Contempt of court"
+description = "You were breathing during a silence."
+cooldown = 7
+target = "foe"
+effects = [
+    { kind = "damage", die = 4 },
+    { kind = "status", status = "exposed", turns = 2, on = "foe" },
+]
+
+[[skill]]
+key = "final_ruling"
+name = "Final ruling"
+description = "Not subject to appeal. Usually."
+cooldown = 6
+target = "foe"
+effects = [
+    { kind = "damage", die = 8 },
+    { kind = "status", status = "exposed", turns = 2, on = "foe" },
+]

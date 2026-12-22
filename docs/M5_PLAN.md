@@ -20,6 +20,13 @@ Same workflow as M4: one slice at a time, all four checks green, straight to `ma
   - **First real save upgrade:** ruleset 9/`campaign-m4.6` to 10/`campaign-m5.1`. A campaign that had finished two floors goes on to floor 3; tested with a state saved by the old build.
   - **Balance** (seeds 1-400 per row, fallback rules, boss always fought): 59-82% finish three floors by class and persona, 73% classless loyal. Of those who reach floor 3, 10-19% fall there. The boss went from 28 to 22 HP. The Fixer is weakest (64% loyal, 59% whistleblower), mostly because of floors 2 and 3: for slice 5.
   - **Tests:** `domain/tests/underworks.rs` (5), a catalogue test for investigate quests, and the upgrade test. No paid model run was made on the new transition.
+- Slice 3: done. Floor 4, the Appeals Tribunal (`content/floors/tribunal/`), its dialogue read and approved by the user before commit:
+  - **Main choice:** in whose name the objection is filed, or whether it is sold to Counsel. Which names are offered depends on floor 3.
+  - **The Administrator** can be fought, argued down (two of three questions, 6% to 92% by preparation) or, after settling, asked to open the door.
+  - **Guests:** up to seven earlier characters come, by fallback rules that read the whole campaign's record.
+  - **Upgrade:** `campaign-m5.1` to `campaign-m5.2`; finished three-floor campaigns go on to floor 4, tested with a state saved by that build.
+  - **Balance** (seeds 1-200 per row, fallback rules, boss always fought): 45-68% finish four floors by class and persona, 60% classless loyal. Of those who reach floor 4, 12-19% fall there for most builds and 27% for the classless whistleblower. Thole's attack went from 4 to 3. The autopilot's win guard went from 70% (two floors) to 45% (four). Slice 5 sets the campaign target.
+  - **Tests:** `domain/tests/tribunal.rs` (6). No paid model run was made on the new transition.
 
 ## Slices
 1. **Save migrations.** Today a save from another ruleset or content version is refused.

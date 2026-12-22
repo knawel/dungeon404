@@ -36,7 +36,7 @@ fn fixture_path() -> PathBuf {
 
 fn record_scenario() -> Fixture {
     let store = SqliteJournal::in_memory().expect("db");
-    let mut s = GameSession::new_campaign(store, 404).expect("campaign");
+    let mut s = GameSession::new_campaign(store, 414).expect("campaign");
     let end = autopilot::run(&mut s, &MockProvider, &mut |_| {}).expect("autopilot");
     assert_eq!(end, autopilot::AutopilotEnd::CampaignCompleted);
     let campaign = s.campaign().clone();
@@ -45,10 +45,10 @@ fn record_scenario() -> Fixture {
         .entries_after(campaign.id, WorldRevision::GENESIS)
         .expect("entries");
     Fixture {
-        description: "Replay fixture (three authored floors, seeded layouts): on each floor \
+        description: "Replay fixture (four authored floors, seeded layouts): on each floor \
                       one conversation with each character, the clue, the quests started and \
                       handed in through dialogue, supplies, combat and the boss; the floor \
-                      transitions set up by the fallback rules, with returning characters. Seed 404. \
+                      transitions set up by the fallback rules, with returning characters. Seed 414. \
                       No provider is involved."
             .into(),
         campaign,
@@ -108,7 +108,7 @@ fn fixture_replays_without_provider() {
         .iter()
         .filter(|e| matches!(e.command, Command::EnterFloor(_)))
         .count();
-    assert_eq!(transitions, 2);
+    assert_eq!(transitions + 1, dungeon404_domain::content::FLOOR_COUNT);
     assert!(fixture.entries.iter().any(|e| matches!(
         &e.command,
         Command::EnterFloor(f) if f.source == AdjustmentSource::Fallback

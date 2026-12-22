@@ -216,3 +216,68 @@ pub fn kept_prisks_secret() -> World {
         assert!(w.has_flag("kept_prisk_secret"));
     })
 }
+
+/// `w` (at the end of floor 1) taken to the start of `floor` by the fallback
+/// rules, unhurt and hard to kill: for tests about the story. `flags` are
+/// set at the end of the floor before.
+pub fn reach(mut w: World, floor: &str, flags: &[&str]) -> World {
+    let tough = |w: &World| -> World {
+        let mut v = serde_json::to_value(w).expect("json");
+        v["player"]["max_hp"] = 500.into();
+        v["player"]["hp"] = 500.into();
+        serde_json::from_value(v).expect("world")
+    };
+    while w.floor_content().key != floor {
+        if !w.is_floor_completed() {
+            w = tough(&w);
+            assert!(finish_floor(&mut w));
+        }
+        let next = w.next_floor().expect("a next floor");
+        if next.key == floor {
+            w = with_flags(&w, flags);
+        }
+        let knobs = next.fallback(&w.floor_report()).knobs;
+        w.execute(&Command::EnterFloor(FloorEntry {
+            floor: next.key.clone(),
+            knobs,
+            source: AdjustmentSource::Fallback,
+            recap: None,
+        }))
+        .expect("enter");
+    }
+    tough(&w)
+}
+
+pub fn with_flags(w: &World, flags: &[&str]) -> World {
+    let mut v = serde_json::to_value(w).expect("json");
+    let set = v["flags"].as_array_mut().expect("flags");
+    set.extend(flags.iter().map(|f| (*f).into()));
+    set.sort_by_key(ToString::to_string);
+    set.dedup();
+    serde_json::from_value(v).expect("world")
+}
+
+/// The same world with another campaign's dialogue rolls.
+pub fn with_rolls_of(w: &World, seed: u64) -> World {
+    let mut v = serde_json::to_value(w).expect("json");
+    let other = serde_json::to_value(campaign(seed)).expect("json");
+    v["rng_talk"] = other["rng_talk"].clone();
+    serde_json::from_value(v).expect("world")
+}
+
+/// Walk up to the boss that guards the exit, without striking it, and talk.
+pub fn face_boss(w: &mut World) -> CharacterId {
+    let boss = w.guarding_boss().expect("boss").id;
+    for _ in 0..600 {
+        let at = w.character(boss).expect("boss").position;
+        if w.player().position.is_adjacent(at) {
+            w.execute(&Command::Player(PlayerCommand::Talk { target: boss }))
+                .expect("talk");
+            return boss;
+        }
+        let dir = w.step_toward_adjacent(at).expect("reachable");
+        w.execute(&Command::Player(PlayerCommand::Move { dir }))
+            .expect("step");
+    }
+    panic!("never arrived");
+}

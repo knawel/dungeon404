@@ -269,3 +269,37 @@ name = "Steward's badge"
 kind = { trinket = { armor = 1 } }
 value = 15
 glyph = "\""
+
+[[item]]
+key = "exit_visa"
+name = "Exit visa"
+kind = "key"
+glyph = "="
+
+[[item]]
+key = "objection_form"
+name = "Objection form"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "ceremonial_mace"
+name = "Ceremonial mace"
+kind = { weapon = { die = 12 } }
+value = 50
+glyph = ")"
+
+[[item]]
+key = "presiding_gavel"
+name = "Presiding gavel"
+kind = { weapon = { die = 12, attack = 1 } }
+value = 60
+glyph = ")"
+
+[[item]]
+key = "sworn_pin"
+name = "Sworn witness pin"
+kind = { trinket = { attack = 1 } }
+value = 15
+glyph = "\""

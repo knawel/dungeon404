@@ -1,0 +1,239 @@
+# Floor 4 knobs and fallback rules. Format and conditions: floors/showroom/knobs.toml.
+
+[[knob]]
+key = "competitor_disposition"
+kind = "disposition"
+character = "competitor"
+options = ["wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "host_disposition"
+kind = "disposition"
+character = "host"
+options = ["wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "postmaster_presence"
+kind = "presence"
+character = "postmaster"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "technician_presence"
+kind = "presence"
+character = "technician"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "steward_presence"
+kind = "presence"
+character = "steward"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "clerk_presence"
+kind = "presence"
+character = "clerk"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "inspector_presence"
+kind = "presence"
+character = "inspector"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "guard_presence"
+kind = "presence"
+character = "guard"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "broker_presence"
+kind = "presence"
+character = "broker"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "counsel_manner"
+kind = "line_variant"
+node = "counsel_hello"
+options = ["default", "worried", "flattering"]
+default = "default"
+
+[[knob]]
+key = "sponsor_farewell"
+kind = "item"
+options = ["glimmer_cola", "first_aid_kit", "field_surgery_kit"]
+default = "glimmer_cola"
+
+[[knob]]
+key = "registrar_greeting"
+kind = "text_slot"
+node = "reg_hello"
+max_chars = 300
+
+[[knob]]
+key = "competitor_greeting"
+kind = "text_slot"
+node = "dani4_hello"
+max_chars = 300
+
+[[knob]]
+key = "host_greeting"
+kind = "text_slot"
+node = "gloss4_hello"
+max_chars = 300
+
+[[knob]]
+key = "administrator_modifier"
+kind = "boss_modifier"
+options = ["none", "briefed", "cornered"]
+default = "none"
+
+[[knob]]
+key = "featured_offer"
+kind = "sponsor_offer"
+options = ["presiding_gavel", "pressure_jacket", "sworn_pin"]
+default = "presiding_gavel"
+
+[[knob]]
+key = "loot_table"
+kind = "loot_bias"
+options = ["none", "medical", "well_wishers"]
+default = "none"
+
+# ---------------------------------------------------------------- rules ---
+
+# Who came. Promises made on the way down are kept on the way up.
+[[rule]]
+key = "ottilie_keeps_her_word"
+when = [{ flag = "ottilie_will_testify" }]
+set = { postmaster_presence = "present" }
+
+[[rule]]
+key = "oskar_brings_his_readings"
+when = [{ flag = "oskar_knows" }]
+set = { technician_presence = "present" }
+
+[[rule]]
+key = "oskar_owes_you"
+when = [{ helped = "technician" }]
+set = { technician_presence = "present" }
+
+[[rule]]
+key = "oskar_was_told_by_ines"
+when = [{ flag = "covered_for_ines" }]
+set = { technician_presence = "present" }
+
+[[rule]]
+key = "ines_has_the_notice"
+when = [{ flag = "notice_to_collective" }]
+set = { steward_presence = "present" }
+
+[[rule]]
+key = "ines_owes_you"
+when = [{ flag = "inspection_signed" }]
+set = { steward_presence = "present" }
+
+[[rule]]
+key = "ines_was_covered_for"
+when = [{ flag = "covered_for_ines" }]
+set = { steward_presence = "present" }
+
+[[rule]]
+key = "prisk_keeps_her_word"
+when = [{ flag = "prisk_will_testify" }]
+set = { clerk_presence = "present" }
+
+# Reported and never spoken to again: the other side called her.
+[[rule]]
+key = "prisk_called_by_counsel"
+when = [{ flag = "prisk_reported" }]
+set = { clerk_presence = "present" }
+
+[[rule]]
+key = "twill_has_the_notice"
+when = [{ flag = "notice_to_broadcast" }]
+set = { inspector_presence = "present" }
+
+[[rule]]
+key = "twill_signed_something_true"
+when = [{ flag = "inspection_signed" }]
+set = { inspector_presence = "present" }
+
+[[rule]]
+key = "pike_on_duty"
+when = [{ helped = "guard" }, { alive = "guard" }]
+set = { guard_presence = "present" }
+
+[[rule]]
+key = "pike_filed_a_report"
+when = [{ remembers = ["guard", "reported_prisk"] }, { alive = "guard" }]
+set = { guard_presence = "present" }
+
+[[rule]]
+key = "felix_protects_his_investment"
+when = [{ flag = "glimmer_sponsored" }]
+set = { broker_presence = "present" }
+
+# How the season has gone.
+[[rule]]
+key = "dani_remembers_the_scoop"
+when = [{ remembers = ["competitor", "gave_scoop"] }]
+set = { competitor_disposition = "friendly" }
+
+[[rule]]
+key = "gloss_remembers_discretion"
+when = [{ flag = "kept_gloss_secret" }]
+set = { host_disposition = "friendly" }
+
+[[rule]]
+key = "gloss_remembers_exposure"
+when = [{ flag = "gloss_exposed" }]
+set = { host_disposition = "wary" }
+
+[[rule]]
+key = "counsel_has_heard"
+when = [{ knows = "notice_unserved" }]
+set = { counsel_manner = "worried", administrator_modifier = "briefed" }
+
+[[rule]]
+key = "counsel_has_not_heard"
+when = [{ not_knows = "notice_unserved" }, { tag = "brawler" }]
+set = { counsel_manner = "flattering" }
+
+[[rule]]
+key = "the_audience_is_watching"
+when = [{ flag = "notice_to_broadcast" }]
+set = { administrator_modifier = "cornered" }
+
+# The trolley adds to the build, as before.
+[[rule]]
+key = "offer_jacket"
+when = [{ not_wearing = "armor" }]
+set = { featured_offer = "pressure_jacket" }
+
+[[rule]]
+key = "offer_pin"
+when = [{ wearing = "weapon" }, { wearing = "armor" }, { not_wearing = "trinket" }]
+set = { featured_offer = "sworn_pin" }
+
+[[rule]]
+key = "hamper_from_friends"
+when = [{ helped = "technician" }, { not_tag = "battered" }]
+set = { loot_table = "well_wishers" }
+
+[[rule]]
+key = "hamper_for_the_battered"
+when = [{ tag = "battered" }]
+set = { loot_table = "medical", sponsor_farewell = "field_surgery_kit" }

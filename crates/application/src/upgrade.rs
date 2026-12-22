@@ -33,6 +33,12 @@ pub const STEPS: &[UpgradeStep] = &[
         to: (10, "campaign-m5.1"),
         apply: reopen_campaign,
     },
+    // Floor 4.
+    UpgradeStep {
+        from: (10, "campaign-m5.1"),
+        to: (10, "campaign-m5.2"),
+        apply: reopen_campaign,
+    },
 ];
 
 /// A floor was added after the last one: a campaign that had ended there

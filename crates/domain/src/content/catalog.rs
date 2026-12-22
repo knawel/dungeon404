@@ -22,7 +22,7 @@ use crate::quest::RewardTier;
 use crate::status::StatusKind;
 
 /// Number of floors compiled into this binary.
-pub const FLOOR_COUNT: usize = 3;
+pub const FLOOR_COUNT: usize = 4;
 
 /// Raw text of one floor's files (`content/floors/<key>/`).
 #[derive(Debug, Clone, Copy)]
@@ -75,6 +75,7 @@ pub const EMBEDDED: Sources<'static> = Sources {
         embedded_floor!("intake"),
         embedded_floor!("showroom"),
         embedded_floor!("underworks"),
+        embedded_floor!("tribunal"),
     ],
 };
 
@@ -1182,7 +1183,7 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 38);
+        assert_eq!(c.items.len(), 43);
         assert_eq!(c.factions.len(), 2);
         assert_eq!(c.floors.len(), FLOOR_COUNT);
         assert_eq!(c.floors[0].def.cast.len(), 5);

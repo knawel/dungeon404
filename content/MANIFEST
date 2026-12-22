@@ -1,11 +1,11 @@
-version campaign-m5.1
-4c903f9935970088  campaign.toml
+version campaign-m5.2
+95657334b8050459  campaign.toml
 9a2b6c4151c55b11  world/factions.toml
 05325016eb42d273  mechanics/rules.toml
-69cd3f9850745179  mechanics/archetypes.toml
-0db3e8b57fda70d7  mechanics/items.toml
+541910595c19865d  mechanics/archetypes.toml
+b3580b855ca8f6ec  mechanics/items.toml
 b245e4a0c6d164b5  mechanics/classes.toml
-4cf1df56c2b8640f  mechanics/skills.toml
+016bbe5e115d0f34  mechanics/skills.toml
 b0f76e2763804274  floors/intake/floor.toml
 4a0395aa3d5c3a4a  floors/intake/dialogue.toml
 734a78e1efb62784  floors/intake/knobs.toml
@@ -15,3 +15,6 @@ eb16f2898ff77372  floors/showroom/floor.toml
 451f5880b3aac7eb  floors/underworks/floor.toml
 ed5a3ff808181e45  floors/underworks/dialogue.toml
 19b3745755e444bd  floors/underworks/knobs.toml
+b554d2b6a979c7c3  floors/tribunal/floor.toml
+5b9e3139f2d94c6f  floors/tribunal/dialogue.toml
+43ea02680e5a3b8b  floors/tribunal/knobs.toml

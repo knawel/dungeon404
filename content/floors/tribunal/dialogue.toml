@@ -1,0 +1,1309 @@
+# Floor 4 conversations. Format: floors/intake/dialogue.toml.
+#
+# The shape of the floor: file the objection (in whose name is the main
+# choice) or sell it to Counsel; swear in whoever came to help; then face
+# Thole. Winning two of three arguments makes him concede. Losing them, or
+# not trying, leaves the mace.
+
+# ------------------------------------------------------------ registrar ---
+
+[[tree]]
+character = "registrar"
+start = ["reg_filed", "reg_withdrawn", "reg_form", "reg_waiting", "reg_hello", "reg_again"]
+
+[[tree.node]]
+key = "reg_hello"
+when = [{ met = false }]
+line = "Oh! A member of the public. One moment, I've rehearsed this. *ding* Welcome to the Appeals Tribunal. The department does not exist. We are open nine to four. Philippa Oduya, Registrar. How may we be of no service?"
+
+[[tree.node.choice]]
+text = "I want to appeal."
+next = "reg_appeal"
+
+[[tree.node.choice]]
+text = "How can a department not exist?"
+next = "reg_exist"
+
+[[tree.node.choice]]
+text = "Sorry, wrong room."
+next = "reg_wrong"
+
+[[tree.node]]
+key = "reg_exist"
+line = "The rules say there must be an appeals tribunal. They don't say anybody must be told. So every appeal is escalated to a department that does not exist, and I sit here, existing, with a bell. You're my first. In eleven seasons."
+
+[[tree.node.choice]]
+text = "Then let's make it count. I want to appeal."
+effects = [{ relationship = 1 }]
+next = "reg_appeal"
+
+[[tree.node.choice]]
+text = "I'll be back."
+
+[[tree.node]]
+key = "reg_wrong"
+line = "Everyone says that. Well, nobody says that. Nobody has ever come in."
+
+[[tree.node]]
+key = "reg_appeal"
+line = "Against the acquisition? Gosh. In at the deep end. You may object within thirty days of being served notice. If you were never served, the thirty days have not started. So you would be... early. You'd be early! But it must be on the form."
+
+[[tree.node.choice]]
+text = "Where's the form?"
+when = [{ quest_available = "objection" }]
+effects = [{ start_quest = "objection" }, { relationship = 1 }]
+next = "reg_vault"
+
+[[tree.node.choice]]
+text = "Let me think about it."
+
+[[tree.node]]
+key = "reg_vault"
+line = "There is one left. It was moved to the Evidence Vault, as evidence that nobody needed it. Bring it here and tell me in whose name you object. Do think about that part. It's the only line on the form that matters."
+
+[[tree.node.choice]]
+text = "What happens after I file?"
+next = "reg_after"
+
+[[tree.node.choice]]
+text = "One form. On my way."
+
+[[tree.node]]
+key = "reg_after"
+line = "The Administrator must answer it, at the Bench, in person. There are three questions: is it lawful, is it true, and is anybody watching. He has to lose two. Or you can hit him. The rules do allow for that. I've always thought it a pity."
+
+[[tree.node]]
+key = "reg_again"
+line = "*ding* Still open. I've put a chair out, in case it catches on."
+
+[[tree.node.choice]]
+text = "I want to appeal."
+when = [{ quest_available = "objection" }]
+next = "reg_appeal"
+
+[[tree.node.choice]]
+text = "Nice bell."
+once = true
+effects = [{ relationship = 1 }, { remember = "liked_bell" }]
+next = "reg_bell"
+
+[[tree.node.choice]]
+text = "Just passing."
+
+[[tree.node]]
+key = "reg_bell"
+line = "Thank you. I polish it on Fridays. I'm fairly sure they're Fridays."
+
+[[tree.node]]
+key = "reg_waiting"
+when = [{ quest_active = "objection" }]
+line = "Any luck in the Vault? No hurry. We close at four. It has been ten to four for some years."
+
+[[tree.node.choice]]
+text = "What happens after I file?"
+next = "reg_after"
+
+[[tree.node.choice]]
+text = "Still looking."
+
+[[tree.node]]
+key = "reg_form"
+when = [{ quest_active = "objection" }, { has_item = "objection_form" }]
+line = "That's it. That's the form. I had begun to think I'd made it up. Now: in whose name do you object? I can only write it once, and it's in ink."
+
+[[tree.node.choice]]
+text = "Everyone who was never told."
+effects = [{ complete_quest = "objection" }, { set_flag = "objected_for_all" }, { relationship = 2 }]
+next = "reg_all"
+
+[[tree.node.choice]]
+text = "The Collective. They have the notice, and they keep the lights on."
+when = [{ flag = "notice_to_collective" }]
+effects = [{ complete_quest = "objection" }, { set_flag = "objected_for_collective" }, { relationship = 1 }]
+next = "reg_collective"
+
+[[tree.node.choice]]
+text = "Everyone watching. Let them decide."
+when = [{ flag = "notice_to_broadcast" }]
+effects = [{ complete_quest = "objection" }, { set_flag = "objected_for_audience" }, { relationship = 1 }]
+next = "reg_audience"
+
+[[tree.node.choice]]
+text = "I need another minute."
+
+[[tree.node]]
+key = "reg_all"
+line = "'Everyone... who was... never told.' That's a lot of people for one line. I've written it small. There. Filed, at ten to four."
+
+[[tree.node.choice]]
+text = "What now?"
+next = "reg_after"
+
+[[tree.node.choice]]
+text = "Thank you, Philippa."
+effects = [{ relationship = 1 }]
+
+[[tree.node]]
+key = "reg_collective"
+line = "'The Maintenance Collective.' Four hundred names. It's a strong case: they're organised, they have the notice, and they know where the off switch is. I hope they'll remember who isn't on the list. Filed."
+
+[[tree.node.choice]]
+text = "What now?"
+next = "reg_after"
+
+[[tree.node.choice]]
+text = "So do I."
+
+[[tree.node]]
+key = "reg_audience"
+line = "'The audience.' I don't think anyone has ever asked them for more than a phone vote. They might surprise you. They might vote for the explosions. Filed."
+
+[[tree.node.choice]]
+text = "What now?"
+next = "reg_after"
+
+[[tree.node.choice]]
+text = "I'll take that chance."
+
+[[tree.node]]
+key = "reg_filed"
+when = [{ quest_completed = "objection" }]
+line = "I've put your appeal in the drawer marked APPEALS. It had a spider in it. I explained the situation, and the spider has moved. Go on. He's required to be at the Bench, and he hates being required."
+
+[[tree.node.choice]]
+text = "Come and watch, Philippa."
+once = true
+effects = [{ relationship = 1 }, { set_flag = "registrar_attends" }]
+next = "reg_attend"
+
+[[tree.node.choice]]
+text = "What are the three questions again?"
+next = "reg_after"
+
+[[tree.node.choice]]
+text = "Wish me luck."
+
+[[tree.node]]
+key = "reg_attend"
+line = "Leave the desk? During hours? ... I'll put the sign up. I've always wanted to use the sign."
+
+[[tree.node]]
+key = "reg_withdrawn"
+when = [{ quest_failed = "objection" }]
+line = "Withdrawn. I see. No, it's perfectly allowed. Counsel was very polite about it. I'll just take the chair back in."
+
+[[tree.node.choice]]
+text = "I'm sorry."
+effects = [{ remember = "apologised" }]
+
+[[tree.node.choice]]
+text = "It was only ever a form."
+effects = [{ relationship = -2 }]
+
+# -------------------------------------------------------------- counsel ---
+
+[[tree]]
+character = "counsel"
+start = ["counsel_settled", "counsel_filed", "counsel_offer", "counsel_file", "counsel_hello", "counsel_again"]
+
+[[tree.node]]
+key = "counsel_hello"
+when = [{ met = false }]
+line = "Barnaby Stroud-Hale, for the acquirer. Do sit. This greeting is complimentary; from the next sentence we are on the clock. You seem a sensible person, and I say that to everybody, because it is usually cheaper."
+
+[tree.node.variants]
+worried = "Barnaby Stroud-Hale, for the acquirer. I understand you've been reading post that wasn't addressed to you. Well. Post that was addressed to you, technically. That is rather the difficulty. Do sit. Would you like a biscuit? Please have a biscuit."
+flattering = "Barnaby Stroud-Hale, for the acquirer. I've seen your work! The hitting. Very persuasive. I always tell clients that a blunt instrument is still an instrument. Do sit, and do put that down."
+
+[[tree.node.choice]]
+text = "What do you actually do here?"
+next = "counsel_job"
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "I'll stand."
+
+[[tree.node]]
+key = "counsel_job"
+line = "I ensure that everything which happens was always allowed. It's a sort of gardening. If you should come across a certain form, bring it to me before you do anything heroic with it. I can be very generous with other people's money."
+
+[[tree.node]]
+key = "counsel_again"
+line = "Back again? I'm afraid I've started a second clock."
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "What do you actually do here?"
+next = "counsel_job"
+
+[[tree.node.choice]]
+text = "Just watching the clocks."
+
+[[tree.node]]
+key = "counsel_file"
+when = [{ knows = "interim_administrator" }, { not_remembers = "asked_file" }]
+line = "You have dust on your sleeves. Registry dust. Oh, dear. You've found the appointment, haven't you? A hundred and thirty-four sheets. I counted them on my first day, and then I went and had a very long lunch."
+
+[[tree.node.choice]]
+text = "You've known all along."
+effects = [{ remember = "asked_file" }, { relationship = -1 }]
+next = "counsel_known"
+
+[[tree.node.choice]]
+text = "Say so at the Bench, and you're out of it."
+effects = [{ remember = "asked_file" }, { relationship = 1 }]
+next = "counsel_nearly"
+
+[[tree.node]]
+key = "counsel_known"
+line = "Knowing is billable. Mentioning is a conflict of interest. I have a very nice house, contestant. I've never once slept in it."
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "Try tonight."
+
+[[tree.node]]
+key = "counsel_nearly"
+line = "I rehearse it, you know. In the bath. 'My lords, there is one small matter.' I'm magnificent in the bath. ... You'll have to say it for me. Page one, second line. He can't look at it."
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "I'll say it for you."
+
+[[tree.node]]
+key = "counsel_delay"
+line = "The delay is a courtesy. Seven minutes, during which I may remove anything actionable. Last season I removed a contestant. Why ever would I give it up?"
+
+[[tree.node.choice]]
+text = "Because if it's live, nobody can say you edited it."
+once = true
+check = { difficulty = 15, modifiers = [
+    { when = { knows = "interim_administrator" }, add = 4 },
+    { when = { class = "grifter" }, add = 3 },
+    { when = { flag = "notice_to_broadcast" }, add = 2 },
+    { when = { knows = "notice_unserved" }, add = 2 },
+], success = { effects = [{ complete_quest = "live_feed" }, { set_flag = "feed_is_live" }], next = "counsel_live" }, partial = { effects = [{ complete_quest = "live_feed" }, { set_flag = "feed_is_live" }, { relationship = -2 }], next = "counsel_live_grudging" }, fail = { effects = [{ fail_quest = "live_feed" }, { relationship = -1 }], next = "counsel_no" } }
+
+[[tree.node.choice]]
+text = "Never mind."
+
+[[tree.node]]
+key = "counsel_live"
+line = "Deniability. Oh, that's rather beautiful. I shan't have known, because I couldn't have. Seven minutes, gone. I feel lighter. I must remember to invoice for that."
+
+[[tree.node]]
+key = "counsel_live_grudging"
+line = "Very well, but I shall be out of the room, with the door shut, humming. If anyone asks, I was humming throughout."
+
+[[tree.node]]
+key = "counsel_no"
+line = "No. A live broadcast is just evidence with music. That will be four hundred credits. I'll put it on your estate."
+
+[[tree.node]]
+key = "counsel_offer"
+when = [{ quest_active = "objection" }, { has_item = "objection_form" }, { not_flag = "administrator_conceded" }]
+line = "Ah. You have the form. Then let's not be silly. One signature, and you walk out tonight: free, funded, and never mentioned again. All I need is that piece of paper, and for you to be one person instead of a whole species."
+
+[[tree.node.choice]]
+text = "And everyone else?"
+next = "counsel_else"
+
+[[tree.node.choice]]
+text = "Not for sale."
+next = "counsel_unsold"
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "You read the file on your first day, didn't you?"
+when = [{ knows = "interim_administrator" }, { not_remembers = "asked_file" }]
+next = "counsel_file"
+
+[[tree.node]]
+key = "counsel_else"
+line = "Everyone else goes on exactly as they are. That's what makes it such a reasonable offer. Nobody loses anything they still thought they had. I'd take it. I did take it."
+
+[[tree.node.choice]]
+text = "Where do I sign?"
+effects = [{ take_item = "objection_form" }, { fail_quest = "objection" }, { set_flag = "settled" }, { relationship = 1 }]
+next = "counsel_signed"
+
+[[tree.node.choice]]
+text = "No."
+next = "counsel_unsold"
+
+[[tree.node]]
+key = "counsel_unsold"
+line = "No. No, I didn't think so. You've got the look. I had a colleague with the look. ... Mind how you go, at the Bench. He's far worse when he's losing."
+
+[[tree.node]]
+key = "counsel_signed"
+line = "There, there and there. Congratulations: you've never met any of these people. Tell the Administrator we have an agreement, and he'll open the door himself. You might avoid the gallery on your way. People will want to look at you."
+
+[[tree.node]]
+key = "counsel_settled"
+when = [{ flag = "settled" }]
+line = "You made the sensible choice. It does get quieter. Not quiet. Quieter."
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "Goodbye, Barnaby."
+
+[[tree.node]]
+key = "counsel_filed"
+when = [{ quest_completed = "objection" }]
+line = "You filed it. You actually filed it. Do you know, I believe I'm obliged to be appalled. Give me a moment. It isn't coming."
+
+[[tree.node.choice]]
+text = "About the seven-minute delay on the broadcast..."
+when = [{ quest_active = "live_feed" }]
+next = "counsel_delay"
+
+[[tree.node.choice]]
+text = "You read the file on your first day, didn't you?"
+when = [{ knows = "interim_administrator" }, { not_remembers = "asked_file" }]
+next = "counsel_file"
+
+[[tree.node.choice]]
+text = "Take your time."
+
+# ----------------------------------------------------------- competitor ---
+
+[[tree]]
+character = "competitor"
+start = ["dani4_unscripted", "dani4_dark", "dani4_verdict", "dani4_waiting", "dani4_hello", "dani4_again"]
+
+[[tree.node]]
+key = "dani4_hello"
+when = [{ not_remembers = "met_final" }]
+line = "You made it! I made it! Finalists! They flew me straight past the Underworks, you know. 'For pacing.' Do I look paced? I feel like a parcel."
+
+[[tree.node.choice]]
+text = "Why would they skip you ahead?"
+effects = [{ remember = "met_final" }]
+next = "dani4_ask"
+
+[[tree.node.choice]]
+text = "Good to see you, Dani."
+effects = [{ remember = "met_final" }, { relationship = 1 }]
+next = "dani4_ask"
+
+[[tree.node.choice]]
+text = "Only one of us gets a parade."
+when = [{ remembers = "rival" }]
+effects = [{ remember = "met_final" }]
+next = "dani4_rival"
+
+[[tree.node]]
+key = "dani4_rival"
+line = "Rival arc! You remembered! I practised my gracious-in-defeat face for you. Then I practised yours, in case you hadn't."
+
+[[tree.node.choice]]
+text = "Why did they skip you ahead?"
+next = "dani4_ask"
+
+[[tree.node.choice]]
+text = "See you out there."
+
+[[tree.node]]
+key = "dani4_ask"
+line = "Here's the thing. Doors open for me. Drones miss me. I thought I was good. Then I saw a sponsor crying at my poster, and it was a nice poster. There's a betting book in the Vault. Find out what it says about me? I'd look, but there are cameras on my face."
+
+[[tree.node.choice]]
+text = "I'll find it."
+when = [{ quest_available = "odds" }]
+effects = [{ start_quest = "odds" }, { relationship = 1 }]
+next = "dani4_started"
+
+[[tree.node.choice]]
+text = "You might not like the answer."
+next = "dani4_like"
+
+[[tree.node]]
+key = "dani4_like"
+line = "I'm a professional. I once got a haircut live. I can take an answer."
+
+[[tree.node.choice]]
+text = "Then I'll find it."
+when = [{ quest_available = "odds" }]
+effects = [{ start_quest = "odds" }, { relationship = 1 }]
+next = "dani4_started"
+
+[[tree.node.choice]]
+text = "Leave it alone, Dani."
+
+[[tree.node]]
+key = "dani4_started"
+line = "Thanks. And if it's bad, tell me quick. No build-up. I know how a build-up works."
+
+[[tree.node]]
+key = "dani4_waiting"
+when = [{ quest_active = "odds" }, { not_knows = "sponsor_book" }]
+line = "Found the book? Don't look at me like that. That's a second-act look. I invented that look."
+
+[[tree.node.choice]]
+text = "Not yet."
+
+[[tree.node]]
+key = "dani4_verdict"
+when = [{ quest_active = "odds" }, { knows = "sponsor_book" }]
+line = "You read it. Quick, remember. No build-up."
+
+[[tree.node.choice]]
+text = "They all bet you'd reach the final and die in it. Since day one."
+effects = [{ complete_quest = "odds" }, { set_flag = "dani_off_script" }, { relationship = 3 }]
+next = "dani4_truth"
+
+[[tree.node.choice]]
+text = "You're the favourite. That's all it says."
+effects = [{ fail_quest = "odds" }, { set_flag = "dani_in_the_dark" }]
+next = "dani4_lie"
+
+[[tree.node.choice]]
+text = "Give me a minute."
+
+[[tree.node]]
+key = "dani4_truth"
+line = "... Oh. So the doors, and the drones. And the really nice trailer. I wasn't winning. I was being kept fresh. Okay. Okay! Is my mascara all right? Good. Because I'm about to be very bad television."
+
+[[tree.node.choice]]
+text = "What are you going to do?"
+next = "dani4_plan"
+
+[[tree.node.choice]]
+text = "I'm with you."
+effects = [{ relationship = 1 }]
+
+[[tree.node]]
+key = "dani4_plan"
+line = "There's a bit in the final where I say goodbye to the fans. It's scripted. It's quite moving. I'm going to say something else."
+
+[[tree.node]]
+key = "dani4_lie"
+line = "The favourite! See, that's nice. That's all I wanted to ... You blinked, though. No, it's fine. It's fine! Favourites don't ask."
+
+[[tree.node]]
+key = "dani4_unscripted"
+when = [{ flag = "dani_off_script" }]
+line = "I've been hosting my own ending since floor one and nobody sent me the script. Go and do your appeal. When you need the audience, look at camera three, and I'll be standing in front of it."
+
+[[tree.node]]
+key = "dani4_dark"
+when = [{ flag = "dani_in_the_dark" }]
+line = "Five minutes to my big goodbye! They've given me a mark to stand on and everything. It's got a little drain in it. Isn't that odd?"
+
+[[tree.node.choice]]
+text = "Dani, I lied. They bet you'd die here. Don't stand on it."
+effects = [{ set_flag = "dani_off_script" }, { relationship = -1 }]
+next = "dani4_late"
+
+[[tree.node.choice]]
+text = "Break a leg."
+
+[[tree.node]]
+key = "dani4_late"
+line = "You LIED? To MY face? It's the most-watched face in ... all right. All right. You came back and said it. I'll be furious in the reunion special. Now let's make sure there is one."
+
+[[tree.node]]
+key = "dani4_again"
+line = "If we both get out, I'm making a documentary about not making documentaries."
+
+[[tree.node.choice]]
+text = "Did you find out why they skipped you ahead?"
+when = [{ quest_available = "odds" }]
+next = "dani4_ask"
+
+[[tree.node.choice]]
+text = "I'd watch that."
+
+# ----------------------------------------------------------------- host ---
+
+[[tree]]
+character = "host"
+start = ["gloss4_live", "gloss4_refused", "gloss4_waiting", "gloss4_exposed", "gloss4_friend", "gloss4_hello", "gloss4_again"]
+
+[[tree.node]]
+key = "gloss4_hello"
+when = [{ not_remembers = "met_final" }]
+line = "Darling! Welcome to the season final. My own floor at last, with my name on the turnstile. It's spelt wrong. We don't discuss it. You're on in as long as it takes."
+
+[[tree.node.choice]]
+text = "You look nervous, Bettina."
+effects = [{ remember = "met_final" }]
+next = "gloss4_ask"
+
+[[tree.node.choice]]
+text = "Congratulations on the floor."
+effects = [{ remember = "met_final" }, { relationship = 1 }]
+next = "gloss4_ask"
+
+[[tree.node]]
+key = "gloss4_exposed"
+when = [{ flag = "gloss_exposed" }, { not_remembers = "met_final" }]
+line = "The contestant who told the world my boxes were empty. I had lawyers, darling. I had a rash. And then sales tripled, and they gave me the final. I shall never forgive you, and I'd like to thank you. Sit where the light is bad."
+
+[[tree.node.choice]]
+text = "What do you want, Bettina?"
+effects = [{ remember = "met_final" }]
+next = "gloss4_ask"
+
+[[tree.node.choice]]
+text = "They were empty, though."
+effects = [{ remember = "met_final" }]
+next = "gloss4_empty"
+
+[[tree.node]]
+key = "gloss4_empty"
+line = "They were. I used to open one now and then, after the show, in case I was wrong. ... That's off the record. So is my face, just now."
+
+[[tree.node.choice]]
+text = "What do you need?"
+next = "gloss4_ask"
+
+[[tree.node.choice]]
+text = "It suits you."
+effects = [{ relationship = 1 }]
+
+[[tree.node]]
+key = "gloss4_friend"
+when = [{ flag = "kept_gloss_secret" }, { not_remembers = "met_final" }]
+line = "My discreet one! You know where my bodies are buried and you've never once pointed. I've had them put a fruit basket in your corner. It's wax, but it's the good wax."
+
+[[tree.node.choice]]
+text = "Something's bothering you."
+effects = [{ remember = "met_final" }, { relationship = 1 }]
+next = "gloss4_ask"
+
+[[tree.node.choice]]
+text = "Break a leg, Bettina."
+effects = [{ remember = "met_final" }]
+
+[[tree.node]]
+key = "gloss4_ask"
+line = "It isn't live. My final! There's a seven-minute delay, and that man with the briefcase sits on it with a pair of scissors. Eleven seasons I've said 'live from the dungeon', and never once meant it. Make him let go of it."
+
+[[tree.node.choice]]
+text = "I'll talk to him."
+when = [{ quest_available = "live_feed" }]
+effects = [{ start_quest = "live_feed" }, { relationship = 1 }]
+next = "gloss4_started"
+
+[[tree.node.choice]]
+text = "Live means anything could happen."
+next = "gloss4_anything"
+
+[[tree.node.choice]]
+text = "Not my show."
+
+[[tree.node]]
+key = "gloss4_anything"
+line = "Yes, darling. That used to be the point. I'd forgotten there was one."
+
+[[tree.node.choice]]
+text = "I'll talk to him."
+when = [{ quest_available = "live_feed" }]
+effects = [{ start_quest = "live_feed" }, { relationship = 1 }]
+next = "gloss4_started"
+
+[[tree.node.choice]]
+text = "Good luck."
+
+[[tree.node]]
+key = "gloss4_started"
+line = "He's in Chambers. Don't accept a biscuit; they're itemised. And if you make this a dull final I'll have you edited out of your own funeral."
+
+[[tree.node]]
+key = "gloss4_waiting"
+when = [{ quest_active = "live_feed" }]
+line = "Is it live? Am I live? I've been smiling for forty minutes in case."
+
+[[tree.node.choice]]
+text = "Not yet."
+
+[[tree.node]]
+key = "gloss4_live"
+when = [{ flag = "feed_is_live" }]
+line = "We're live. Actually live. If I fall over, I fall over in front of nine hundred million people. I haven't been this frightened since I was good at this. Go to the Bench, darling. I'll hold on you as long as you've got something to say."
+
+[[tree.node.choice]]
+text = "And if they tell you to cut?"
+once = true
+effects = [{ relationship = 1 }]
+next = "gloss4_cut"
+
+[[tree.node.choice]]
+text = "Keep rolling."
+
+[[tree.node]]
+key = "gloss4_cut"
+line = "Then I shall have a sudden and very glamorous problem with my earpiece."
+
+[[tree.node]]
+key = "gloss4_refused"
+when = [{ quest_failed = "live_feed" }]
+line = "Still seven minutes. Never mind. I'll do what I always do, darling: look straight down the lens and mean it slightly too late."
+
+[[tree.node]]
+key = "gloss4_again"
+line = "Smile. You're on in seven minutes, and so is everything else."
+
+[[tree.node.choice]]
+text = "Is something wrong with the broadcast?"
+when = [{ quest_available = "live_feed" }]
+next = "gloss4_ask"
+
+[[tree.node.choice]]
+text = "Smiling."
+
+# ----------------------------------------------------------- postmaster ---
+# Present if she promised to testify.
+
+[[tree]]
+character = "postmaster"
+start = ["post4_sworn", "post4_hello"]
+
+[[tree.node]]
+key = "post4_hello"
+line = "I've ironed the cap. I came up all those stairs with your letter inside my coat, and do you know, it's stopped feeling heavy. The young woman with the bell says I need to be sworn in. I said, I've never sworn in my life."
+
+[[tree.node.choice]]
+text = "Just tell them what the slip said."
+effects = [{ set_flag = "ottilie_sworn" }, { relationship = 1 }]
+next = "post4_swear"
+
+[[tree.node.choice]]
+text = "Rest a minute first."
+
+[[tree.node]]
+key = "post4_swear"
+line = "'No such address.' I'll say it just as it's written. And then I'll say ours, slowly, so they can take it down this time."
+
+[[tree.node]]
+key = "post4_sworn"
+when = [{ flag = "ottilie_sworn" }]
+line = "I'm ready, dear. I've got a peppermint and the truth. I shall start with the truth."
+
+# ----------------------------------------------------------- technician ---
+# Present if you told him about the valve, or ever finished a job for him.
+
+[[tree]]
+character = "technician"
+start = ["oskar4_sworn", "oskar4_ready", "oskar4_covered", "oskar4_hello"]
+
+[[tree.node]]
+key = "oskar4_ready"
+when = [{ flag = "oskar_knows" }]
+line = "Clean shirt. Nine seasons of readings, in order. Ines ironed it. The shirt, not the readings. We didn't say much. Where do you want me?"
+
+[[tree.node.choice]]
+text = "On the stand. Read them the numbers."
+effects = [{ set_flag = "oskar_sworn" }, { relationship = 1 }]
+next = "oskar4_swear"
+
+[[tree.node.choice]]
+text = "Somewhere with a view."
+
+[[tree.node]]
+key = "oskar4_covered"
+when = [{ flag = "covered_for_ines" }]
+line = "Ines told me, about the valve. Came down on her own and said it. She said you'd covered for her. I said I knew. Terrible face for lying. I'm not angry. I've only got the one shirt, and it's not for being angry in."
+
+[[tree.node.choice]]
+text = "I should have told you."
+effects = [{ relationship = 1 }]
+next = "oskar4_should"
+
+[[tree.node.choice]]
+text = "Will you still speak at the Bench?"
+effects = [{ set_flag = "oskar_sworn" }]
+next = "oskar4_swear"
+
+[[tree.node]]
+key = "oskar4_should"
+line = "Aye. You should. That's the leak found, then. Now we fix it. Do you want these readings read out, or not?"
+
+[[tree.node.choice]]
+text = "Read them out, Oskar."
+effects = [{ set_flag = "oskar_sworn" }]
+next = "oskar4_swear"
+
+[[tree.node.choice]]
+text = "In a bit."
+
+[[tree.node]]
+key = "oskar4_hello"
+line = "Thought I'd see how the top of the building lives. It's damp. They've painted over it. You got my card back for me once, so if there's something wants holding up, I'll hold it."
+
+[[tree.node.choice]]
+text = "Tell them what the floors are really like."
+effects = [{ set_flag = "oskar_sworn" }, { relationship = 1 }]
+next = "oskar4_swear"
+
+[[tree.node.choice]]
+text = "Just enjoy the show."
+
+[[tree.node]]
+key = "oskar4_swear"
+line = "I'm no speaker. But a gauge isn't either, and people believe a gauge."
+
+[[tree.node]]
+key = "oskar4_sworn"
+when = [{ flag = "oskar_sworn" }]
+line = "I've found the pipe behind that Bench. It's been knocking the whole time. Go on. I'll listen for you."
+
+# -------------------------------------------------------------- steward ---
+# Present if she has the notice, her signature, or a debt to you.
+
+[[tree]]
+character = "steward"
+start = ["ines4_door", "ines4_notice", "ines4_covered", "ines4_hello"]
+
+[[tree.node]]
+key = "ines4_notice"
+when = [{ flag = "notice_to_collective" }]
+line = "Front door, like I said. The usher asked if we had an appointment. I said it was eleven seasons ago and they'd missed it. The notice is in my jacket. I've got forty in the corridor with wrenches, being ever so polite."
+
+[[tree.node.choice]]
+text = "Bring them in. Let him count them."
+effects = [{ set_flag = "ines_at_the_door" }, { relationship = 1 }]
+next = "ines4_in"
+
+[[tree.node.choice]]
+text = "When you win, what about everyone who isn't in the Collective?"
+once = true
+effects = [{ remember = "asked_about_everyone" }]
+next = "ines4_everyone"
+
+[[tree.node.choice]]
+text = "Not yet."
+
+[[tree.node]]
+key = "ines4_everyone"
+line = "I knew somebody would ask me that. I've been up all night with it. I started writing the other names down. I got as far as my street. ... Put whoever you like on that form. I'll back it. I might swear while I do."
+
+[[tree.node.choice]]
+text = "Bring your forty in, Ines."
+effects = [{ set_flag = "ines_at_the_door" }, { relationship = 2 }]
+next = "ines4_in"
+
+[[tree.node.choice]]
+text = "Thank you."
+effects = [{ relationship = 1 }]
+
+[[tree.node]]
+key = "ines4_covered"
+when = [{ flag = "covered_for_ines" }]
+line = "I told him. Oskar. You'd got me off the hook, and I found I couldn't stand being off it. He made me a cup of tea. It was the worst thing he could have done. So: I owe you one, and I'm in a mood to be honest."
+
+[[tree.node.choice]]
+text = "Then be honest where he can hear it."
+effects = [{ set_flag = "ines_at_the_door" }, { relationship = 1 }]
+next = "ines4_in"
+
+[[tree.node.choice]]
+text = "I'm glad you told him."
+
+[[tree.node]]
+key = "ines4_hello"
+line = "You got a signature out of a hard hat for us. That's worth a favour, so I've brought you forty people with wrenches. They're in the corridor. One of them brought sandwiches."
+
+[[tree.node.choice]]
+text = "Bring them in."
+effects = [{ set_flag = "ines_at_the_door" }, { relationship = 1 }]
+next = "ines4_in"
+
+[[tree.node.choice]]
+text = "Save me a sandwich."
+
+[[tree.node]]
+key = "ines4_in"
+line = "Right. Quietly, you lot! Hats off! We're not here to break anything. We're here so he can see who'd have to fix it."
+
+[[tree.node]]
+key = "ines4_door"
+when = [{ flag = "ines_at_the_door" }]
+line = "Forty wrenches, not one of them raised. That's discipline. That's the scariest thing in this building. Go and talk to him."
+
+# ---------------------------------------------------------------- clerk ---
+# Present if she agreed to testify, or if you reported her: then the other
+# side has called her.
+
+[[tree]]
+character = "clerk"
+start = ["prisk4_sworn", "prisk4_against", "prisk4_promise", "prisk4_called"]
+
+[[tree.node]]
+key = "prisk4_promise"
+when = [{ flag = "prisk_will_testify" }]
+line = "I brought the ledger, a different pen, and a small bag in case they arrest me. I've marked every page where I wrote 'processed' and they were still waving. There are rather a lot of bookmarks."
+
+[[tree.node.choice]]
+text = "You don't have to do this alone."
+effects = [{ set_flag = "prisk_sworn" }, { relationship = 2 }]
+next = "prisk4_swear"
+
+[[tree.node.choice]]
+text = "Read them the names."
+effects = [{ set_flag = "prisk_sworn" }, { relationship = 1 }]
+next = "prisk4_swear"
+
+[[tree.node.choice]]
+text = "Not yet, Wendeline."
+
+[[tree.node]]
+key = "prisk4_called"
+line = "Counsel sent for me. I'm to say you planted that ledger, and in return I get my desk back. With the window. You reported me, contestant. I counted empty boxes for that. Give me one good reason to turn down a window."
+
+[[tree.node.choice]]
+text = "Because you kept count. You wanted someone to check."
+once = true
+check = { difficulty = 14, modifiers = [
+    { when = { remembers = "apologised" }, add = 4 },
+    { when = { class = "medic" }, add = 3 },
+    { when = { flag = "prisk_exposed" }, add = -2 },
+    { when = { quest_completed = "transfer" }, add = 2 },
+], success = { effects = [{ set_flag = "prisk_sworn" }, { relationship = 2 }], next = "prisk4_turned" }, partial = { effects = [{ relationship = 1 }], next = "prisk4_silent" }, fail = { effects = [{ set_flag = "prisk_against_you" }, { relationship = -1 }], next = "prisk4_window" } }
+
+[[tree.node.choice]]
+text = "Take the window. I would."
+next = "prisk4_leave"
+
+[[tree.node]]
+key = "prisk4_leave"
+line = "You would not. That's what's so annoying about you."
+
+[[tree.node]]
+key = "prisk4_turned"
+line = "... I did count. Every one. You don't number people that carefully if you want them lost. Oh, bother the window. I never got to open it anyway."
+
+[[tree.node]]
+key = "prisk4_silent"
+line = "I shan't lie for them. I shan't speak for you, either. I shall have a cold. I'm told it will be a very sudden one."
+
+[[tree.node]]
+key = "prisk4_window"
+line = "It faces a wall, you know. It's still a window. Have a productive hearing, contestant."
+
+[[tree.node]]
+key = "prisk4_swear"
+line = "Two hundred and six. I've practised saying it without stopping. Do you mind if I stop, a little, in the middle?"
+
+[[tree.node]]
+key = "prisk4_sworn"
+when = [{ flag = "prisk_sworn" }]
+line = "I've asked for black ink. It seemed respectful."
+
+[[tree.node]]
+key = "prisk4_against"
+when = [{ flag = "prisk_against_you" }]
+line = "I have nothing further to add, on the advice of counsel. It's very expensive advice. It doesn't seem to be working."
+
+# ------------------------------------------------------------ inspector ---
+# Present if he has the notice, or if he once signed something true.
+
+[[tree]]
+character = "inspector"
+start = ["twill4_ready", "twill4_notice", "twill4_hello"]
+
+[[tree.node]]
+key = "twill4_notice"
+when = [{ flag = "notice_to_broadcast" }]
+line = "I'm directing the final! Me! I told them I had a prestige insert about paperwork, and they stopped listening at 'paperwork'. It's the notice, contestant. Full screen. No music. I've never done anything with no music."
+
+[[tree.node.choice]]
+text = "Run it when I look at the camera."
+effects = [{ set_flag = "twill_on_cue" }, { relationship = 1 }]
+next = "twill4_cue"
+
+[[tree.node.choice]]
+text = "Are you scared, Cosmo?"
+next = "twill4_scared"
+
+[[tree.node]]
+key = "twill4_scared"
+line = "Petrified. I've got a mortgage and a chin. But my mother rang. She's seen the trailer. She said, 'Is that letter for us?' and I said, 'Yes, Mum.' So."
+
+[[tree.node.choice]]
+text = "Run it when I look at the camera."
+effects = [{ set_flag = "twill_on_cue" }, { relationship = 2 }]
+next = "twill4_cue"
+
+[[tree.node.choice]]
+text = "That's a good reason."
+
+[[tree.node]]
+key = "twill4_hello"
+line = "I got a licence! A real one! I inspected this whole floor on the way in, and it's a death trap. That's not a complaint, they've got it written on the door. Is there anything a genuine safety inspector can do?"
+
+[[tree.node.choice]]
+text = "Say so out loud, when I look at the camera."
+effects = [{ set_flag = "twill_on_cue" }, { relationship = 1 }]
+next = "twill4_cue"
+
+[[tree.node.choice]]
+text = "Stand well back."
+
+[[tree.node]]
+key = "twill4_cue"
+line = "On your look. Not a second before. If I faint, I'll faint out of shot."
+
+[[tree.node]]
+key = "twill4_ready"
+when = [{ flag = "twill_on_cue" }]
+line = "Standing by. That's a real thing that real directors say. Standing by."
+
+# ---------------------------------------------------------------- guard ---
+# Present if you got his transfer stamped or brought him the ledger.
+
+[[tree]]
+character = "guard"
+start = ["pike4_sworn", "pike4_hello"]
+
+[[tree.node]]
+key = "pike4_hello"
+line = "Regulation one hundred: officers attend the final in dress uniform. Regulation one hundred and one: officers do not take sides. I looked for a regulation that says I can't lose my place in the book. There isn't one."
+
+[[tree.node.choice]]
+text = "Would you testify, Holloway?"
+effects = [{ set_flag = "pike_sworn" }, { relationship = 1 }]
+next = "pike4_swear"
+
+[[tree.node.choice]]
+text = "Is there a rule about hitting the Administrator?"
+next = "pike4_rule"
+
+[[tree.node.choice]]
+text = "You look smart."
+
+[[tree.node]]
+key = "pike4_rule"
+line = "Regulation nine hundred and four. 'The presiding officer may be challenged by any means.' Unofficially: they meant a strongly worded letter. They should have said so."
+
+[[tree.node.choice]]
+text = "Would you testify?"
+effects = [{ set_flag = "pike_sworn" }, { relationship = 1 }]
+next = "pike4_swear"
+
+[[tree.node.choice]]
+text = "Good to know."
+
+[[tree.node]]
+key = "pike4_swear"
+line = "A whole book of regulations. Not one is ever about protecting a contestant. I'll read them all out if I have to. Officially."
+
+[[tree.node]]
+key = "pike4_sworn"
+when = [{ flag = "pike_sworn" }]
+line = "Regulation one, contestant: thank the person responsible. I'm working up to it. Go."
+
+# --------------------------------------------------------------- broker ---
+# Present if you ever signed with Glimmer.
+
+[[tree]]
+character = "broker"
+start = ["felix4_torn", "felix4_hello", "felix4_again"]
+
+[[tree.node]]
+key = "felix4_hello"
+when = [{ not_remembers = "met_final" }]
+line = "My client! In the final! Glimmer is beside itself, and it was already standing quite close. One last care package. After tonight, well. There's a clause. The small print is shy, but it's a big moment for it."
+
+[[tree.node.choice]]
+text = "What does the small print say?"
+effects = [{ remember = "met_final" }]
+next = "felix4_print"
+
+[[tree.node.choice]]
+text = "Package first, Felix."
+once = true
+effects = [{ give_knob_item = "sponsor_farewell" }, { remember = "met_final" }]
+next = "felix4_package"
+
+[[tree.node]]
+key = "felix4_package"
+line = "Of course! Sparkle back, champion. And, ah. Perhaps do ask me about the clause."
+
+[[tree.node.choice]]
+text = "What does the small print say?"
+next = "felix4_print"
+
+[[tree.node.choice]]
+text = "Later."
+
+[[tree.node]]
+key = "felix4_print"
+line = "'In the event of a memorable death, Glimmer Cola retains the final words.' Clause forty. They've already written yours. It rhymes. ... I've placed thirty-one clients, you know. I kept all their cards. They're laminated."
+
+[[tree.node.choice]]
+text = "Tear it up, Felix."
+effects = [{ set_flag = "felix_tore_contract" }, { relationship = 1 }]
+next = "felix4_tear"
+
+[[tree.node.choice]]
+text = "Then I'd better not be memorable."
+
+[[tree.node]]
+key = "felix4_tear"
+line = "Tear a contract? With my hands? I ... There. Oh. Oh, that's a wonderful noise. Is that what it's like? You're unsponsored, contestant. How do you feel? I feel terrible! It's marvellous!"
+
+[[tree.node]]
+key = "felix4_torn"
+when = [{ flag = "felix_tore_contract" }]
+line = "I'm between employers. It's rather roomy. If you say 'Glimmer Cola' up there now, say it however you like."
+
+[[tree.node]]
+key = "felix4_again"
+line = "Still here. Still laminated."
+
+[[tree.node.choice]]
+text = "What does the small print say?"
+next = "felix4_print"
+
+[[tree.node.choice]]
+text = "You mentioned a care package."
+once = true
+effects = [{ give_knob_item = "sponsor_farewell" }]
+
+[[tree.node.choice]]
+text = "Goodbye, Felix."
+
+# -------------------------------------------------------- administrator ---
+# The last boss. Three arguments, one roll each: is it lawful, is it true,
+# is anybody watching. Two wins end it. A lost argument ends the exchange and
+# puts him on the attack; talk to him again to go on.
+
+[[tree]]
+character = "administrator"
+start = ["admin_bench", "admin_rest"]
+
+[[tree.node]]
+key = "admin_rest"
+line = "He has sat down on the steps of the Bench. Without the lanyard he looks like somebody who missed a train eleven seasons ago. 'Nobody ever came to relieve me,' he says. 'I did ask, at first.'"
+
+[[tree.node]]
+key = "admin_bench"
+when = [{ hostile = true }]
+line = "Good evening, contestant. You've come such a long way to be told no. This is the final, so we're expected to have a little dialogue first. Do go on. I would hate you to feel you hadn't been heard."
+
+[[tree.node.choice]]
+text = "Is it lawful? The notice was never served. Your thirty days never began."
+when = [{ not_flag = "settled" }]
+once = true
+check = { difficulty = 18, modifiers = [
+    { when = { flag = "notice_certified" }, add = 5 },
+    { when = { knows = "interim_administrator" }, add = 4 },
+    { when = { flag = "notice_to_collective" }, add = 3 },
+    { when = { flag = "notice_to_broadcast" }, add = 3 },
+    { when = { flag = "inspection_signed" }, add = 2 },
+    { when = { class = "fixer" }, add = 3 },
+], success = { effects = [{ set_flag = "won_on_law" }], next = "admin_law_won" }, partial = { effects = [{ status = ["exposed", 3] }], next = "admin_law_shaken" }, fail = { effects = [{ status = ["hyped", 3] }], next = "admin_law_lost" } }
+
+[[tree.node.choice]]
+text = "Is it true? Ask the people who came up here with me."
+when = [{ not_flag = "settled" }]
+once = true
+check = { difficulty = 18, modifiers = [
+    { when = { flag = "ottilie_sworn" }, add = 3 },
+    { when = { flag = "oskar_sworn" }, add = 3 },
+    { when = { flag = "prisk_sworn" }, add = 4 },
+    { when = { flag = "ines_at_the_door" }, add = 3 },
+    { when = { flag = "pike_sworn" }, add = 3 },
+    { when = { flag = "prisk_against_you" }, add = -3 },
+], success = { effects = [{ set_flag = "won_on_truth" }], next = "admin_truth_won" }, partial = { effects = [{ status = ["exposed", 3] }], next = "admin_truth_shaken" }, fail = { effects = [{ status = ["hyped", 3] }], next = "admin_truth_lost" } }
+
+[[tree.node.choice]]
+text = "Is anybody watching? Look at camera three."
+when = [{ not_flag = "settled" }]
+once = true
+check = { difficulty = 18, modifiers = [
+    { when = { flag = "feed_is_live" }, add = 4 },
+    { when = { flag = "dani_off_script" }, add = 4 },
+    { when = { flag = "twill_on_cue" }, add = 3 },
+    { when = { flag = "gloss_exposed" }, add = 2 },
+    { when = { flag = "prisk_exposed" }, add = 2 },
+    { when = { class = "grifter" }, add = 3 },
+], success = { effects = [{ set_flag = "won_on_air" }], next = "admin_air_won" }, partial = { effects = [{ status = ["exposed", 3] }], next = "admin_air_shaken" }, fail = { effects = [{ status = ["hyped", 3] }], next = "admin_air_lost" } }
+
+[[tree.node.choice]]
+text = "That's two questions out of three. Answer the appeal."
+when = [{ flag = "won_on_law" }, { flag = "won_on_truth" }, { not_flag = "settled" }]
+next = "admin_yield"
+
+[[tree.node.choice]]
+text = "That's two questions out of three. Answer the appeal."
+when = [{ flag = "won_on_law" }, { flag = "won_on_air" }, { not_flag = "won_on_truth" }, { not_flag = "settled" }]
+next = "admin_yield"
+
+[[tree.node.choice]]
+text = "That's two questions out of three. Answer the appeal."
+when = [{ flag = "won_on_truth" }, { flag = "won_on_air" }, { not_flag = "won_on_law" }, { not_flag = "settled" }]
+next = "admin_yield"
+
+[[tree.node.choice]]
+text = "Counsel and I have an agreement."
+when = [{ flag = "settled" }]
+next = "admin_settled"
+
+[[tree.node.choice]]
+text = "I didn't come here to talk."
+
+# --- is it lawful ---
+
+[[tree.node]]
+key = "admin_law_won"
+line = "'Thirty days' is a term of art. One develops a feeling for ... Yes. All right. It came back. I signed for it myself. I put it back in the tube, and I thought: it will take them a while to find out. It did, didn't it?"
+
+[[tree.node.choice]]
+text = "Next question."
+next = "admin_bench"
+
+[[tree.node]]
+key = "admin_law_shaken"
+line = "An interesting reading. He straightens a folder that was already straight. His hand has gone to the lanyard, and he doesn't seem to know it."
+
+[[tree.node.choice]]
+text = "Next question."
+next = "admin_bench"
+
+[[tree.node]]
+key = "admin_law_lost"
+line = "My dear contestant. The law is whatever is still standing at the end of the season. Let us see which of us that is."
+
+# --- is it true ---
+
+[[tree.node]]
+key = "admin_truth_won"
+line = "He looks past you, at the people in the doorway, and for once he doesn't finish a sentence because he can't. 'They were only ever numbers when they reached me,' he says at last. 'I did think that was kind of everyone.'"
+
+[[tree.node.choice]]
+text = "Next question."
+next = "admin_bench"
+
+[[tree.node]]
+key = "admin_truth_shaken"
+line = "Testimony. How rustic. But somebody in the gallery has begun to cry, and he has heard it, and he has lost his place."
+
+[[tree.node.choice]]
+text = "Next question."
+next = "admin_bench"
+
+[[tree.node]]
+key = "admin_truth_lost"
+line = "Is that everybody? I had expected more of them. Most people do find, at the end, that they had something else on. Do stand still."
+
+# --- is anybody watching ---
+
+[[tree.node]]
+key = "admin_air_won"
+line = "It's off. There is a delay. There is always a ... The red light is on. He looks into it the way you'd look into a well. 'How many?' he asks. Somebody tells him. He takes off his glasses and puts them away."
+
+[[tree.node.choice]]
+text = "Next question."
+next = "admin_bench"
+
+[[tree.node]]
+key = "admin_air_shaken"
+line = "They're watching for the ending, contestant. They won't remember the middle. But he has turned his good side to the lens, and he never used to need one."
+
+[[tree.node.choice]]
+text = "Next question."
+next = "admin_bench"
+
+[[tree.node]]
+key = "admin_air_lost"
+line = "They are. They've been watching for eleven seasons. Not one of them has ever got up. Shall we give them what they stayed in for?"
+
+# --- the end of it ---
+
+[[tree.node]]
+key = "admin_yield"
+line = "Two of three. I wrote that rule, you know. I thought it sounded generous. ... Very well. The Tribunal will hear the appeal. In whose name was it filed?"
+
+[[tree.node.choice]]
+text = "Everyone who was never told."
+when = [{ flag = "objected_for_all" }]
+next = "admin_all"
+
+[[tree.node.choice]]
+text = "The people who keep your lights on."
+when = [{ flag = "objected_for_collective" }]
+next = "admin_collective"
+
+[[tree.node.choice]]
+text = "Theirs. The ones watching."
+when = [{ flag = "objected_for_audience" }]
+next = "admin_audience"
+
+[[tree.node.choice]]
+text = "Nobody filed it. It should stop anyway."
+when = [{ not_flag = "objected_for_all" }, { not_flag = "objected_for_collective" }, { not_flag = "objected_for_audience" }]
+next = "admin_nobody"
+
+[[tree.node]]
+key = "admin_all"
+line = "Everyone. That's ... yes. That would be the correct answer. I had hoped you'd be greedier. One knows where one is with greed."
+
+[[tree.node.choice]]
+text = "Sign it."
+effects = [{ set_flag = "administrator_conceded" }, "stand_down"]
+
+[[tree.node]]
+key = "admin_collective"
+line = "The plumbers. Do you know, I think they'll run it rather well. I wonder how long it will be before one of them needs a lanyard."
+
+[[tree.node.choice]]
+text = "Sign it."
+effects = [{ set_flag = "administrator_conceded" }, "stand_down"]
+
+[[tree.node]]
+key = "admin_audience"
+line = "You're giving it to them? They voted for the shark floor. Twice. ... I suppose it was the only thing we ever asked them."
+
+[[tree.node.choice]]
+text = "Sign it."
+effects = [{ set_flag = "administrator_conceded" }, "stand_down"]
+
+[[tree.node]]
+key = "admin_nobody"
+line = "Then there is nothing for me to sign. You've won an argument, contestant, and changed nothing at all. There is a form, you know. There's a young woman with a bell. I can open the door for you now, or you can go and make me stop. I find I don't mind waiting."
+
+[[tree.node.choice]]
+text = "Wait here."
+
+[[tree.node.choice]]
+text = "Just open the door."
+effects = [{ set_flag = "administrator_conceded" }, "stand_down"]
+
+[[tree.node]]
+key = "admin_settled"
+line = "Ah. Splendid. Then you were never here, and neither was any of this. The door is just behind me. You'll find it closes by itself. Next season, somebody will ask what became of you, and I shall say you did very well."
+
+[[tree.node.choice]]
+text = "Open the door."
+effects = [{ set_flag = "left_by_settlement" }, "stand_down"]
+
+[[tree.node.choice]]
+text = "I've changed my mind. I'd rather hit you."

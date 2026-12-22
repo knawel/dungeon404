@@ -6,32 +6,8 @@ use dungeon404_domain::*;
 mod common;
 use common::{fetch, finish_floor, kept_prisks_secret, line, say, talk_to};
 
-/// `w` (at the end of floor 1) taken to the start of floor 3 by the fallback
-/// rules, unhurt and well equipped: these tests are about the story.
-fn underworks(mut w: World) -> World {
-    for _ in 0..2 {
-        if !w.is_floor_completed() {
-            let mut v = serde_json::to_value(&w).expect("json");
-            v["player"]["max_hp"] = 500.into();
-            v["player"]["hp"] = 500.into();
-            w = serde_json::from_value(v).expect("world");
-            assert!(finish_floor(&mut w));
-        }
-        let next = w.next_floor().expect("a next floor");
-        let knobs = next.fallback(&w.floor_report()).knobs;
-        w.execute(&Command::EnterFloor(FloorEntry {
-            floor: next.key.clone(),
-            knobs,
-            source: AdjustmentSource::Fallback,
-            recap: None,
-        }))
-        .expect("enter");
-    }
-    assert_eq!(w.floor_content().key, "underworks");
-    let mut v = serde_json::to_value(&w).expect("json");
-    v["player"]["max_hp"] = 500.into();
-    v["player"]["hp"] = 500.into();
-    serde_json::from_value(v).expect("world")
+fn underworks(w: World) -> World {
+    common::reach(w, "underworks", &[])
 }
 
 fn status(w: &World, key: &str) -> QuestStatus {
@@ -175,32 +151,11 @@ fn the_notice_goes_to_exactly_one_of_three() {
 #[test]
 fn the_regulator_can_be_sent_home() {
     let base = underworks(kept_prisks_secret());
-    // The roll follows the campaign's talk stream, so try a few turns.
+    let base = common::with_flags(&base, &["inspection_signed", "oskar_knows"]);
     let mut stood_down = 0;
-    for waits in 0..12 {
-        let mut v = serde_json::to_value(&base).expect("json");
-        for f in ["inspection_signed", "oskar_knows"] {
-            v["flags"].as_array_mut().expect("flags").push(f.into());
-        }
-        let flags = v["flags"].as_array_mut().expect("flags");
-        flags.sort_by_key(ToString::to_string);
-        let mut w: World = serde_json::from_value(v).expect("world");
-        // Shift the stream with throwaway rolls on the inspector's check.
-        w = shift_talk(w, waits);
-        let boss = w.guarding_boss().expect("boss").id;
-        let at = move |w: &World| w.character(boss).map(|c| c.position);
-        while !w
-            .player()
-            .position
-            .is_adjacent(at(&w).expect("boss position"))
-        {
-            let step = w.step_toward_adjacent(at(&w).expect("boss"));
-            let dir = step.expect("reachable");
-            w.execute(&Command::Player(PlayerCommand::Move { dir }))
-                .expect("step");
-        }
-        w.execute(&Command::Player(PlayerCommand::Talk { target: boss }))
-            .expect("talk");
+    for seed in 900..912 {
+        let mut w = common::with_rolls_of(&base, seed);
+        let boss = common::face_boss(&mut w);
         let odds = w
             .dialogue_options()
             .into_iter()
@@ -215,14 +170,6 @@ fn the_regulator_can_be_sent_home() {
         }
     }
     assert!((1..12).contains(&stood_down), "{stood_down} of 12");
-}
-
-fn shift_talk(w: World, n: usize) -> World {
-    let mut v = serde_json::to_value(&w).expect("json");
-    // A different campaign's talk stream, same world.
-    let other = serde_json::to_value(common::campaign(900 + n as u64)).expect("json");
-    v["rng_talk"] = other["rng_talk"].clone();
-    serde_json::from_value(v).expect("world")
 }
 
 /// Choices from floor 1 reach floor 3 even when floor 2 had no part in them.

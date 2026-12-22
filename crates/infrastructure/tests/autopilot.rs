@@ -111,19 +111,19 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     }
     // Balance guard (deterministic for these seeds): each boss is a real
     // fight but a prepared player usually gets through every floor. Over
-    // seeds 1-400 at campaign-m5.1 (classless, fallback rules between
+    // seeds 1-200 at campaign-m5.2 (classless, fallback rules between
     // floors, shopping, wearing the best gear found, always fighting the
-    // boss) 73% finish as loyal and 67% as a whistleblower; of those who
-    // reach each floor, 7%, 10% and 13% fall there as loyal.
+    // boss) 60% finish four floors as loyal and 50% as a whistleblower; of
+    // those who reach each floor, 6%, 11%, 13% and 18% fall there as loyal.
     let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
-    assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");
+    assert!(wins * 100 >= SEEDS as u32 * 45, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
 }
 
 /// Every class can finish the campaign, and its choice replays.
-/// Over seeds 1-400 (loyal / whistleblower, fallback rules) at
-/// campaign-m5.1, the finishers are: brawler 82% / 75%, fixer 64% / 59%,
-/// grifter 78% / 73%, medic 75% / 67%.
+/// Over seeds 1-200 (loyal / whistleblower, fallback rules) at
+/// campaign-m5.2, the finishers are: brawler 67% / 64%, fixer 53% / 45%,
+/// grifter 68% / 62%, medic 61% / 53%.
 #[test]
 fn every_class_gets_through() {
     in_parallel(&content::catalog().classes, |class| {

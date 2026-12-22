@@ -157,14 +157,26 @@ fn an_old_save_is_backed_up_upgraded_and_played_on() {
     std::fs::remove_dir_all(&d).ok();
 }
 
-/// A real state, saved by the last build with two floors (seed 404, played
-/// to its end): the campaign goes on to the floor added since.
+/// Real states, each saved by the last build of its version (seed 404,
+/// played to the end): the campaign goes on to the floor added since.
 #[test]
-fn a_finished_two_floor_campaign_goes_on_to_floor_three() {
-    let old = include_str!("fixtures/finished_r9_m4.6.json");
+fn a_finished_campaign_goes_on_to_the_next_new_floor() {
+    goes_on(
+        include_str!("fixtures/finished_r9_m4.6.json"),
+        (9, "campaign-m4.6"),
+        "underworks",
+    );
+    goes_on(
+        include_str!("fixtures/finished_r10_m5.1.json"),
+        (10, "campaign-m5.1"),
+        "tribunal",
+    );
+}
+
+fn goes_on(old: &str, version: (u32, &str), floor: &str) {
     let was: Value = serde_json::from_str(old).expect("json");
     assert_eq!(was["campaign_completed"], json!(true));
-    let d = dir("floor3");
+    let d = dir(floor);
     let path = d.join("save.db");
     let mut s = GameSession::new_campaign(open(&path), common::SEED).expect("campaign");
     s.execute_player(PlayerCommand::Wait)
@@ -176,8 +188,8 @@ fn a_finished_two_floor_campaign_goes_on_to_floor_three() {
     let c = open(&path);
     let c = c.connection_for_tests();
     c.execute(
-        "UPDATE campaigns SET ruleset_version = 9, content_version = 'campaign-m4.6'",
-        [],
+        "UPDATE campaigns SET ruleset_version = ?1, content_version = ?2",
+        version,
     )
     .expect("versions");
     let revision = i64::try_from(revision).expect("revision");
@@ -200,8 +212,8 @@ fn a_finished_two_floor_campaign_goes_on_to_floor_three() {
     let (mut s, made) = GameSession::open_upgrading(open(&path), id).expect("upgraded");
     assert_eq!(made.expect("an upgrade").to, current());
     assert!(s.world().is_floor_completed() && !s.world().is_campaign_completed());
-    s.enter_floor_with_fallback().expect("floor 3");
-    assert_eq!(s.world().floor_content().key, "underworks");
+    s.enter_floor_with_fallback().expect("next floor");
+    assert_eq!(s.world().floor_content().key, floor);
     assert_eq!(json!(s.world().player().xp), was["player"]["xp"]);
     s.verify_journal().expect("replays");
     std::fs::remove_dir_all(&d).ok();

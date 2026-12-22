@@ -203,3 +203,55 @@ default_faction = "maintenance_collective"
 glyph = "R"
 xp = 100
 credits = 25
+
+[[archetype]]
+key = "registrar"
+label = "Tribunal registrar"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+glyph = "P"
+xp = 20
+
+[[archetype]]
+key = "counsel"
+label = "Counsel"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+default_faction = "broadcast_office"
+glyph = "B"
+xp = 20
+
+[[archetype]]
+key = "usher_drone"
+skill = "contempt_of_court"
+label = "Usher drone"
+max_hp = 11
+attack_bonus = 3
+armor = 1
+damage_die = 4
+policy = "hostile_melee"
+glyph = "u"
+xp = 25
+credits = 5
+species = "court usher drone"
+appearance = "A lectern on wheels. It was told to keep order and never told what order is."
+
+[[archetype]]
+key = "administrator"
+skill = "final_ruling"
+label = "Administrator"
+max_hp = 24
+attack_bonus = 3
+armor = 2
+damage_die = 6
+policy = "hostile_melee"
+default_faction = "broadcast_office"
+glyph = "A"
+xp = 150
+credits = 30

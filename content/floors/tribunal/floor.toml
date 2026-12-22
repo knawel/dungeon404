@@ -1,0 +1,278 @@
+# Floor 4: the Appeals Tribunal, the live season final.
+#
+# A department that does not exist, because nobody was meant to find it. The
+# notice of acquisition was never served, so the thirty days to object never
+# began, so they have not run out. One form, one bench, one Administrator who
+# has been interim for eleven seasons.
+
+name = "The Appeals Tribunal"
+exit_pass = "exit_visa"
+genesis_items = ["thermos_soup", "first_aid_kit", "ceremonial_mace", "pressure_jacket", "sworn_pin", "complimentary_mug"]
+enemy_spawn = "vault"
+enemy = "usher_drone"
+reward_budget = 400
+clue_template = "memo"
+
+[layout]
+width = 46
+height = 18
+min_rooms = 7
+max_rooms = 8
+hazards = 4
+required_rooms = ["archive", "office", "storage", "vault"]
+
+[layout.names]
+lobby = "Public Gallery"
+archive = "Registry"
+office = "Counsel's Chambers"
+storage = "Green Room"
+vault = "Evidence Vault"
+service_corridor = "Ushers' Passage"
+checkpoint = "The Bench"
+
+[boss]
+key = "administrator"
+archetype = "administrator"
+room = "checkpoint"
+name = "Administrator Emeric Thole"
+species = "corporate officer"
+appearance = "An expensive grey suit with somebody folded very neatly inside it. A lanyard, its one printed word worn almost smooth."
+voice = "Courteous and quiet. Leaves threats unfinished, because nobody has ever needed the end of one."
+guards_exit = true
+
+[[boss.modifier]]
+key = "briefed"
+description = "Counsel has prepared him. There is a folder for everything, and he is wearing several."
+armor = 1
+
+[[boss.modifier]]
+key = "cornered"
+description = "He has seen the overnight ratings. He has stopped smiling with the top half."
+attack = 1
+hp = 2
+
+[[cast]]
+key = "registrar"
+archetype = "registrar"
+tier = "major"
+room = "archive"
+[cast.identity]
+name = "Philippa Oduya"
+species = "human"
+appearance = "Immaculate black gown, fingerless gloves, a brass bell polished for visitors who never came."
+voice = "Hushed, precise, quietly thrilled. States absurd facts as opening hours."
+[cast.psychology]
+traits = ["scrupulous", "lonely", "unbribable"]
+public_motive = "Run the Appeals Tribunal exactly as its rules require."
+private_motive = "Hear one real appeal before the department is found out and closed for not existing."
+short_goal = "Find the last blank objection form."
+long_goal = "See a ruling go against the house."
+
+[[cast]]
+key = "counsel"
+archetype = "counsel"
+tier = "major"
+room = "office"
+[cast.identity]
+name = "Barnaby Stroud-Hale"
+species = "human"
+appearance = "Chalk stripes, two watches, a briefcase chained to a wrist that has got used to it."
+voice = "Plummy, soothing, itemised. Tells you what each sentence costs."
+[cast.psychology]
+traits = ["brilliant", "cowardly", "nearly decent"]
+public_motive = "Represent the acquirer in all matters arising."
+private_motive = "Make sure nobody reads the file he read on his first day."
+short_goal = "Settle quietly, before the live broadcast."
+long_goal = "Retire before anyone asks what he knew."
+
+[[returning]]
+key = "competitor"
+room = "lobby"
+
+[[returning]]
+key = "host"
+room = "storage"
+
+# Witnesses and well-wishers: present only if the player's record brings
+# them here (presence knobs, absent by default).
+[[returning]]
+key = "postmaster"
+room = "archive"
+
+[[returning]]
+key = "technician"
+room = "lobby"
+
+[[returning]]
+key = "steward"
+room = "lobby"
+
+[[returning]]
+key = "clerk"
+room = "office"
+
+[[returning]]
+key = "inspector"
+room = "storage"
+
+[[returning]]
+key = "guard"
+room = "archive"
+
+[[returning]]
+key = "broker"
+room = "storage"
+
+[[secret]]
+key = "interim_administrator"
+statement = "Thole was appointed for thirty days, eleven seasons ago, until the acquisition was confirmed. It never was. He has renewed his own appointment every month since."
+known_by = ["counsel"]
+
+[[clue]]
+secret = "interim_administrator"
+room = "archive"
+text = "APPOINTMENT, INTERIM. E. Thole to administer for THIRTY DAYS or until the acquisition is confirmed. Renewed by: E. Thole. Renewed by: E. Thole. Renewed by: E. Thole. (See 131 further sheets.)"
+
+[[secret]]
+key = "sponsor_book"
+subject = "competitor"
+statement = "On the day the season opened, every sponsor bet that Dani Ferreira would reach the final and never leave it. Her whole run was arranged to get her here."
+known_by = ["host"]
+
+[[clue]]
+secret = "sponsor_book"
+room = "vault"
+text = "FINAL BOOK, opened on day one. FERREIRA, D. Reaches final: certain. Leaves final: no offers. All partners aligned. Skip her past the Underworks if the numbers dip. Do not let talent see this. - Partnerships"
+
+[[quest]]
+key = "objection"
+giver = "registrar"
+item = "objection_form"
+room = "vault"
+reward = "major"
+main = true
+
+[[quest]]
+key = "odds"
+giver = "competitor"
+investigate = "sponsor_book"
+reward = "standard"
+
+[[quest]]
+key = "live_feed"
+giver = "host"
+negotiate = "counsel"
+reward = "minor"
+
+# ------------------------------------------------------------ rewards ---
+
+[[achievement]]
+key = "within_thirty_days"
+name = "Within Thirty Days"
+caption = "Filed an objection eleven seasons late and somehow in time."
+when = [{ quest_completed = "objection" }]
+credits = 15
+
+[[achievement]]
+key = "settled_out_of_court"
+name = "Settled Out of Court"
+caption = "Got one person out. Checked twice who it was."
+when = [{ flag = "settled" }]
+credits = 15
+
+[[achievement]]
+key = "point_of_order"
+name = "Point of Order"
+caption = "Defeated the final boss using paragraphs."
+when = [{ flag = "administrator_conceded" }]
+credits = 15
+
+[[achievement]]
+key = "unscripted"
+name = "Unscripted"
+caption = "Told the season favourite how her season ends. She is requesting rewrites."
+when = [{ flag = "dani_off_script" }]
+credits = 10
+
+[[achievement]]
+key = "no_delay"
+name = "No Delay"
+caption = "Took seven minutes away from the lawyers. They have billed you for them."
+when = [{ flag = "feed_is_live" }]
+credits = 5
+
+[shop]
+name = "Court Refreshments Trolley"
+pitch = "All sales final. All finals sold."
+
+[[shop.offer]]
+item = "first_aid_kit"
+price = 15
+
+[[shop.offer]]
+item = "thermos_soup"
+price = 12
+
+[[shop.offer]]
+item = "field_surgery_kit"
+price = 25
+
+[[shop.featured]]
+item = "presiding_gavel"
+price = 75
+
+[[shop.featured]]
+item = "pressure_jacket"
+price = 60
+
+[[shop.featured]]
+item = "sworn_pin"
+price = 25
+
+[loot_box]
+name = "Juror's Hamper"
+pitch = "One per juror. There is no jury. There is still a hamper."
+
+[[loot_box.entry]]
+chance = 40
+item = "thermos_soup"
+
+[[loot_box.entry]]
+chance = 30
+item = "first_aid_kit"
+
+[[loot_box.entry]]
+chance = 20
+item = "field_surgery_kit"
+
+[[loot_box.entry]]
+chance = 10
+item = "sworn_pin"
+
+[[loot_box.bias]]
+key = "medical"
+description = "Repacked by somebody who has watched all your episodes through their fingers."
+
+[[loot_box.bias.entry]]
+chance = 50
+item = "first_aid_kit"
+
+[[loot_box.bias.entry]]
+chance = 50
+item = "field_surgery_kit"
+
+[[loot_box.bias]]
+key = "well_wishers"
+description = "Repacked by a queue of people you were decent to. It took them an hour. There is a card."
+
+[[loot_box.bias.entry]]
+chance = 45
+item = "thermos_soup"
+
+[[loot_box.bias.entry]]
+chance = 35
+item = "field_surgery_kit"
+
+[[loot_box.bias.entry]]
+chance = 20
+item = "sworn_pin"
