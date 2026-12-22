@@ -14,7 +14,7 @@ use dungeon404_narrative::NarrativePurpose;
 use crate::error::AppError;
 use crate::ports::{JournalStore, NarrativeProvider};
 use crate::presentation::describe_all;
-use crate::session::{GameSession, NarrativeOutcome};
+use crate::session::{Adjuster, GameSession, NarrativeOutcome};
 
 const MAX_STEPS: usize = 800;
 /// Heal in a fight when hit points drop to this or below.
@@ -27,6 +27,9 @@ const MAX_CHOICES: usize = 8;
 pub enum AutopilotEnd {
     /// Every floor finished.
     CampaignCompleted,
+    /// A floor finished and the run was asked to stop there
+    /// ([`Transition::Stop`]).
+    BetweenFloors,
     PlayerDefeated,
     /// Step budget exceeded on a floor, or a target was unreachable.
     Stuck(&'static str),
@@ -60,6 +63,19 @@ pub fn fallback(world: &World) -> (KnobSet, AdjustmentSource) {
     (knobs, AdjustmentSource::Fallback)
 }
 
+/// How the pilot moves between floors.
+pub enum Transition<'a> {
+    /// The deterministic fallback rules, as an offline game does.
+    Fallback,
+    /// Ask the run's provider for an adjustment; the fallback if none is
+    /// accepted.
+    Adjust,
+    /// Knob values chosen by the caller (tests and tooling).
+    Fixed(&'a mut dyn FnMut(&World) -> (KnobSet, AdjustmentSource)),
+    /// Stop after the first floor, before the transition.
+    Stop,
+}
+
 /// Every floor in turn, as a loyal player, with the fallback adjuster
 /// between floors: one conversation with each authored character, the
 /// floor's clues, the quests handed out in conversation, the floor's
@@ -69,17 +85,16 @@ pub fn run<S: JournalStore>(
     provider: &dyn NarrativeProvider,
     log: &mut dyn FnMut(String),
 ) -> Result<AutopilotEnd, AppError> {
-    run_with(session, provider, Persona::Loyal, log, &mut fallback)
+    run_with(session, provider, Persona::Loyal, log, Transition::Fallback)
 }
 
-/// [`run`], as `persona`, with the floor transition decided by
-/// `next_floor`.
+/// [`run`], as `persona`, moving between floors by `transition`.
 pub fn run_with<S: JournalStore>(
     session: &mut GameSession<S>,
     provider: &dyn NarrativeProvider,
     persona: Persona,
     log: &mut dyn FnMut(String),
-    next_floor: &mut dyn FnMut(&World) -> (KnobSet, AdjustmentSource),
+    mut transition: Transition<'_>,
 ) -> Result<AutopilotEnd, AppError> {
     loop {
         let mut p = Pilot {
@@ -94,8 +109,24 @@ pub fn run_with<S: JournalStore>(
         if end != AutopilotEnd::CampaignCompleted || w.is_campaign_completed() {
             return Ok(end);
         }
-        let (knobs, source) = next_floor(w);
-        let committed = session.enter_floor(knobs, source)?;
+        let committed = match &mut transition {
+            Transition::Stop => return Ok(AutopilotEnd::BetweenFloors),
+            Transition::Fallback => session.enter_floor_with_fallback()?.0,
+            Transition::Fixed(choose) => {
+                let (knobs, source) = choose(w);
+                session.enter_floor(knobs, source)?
+            }
+            Transition::Adjust => {
+                let t = session.adjust_next_floor(provider)?;
+                if let Adjuster::Fallback {
+                    reason: Some(why), ..
+                } = &t.adjuster
+                {
+                    log(format!("[next floor set up offline: {why}]"));
+                }
+                t.committed
+            }
+        };
         for line in describe_all(session.world(), &committed.events) {
             log(line);
         }

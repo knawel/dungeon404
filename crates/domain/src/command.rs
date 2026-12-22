@@ -84,6 +84,10 @@ pub struct FloorEntry {
     pub floor: String,
     pub knobs: KnobSet,
     pub source: AdjustmentSource,
+    /// A short recap of the floor just finished, written by the model
+    /// with its adjustment (never by the fallback).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recap: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

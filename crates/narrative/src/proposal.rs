@@ -1,4 +1,4 @@
-//! Strict wire format of a narrative proposal (schema version 1).
+//! Strict wire format of a narrative proposal (schema version 2).
 //!
 //! Unknown fields and unknown intent types are rejected.
 
@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub const MAX_RAW_BYTES: usize = 32 * 1024;
-pub const MAX_INTENTS: usize = 8;
+/// A floor declares at most this many knobs worth of intents.
+pub const MAX_INTENTS: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,10 +20,15 @@ pub struct NarrativeProposal {
     pub intents: Vec<ProposedIntent>,
 }
 
-/// Typed intents a proposal may carry. Empty until M3 adds the floor
-/// adjustment; any intent object is rejected as malformed.
+/// Typed intents of a floor adjustment. `presentation` carries the recap.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ProposedIntent {}
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProposedIntent {
+    /// Pick one of a knob's declared options.
+    SetKnob { knob: String, value: String },
+    /// Rewrite a text slot's line.
+    WriteSlot { knob: String, text: String },
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ParseError {
@@ -68,6 +74,8 @@ mod tests {
             parse_proposal(&extra),
             Err(ParseError::Malformed(_))
         ));
+        let ok = base.replace("[]", r#"[{"type":"set_knob","knob":"k","value":"v"}]"#);
+        assert!(parse_proposal(&ok).is_ok());
         let unknown = base.replace("[]", r#"[{"type":"grant_item","item":"sword"}]"#);
         assert!(matches!(
             parse_proposal(&unknown),
@@ -75,7 +83,7 @@ mod tests {
         ));
         let extra_in_intent = base.replace(
             "[]",
-            r#"[{"type":"dialogue","speaker":"c2","line":"hi","damage":5}]"#,
+            r#"[{"type":"write_slot","knob":"k","text":"hi","damage":5}]"#,
         );
         assert!(matches!(
             parse_proposal(&extra_in_intent),

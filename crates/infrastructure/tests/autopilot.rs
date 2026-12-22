@@ -45,6 +45,7 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
                 assert!(boss_alive(w), "seed {seed}: died away from the boss");
             }
             AutopilotEnd::Stuck(why) => panic!("seed {seed}: stuck ({why})"),
+            AutopilotEnd::BetweenFloors => unreachable!("run never stops between floors"),
         }
         s.verify_journal().expect("replays without a provider");
         *ends.entry(format!("{end:?}")).or_default() += 1;

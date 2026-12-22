@@ -4,16 +4,14 @@ use serde::{Deserialize, Serialize};
 /// and which intents a proposal may contain.
 ///
 /// Since ADR 0005 floors, cast, quests and dialogue are authored, so play
-/// never calls a model. The one model call left is the floor adjustment at
-/// a floor transition. It is declared here and reserved: M3 implements its
-/// report, schema, prompt and validation. Until then every request for it
-/// fails as unsupported without changing state, and the provider port,
-/// worker, adapter, budget ledger and validate-commit pipeline wait for it.
+/// never calls a model. The one model call is the floor adjustment at a
+/// floor transition: knob values and text slots for the next floor, chosen
+/// from the report on the floor just finished.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum NarrativePurpose {
-    /// Knob values and text slots for the next floor (M3).
-    FloorAdjustment,
+    /// Knob values, text slots and a recap for `floor`, the next floor.
+    FloorAdjustment { floor: String },
 }
 
 /// Logical prompt role (not an autonomous agent). Used for model routing.
@@ -31,21 +29,21 @@ pub enum NarrativeRole {
 impl NarrativePurpose {
     pub fn role(&self) -> NarrativeRole {
         match self {
-            Self::FloorAdjustment => NarrativeRole::Director,
+            Self::FloorAdjustment { .. } => NarrativeRole::Director,
         }
     }
 
     /// Short stable label for persistence and request IDs.
     pub fn label(&self) -> &'static str {
         match self {
-            Self::FloorAdjustment => "floor_adjustment",
+            Self::FloorAdjustment { .. } => "floor_adjustment",
         }
     }
 
     /// Whether validation and commit are implemented in this milestone.
     pub fn is_supported(&self) -> bool {
         match self {
-            Self::FloorAdjustment => false,
+            Self::FloorAdjustment { .. } => true,
         }
     }
 }

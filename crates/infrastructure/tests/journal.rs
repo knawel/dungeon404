@@ -2,12 +2,17 @@
 
 use std::path::PathBuf;
 
+use dungeon404_application::autopilot::Persona;
+use dungeon404_application::{Adjuster, NarrativeProvider};
 use dungeon404_application::{
     AppError, BeatPolicy, GameSession, JournalStore, NarrativeOutcome, StoreError,
 };
-use dungeon404_domain::{CharacterId, Direction, PlayerCommand, QuestStatus};
-use dungeon404_infrastructure::{ScriptedProvider, SqliteJournal};
-use dungeon404_narrative::{NarrativePurpose, ProviderError};
+use dungeon404_domain::{
+    AdjustmentSource, CharacterId, Command, Direction, DomainEvent, PlayerCommand, QuestStatus,
+    WorldRevision,
+};
+use dungeon404_infrastructure::{MockProvider, ScriptedProvider, SqliteJournal};
+use dungeon404_narrative::ProviderError;
 
 fn mem_session(seed: u64) -> GameSession<SqliteJournal> {
     GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign")
@@ -17,11 +22,8 @@ fn file_session(path: &std::path::Path, seed: u64) -> GameSession<SqliteJournal>
     GameSession::new_campaign(SqliteJournal::open(path).expect("db"), seed).expect("campaign")
 }
 
-/// The one narrative purpose, reserved until M3: every request for it
-/// fails as unsupported without changing state.
-fn adjustment() -> NarrativePurpose {
-    NarrativePurpose::FloorAdjustment
-}
+mod common;
+use common::{adjustment, between_floors};
 
 fn temp_db(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("dungeon404-test-{}", std::process::id()));
@@ -163,35 +165,41 @@ fn snapshots_are_used_and_consistent() {
 }
 
 #[test]
-fn invalid_outputs_never_change_canon() {
-    let mut s = mem_session(2);
+fn invalid_adjustments_never_change_canon() {
+    let mut s = between_floors(Persona::Loyal);
     let base = s.world().state_hash().expect("hash");
+    let purpose = s.floor_adjustment_purpose().expect("purpose");
     let scripted = ScriptedProvider::new([
         Ok("this is not json".to_owned()),
-        Ok(
-            r#"{"schema_version":1,"request_id":"{request_id}","base_revision":{base_revision},
-              "presentation":"x","intents":[{"type":"grant_item","item":"crown"}]}"#
-                .to_owned(),
-        ),
-        // Well-formed, but no purpose is supported until M3.
-        Ok(
-            r#"{"schema_version":1,"request_id":"{request_id}","base_revision":{base_revision},
-              "presentation":"A ghost speaks.","intents":[]}"#
-                .to_owned(),
-        ),
+        Ok(adjustment("x", r#"[{"type":"grant_item","item":"crown"}]"#)),
+        Ok(adjustment(
+            "x",
+            r#"[{"type":"set_knob","knob":"mascot_modifier","value":"radioactive"}]"#,
+        )),
+        Ok(adjustment(
+            "x",
+            r#"[{"type":"set_knob","knob":"host_greeting","value":"hi"}]"#,
+        )),
+        Ok(adjustment(
+            "x",
+            r#"[{"type":"write_slot","knob":"host_greeting","text":"hi"},{"type":"write_slot","knob":"host_greeting","text":"again"}]"#,
+        )),
+        Ok(adjustment(&"long ".repeat(200), "[]")),
+        Ok(adjustment(
+            "x",
+            r#"[{"type":"set_knob","knob":"moon_phase","value":"full"}]"#,
+        )),
         Err(ProviderError::Refusal("no".into())),
         Err(ProviderError::Authentication),
     ]);
-    for _ in 0..5 {
+    for _ in 0..9 {
         let out = s
-            .run_beat_with(&scripted, adjustment(), BeatPolicy::SINGLE)
+            .run_beat_with(&scripted, purpose.clone(), BeatPolicy::SINGLE)
             .expect("beat");
         assert!(
             matches!(
                 out,
-                NarrativeOutcome::Rejected(_)
-                    | NarrativeOutcome::Failed(_)
-                    | NarrativeOutcome::Unsupported(_)
+                NarrativeOutcome::Rejected(_) | NarrativeOutcome::Failed(_)
             ),
             "{out:?}"
         );
@@ -199,35 +207,225 @@ fn invalid_outputs_never_change_canon() {
     }
     assert_eq!(scripted.remaining(), 0);
     assert_eq!(s.world().committed_request_count(), 0);
-    // Every attempt is audited.
-    assert_eq!(s.store().request_count(s.campaign().id).expect("count"), 5);
+    assert!(s.world().is_floor_completed(), "still between floors");
 }
 
 #[test]
-fn outage_keeps_mechanics_and_save_intact() {
-    let path = temp_db("outage");
-    let mut s = file_session(&path, 3);
-    let offline = ScriptedProvider::new([Err(ProviderError::Timeout), Err(ProviderError::Timeout)]);
-    let out = s.run_beat(&offline, adjustment()).expect("beat");
-    assert_eq!(out, NarrativeOutcome::Failed(ProviderError::Timeout));
+fn a_model_adjustment_commits_and_replays_without_the_model() {
+    let path = temp_db("model-adjustment");
+    let mut s = file_session(&path, common::SEED);
+    common::finish_floor_one(&mut s, Persona::Loyal);
+    let scripted = ScriptedProvider::new([Ok(adjustment(
+        "Contestant kept a clerk's secret and walked out with a ledger-shaped halo.",
+        r#"[{"type":"set_knob","knob":"mascot_modifier","value":"hyped"},
+            {"type":"write_slot","knob":"host_greeting","text":"Darling! The discreet one. Discretion photographs beautifully."}]"#,
+    ))]);
+    let t = s.adjust_next_floor(&scripted).expect("transition");
+    let Adjuster::Model { request } = &t.adjuster else {
+        panic!("{:?}", t.adjuster)
+    };
+    // The context the model saw was the report, with the baseline.
+    let sent = scripted.requests();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].context.0["finished_floor_report"]["completed"] == true);
+    assert!(sent[0].report_hash.is_some());
+    let entry = s
+        .store()
+        .entries_after(s.campaign().id, WorldRevision::GENESIS)
+        .expect("entries")
+        .into_iter()
+        .find_map(|e| match e.command {
+            Command::EnterFloor(f) => Some(f),
+            _ => None,
+        })
+        .expect("journaled");
     assert_eq!(
-        offline.remaining(),
-        0,
-        "one bounded retry for transient errors"
+        entry.source,
+        AdjustmentSource::Model {
+            request: request.clone()
+        }
     );
-    // Ordinary mechanics still work without the provider.
-    wander(&mut s, 2);
+    assert_eq!(entry.knobs.explicit("mascot_modifier"), Some("hyped"));
+    // Knobs the model left alone keep the fallback rules' values.
+    assert_eq!(entry.knobs.explicit("clerk_disposition"), Some("friendly"));
+    assert!(entry.recap.as_deref().is_some_and(|r| r.contains("halo")));
+    assert!(s.world().is_request_committed(request));
     let hash = s.world().state_hash().expect("hash");
     drop(s);
+
     let s = GameSession::open_latest(SqliteJournal::open(&path).expect("db"))
         .expect("open")
         .expect("campaign");
     assert_eq!(s.world().state_hash().expect("hash"), hash);
+    s.verify_journal().expect("replays without a provider");
+    assert_eq!(s.world().floor_index(), 1);
+    let host = s
+        .world()
+        .floor_content()
+        .node_line(s.world().knobs(), "gloss_hello");
     assert_eq!(
-        s.world().committed_request_count(),
-        0,
-        "no fabricated story was committed"
+        host,
+        Some("Darling! The discreet one. Discretion photographs beautifully.")
     );
+}
+
+#[test]
+fn a_rejected_adjustment_is_repaired_once() {
+    let mut s = between_floors(Persona::Loyal);
+    let scripted = ScriptedProvider::new([
+        Ok(adjustment(
+            "Recap.",
+            r#"[{"type":"set_knob","knob":"mascot_modifier","value":"radioactive"}]"#,
+        )),
+        Ok(adjustment(
+            "Recap.",
+            r#"[{"type":"set_knob","knob":"mascot_modifier","value":"armored"}]"#,
+        )),
+    ]);
+    let t = s.adjust_next_floor(&scripted).expect("transition");
+    assert!(
+        matches!(t.adjuster, Adjuster::Model { .. }),
+        "{:?}",
+        t.adjuster
+    );
+    let sent = scripted.requests();
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].repair.is_empty());
+    assert!(
+        sent[1].repair.iter().any(|n| n.contains("mascot_modifier")),
+        "{:?}",
+        sent[1].repair
+    );
+    assert_eq!(
+        s.world().knobs().explicit("mascot_modifier"),
+        Some("armored")
+    );
+}
+
+#[test]
+fn twice_rejected_or_unreachable_ends_in_the_fallback() {
+    let bad = adjustment(
+        "x",
+        r#"[{"type":"set_knob","knob":"mascot_modifier","value":"radioactive"}]"#,
+    );
+    for script in [
+        vec![Ok(bad.clone()), Ok(bad)],
+        vec![Err(ProviderError::Timeout), Err(ProviderError::Timeout)],
+    ] {
+        let mut s = between_floors(Persona::Whistleblower);
+        let expected = s.fallback_adjustment().expect("fallback").knobs;
+        let scripted = ScriptedProvider::new(script);
+        let t = s.adjust_next_floor(&scripted).expect("transition");
+        let Adjuster::Fallback {
+            reason: Some(why), ..
+        } = &t.adjuster
+        else {
+            panic!("{:?}", t.adjuster)
+        };
+        assert!(!why.is_empty());
+        assert_eq!(scripted.remaining(), 0);
+        assert_eq!(s.world().floor_index(), 1);
+        assert_eq!(s.world().knobs(), &expected);
+        assert_eq!(
+            s.world().committed_request_count(),
+            0,
+            "nothing passes for generated"
+        );
+        assert!(t.committed.events.iter().any(|e| matches!(
+            e,
+            DomainEvent::FloorEntered {
+                source: AdjustmentSource::Fallback,
+                recap: None,
+                ..
+            }
+        )));
+        s.verify_journal().expect("replays");
+    }
+}
+
+#[test]
+fn terminal_escapes_never_reach_the_screen() {
+    let mut s = between_floors(Persona::Loyal);
+    let scripted = ScriptedProvider::new([Ok(adjustment(
+        "Recap\u{1b}[2J with a clear-screen.",
+        r#"[{"type":"write_slot","knob":"host_greeting","text":"\u001b]0;pwned\u0007Hello\u001b[31m, darling\u202e!"}]"#,
+    ))]);
+    let t = s.adjust_next_floor(&scripted).expect("transition");
+    assert!(
+        matches!(t.adjuster, Adjuster::Model { .. }),
+        "{:?}",
+        t.adjuster
+    );
+    let slot = s
+        .world()
+        .knobs()
+        .explicit("host_greeting")
+        .expect("slot")
+        .to_owned();
+    assert_eq!(slot, "Hello, darling!");
+    let recap = t
+        .committed
+        .events
+        .iter()
+        .find_map(|e| match e {
+            DomainEvent::FloorEntered { recap, .. } => recap.clone(),
+            _ => None,
+        })
+        .expect("recap");
+    assert!(!recap.contains('\u{1b}'), "{recap:?}");
+    assert!(recap.contains("clear-screen"));
+}
+
+#[test]
+fn stale_and_duplicate_responses_change_nothing() {
+    // Stale: the report moved on while the model was thinking.
+    let mut s = mem_session(5);
+    let purpose = s.floor_adjustment_purpose().expect("purpose");
+    let request = s.begin_narrative(purpose).expect("request");
+    wander(&mut s, 1);
+    let hash = s.world().state_hash().expect("hash");
+    let response = MockProvider.generate(request.clone());
+    let out = s.complete_narrative(&request, response).expect("complete");
+    assert_eq!(out, NarrativeOutcome::Stale);
+    assert_eq!(s.world().state_hash().expect("hash"), hash);
+
+    // Duplicate: a redelivered response after the commit.
+    let mut s = between_floors(Persona::Loyal);
+    let purpose = s.floor_adjustment_purpose().expect("purpose");
+    let request = s.begin_narrative(purpose).expect("request");
+    let response = MockProvider.generate(request.clone());
+    let out = s
+        .complete_narrative(&request, response.clone())
+        .expect("complete");
+    assert!(matches!(out, NarrativeOutcome::Accepted(_)), "{out:?}");
+    let hash = s.world().state_hash().expect("hash");
+    let again = s.complete_narrative(&request, response).expect("again");
+    assert_eq!(again, NarrativeOutcome::Duplicate);
+    assert_eq!(s.world().state_hash().expect("hash"), hash);
+}
+
+#[test]
+fn the_mock_adjustment_is_labelled_and_valid() {
+    let mut s = between_floors(Persona::Whistleblower);
+    let t = s.adjust_next_floor(&MockProvider).expect("transition");
+    assert!(
+        matches!(t.adjuster, Adjuster::Model { .. }),
+        "{:?}",
+        t.adjuster
+    );
+    let w = s.world();
+    assert!(
+        w.knobs()
+            .explicit("host_greeting")
+            .is_some_and(|g| g.starts_with("[mock]"))
+    );
+    let recap = t.committed.events.iter().find_map(|e| match e {
+        DomainEvent::FloorEntered { recap, .. } => recap.clone(),
+        _ => None,
+    });
+    assert!(recap.is_some_and(|r| r.starts_with("[mock recap]")));
+    // The mock keeps the rules' baseline.
+    assert_eq!(w.knobs().explicit("clerk_disposition"), Some("wary"));
 }
 
 #[test]
@@ -319,7 +517,7 @@ fn a_floor_built_from_adjusted_knobs_replays_and_reloads() {
         &MockProvider,
         autopilot::Persona::Loyal,
         &mut |_| {},
-        &mut |_| (chosen.clone(), AdjustmentSource::Fallback),
+        autopilot::Transition::Fixed(&mut |_| (chosen.clone(), AdjustmentSource::Fallback)),
     )
     .expect("autopilot");
     assert_ne!(s.world().floor_index(), 0, "floor 2 was entered ({end:?})");
@@ -347,4 +545,25 @@ fn a_floor_built_from_adjusted_knobs_replays_and_reloads() {
     s.verify_journal().expect("replays without an adjuster");
     assert_eq!(s.world().knobs(), &knobs);
     assert!(s.world().quest_by_key("voucher").is_none());
+}
+
+#[test]
+fn generated_text_cannot_name_an_unlearned_secret() {
+    // On floor 1 before the memo is read, Prisk's quota is still secret.
+    let mut s = mem_session(6);
+    let purpose = s.floor_adjustment_purpose().expect("purpose");
+    let request = s.begin_narrative(purpose).expect("request");
+    let leak = ScriptedProvider::new([Ok(adjustment("All about prisk_quota.", "[]"))]);
+    let response = leak.generate(request.clone());
+    let out = s.complete_narrative(&request, response).expect("complete");
+    let NarrativeOutcome::Rejected(issues) = out else {
+        panic!("{out:?}")
+    };
+    assert!(
+        issues.iter().any(|i| i.contains("hidden secret")),
+        "{issues:?}"
+    );
+    // The context sent with the request left the secret out entirely.
+    let report = &request.context.0["finished_floor_report"];
+    assert_eq!(report["secrets"], serde_json::json!([]));
 }

@@ -6,7 +6,7 @@
 //! and sets floor 2 up differently; both journals replay without any
 //! adjuster.
 
-use dungeon404_application::autopilot::{self, AutopilotEnd, Persona};
+use dungeon404_application::autopilot::{self, AutopilotEnd, Persona, Transition};
 use dungeon404_application::{GameSession, JournalStore};
 use dungeon404_domain::content::KnobSet;
 use dungeon404_domain::{AdjustmentSource, Command, DomainEvent, FloorEntry, WorldRevision};
@@ -30,7 +30,7 @@ fn play(persona: Persona) -> Run {
         &MockProvider,
         persona,
         &mut |_| {},
-        &mut autopilot::fallback,
+        Transition::Fallback,
     )
     .expect("autopilot");
     let entries = session

@@ -79,6 +79,25 @@ pub struct PlayerOutcome {
     pub triggers: Vec<NarrativePurpose>,
 }
 
+/// Who set up the floor just entered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Adjuster {
+    /// The model's adjustment for this request was accepted.
+    Model { request: RequestId },
+    /// The deterministic fallback rules, with the keys of those that fired
+    /// and why the model's adjustment was not used (if one was asked for).
+    Fallback {
+        fired: Vec<String>,
+        reason: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FloorTransition {
+    pub committed: Committed,
+    pub adjuster: Adjuster,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NarrativeOutcome {
     /// Committed atomically; render these events.
@@ -189,6 +208,7 @@ impl<S: JournalStore> GameSession<S> {
                 floor,
                 knobs,
                 source,
+                recap: None,
             }),
             None,
         )
@@ -201,6 +221,82 @@ impl<S: JournalStore> GameSession<S> {
         let adjustment = self.fallback_adjustment()?;
         let committed = self.enter_floor(adjustment.knobs, AdjustmentSource::Fallback)?;
         Ok((committed, adjustment.fired))
+    }
+
+    /// The request purpose for adjusting the next floor, when there is one.
+    pub fn floor_adjustment_purpose(&self) -> Option<NarrativePurpose> {
+        self.world
+            .next_floor()
+            .map(|f| NarrativePurpose::FloorAdjustment {
+                floor: f.key.clone(),
+            })
+    }
+
+    /// Enter the next floor as `provider` adjusts it (one repair attempt
+    /// for an invalid proposal), or, if no adjustment is accepted, as the
+    /// fallback rules set it up. Never blocks the game on the provider:
+    /// every failure ends in the fallback, recorded as such.
+    pub fn adjust_next_floor(
+        &mut self,
+        provider: &dyn NarrativeProvider,
+    ) -> Result<FloorTransition, AppError> {
+        if !self.world.is_floor_completed() || self.world.is_campaign_completed() {
+            return Err(DomainError::NotBetweenFloors.into());
+        }
+        let purpose = self
+            .floor_adjustment_purpose()
+            .ok_or(DomainError::NotBetweenFloors)?;
+        let outcome = self.run_beat(provider, purpose)?;
+        self.after_adjustment(outcome)
+    }
+
+    /// Finish a floor transition after the adjustment beat ended with
+    /// `outcome`: the model's floor if it was accepted, else the fallback.
+    pub fn after_adjustment(
+        &mut self,
+        outcome: NarrativeOutcome,
+    ) -> Result<FloorTransition, AppError> {
+        let reason = match outcome {
+            NarrativeOutcome::Accepted(committed) => {
+                let request = match committed.events.iter().find_map(|e| match e {
+                    DomainEvent::FloorEntered {
+                        source: AdjustmentSource::Model { request },
+                        ..
+                    } => Some(request.clone()),
+                    _ => None,
+                }) {
+                    Some(r) => r,
+                    None => {
+                        return Err(AppError::Serialization(
+                            "accepted adjustment without a model floor entry".into(),
+                        ));
+                    }
+                };
+                return Ok(FloorTransition {
+                    committed,
+                    adjuster: Adjuster::Model { request },
+                });
+            }
+            NarrativeOutcome::Rejected(issues) => {
+                format!(
+                    "the model's proposal was rejected ({} issue(s))",
+                    issues.len()
+                )
+            }
+            NarrativeOutcome::Stale => "the model's answer was out of date".to_owned(),
+            NarrativeOutcome::Duplicate => "the adjustment was already handled".to_owned(),
+            NarrativeOutcome::Failed(e) => format!("the provider failed ({e})"),
+            NarrativeOutcome::Unsupported(p) => format!("{p} is not available"),
+        };
+        let (committed, fired) = self.enter_floor_with_fallback()?;
+        tracing::info!(reason = %reason, rules = fired.len(), "floor set up by the fallback");
+        Ok(FloorTransition {
+            committed,
+            adjuster: Adjuster::Fallback {
+                fired,
+                reason: Some(reason),
+            },
+        })
     }
 
     /// What the fallback adjuster would do now (pure; nothing is stored).
@@ -233,9 +329,13 @@ impl<S: JournalStore> GameSession<S> {
             .saturating_add(1);
         let id = format!("c{}-n{}-{}", self.campaign.id, seq, purpose.label());
         let request_id = RequestId::parse(&id)?;
+        let report_hash = match purpose {
+            NarrativePurpose::FloorAdjustment { .. } => Some(self.world.floor_report().hash()),
+        };
         let request = NarrativeRequest {
             request_id: request_id.clone(),
             role: purpose.role(),
+            report_hash,
             context: build_context(&self.world, &purpose),
             purpose,
             base_revision: self.world.revision(),

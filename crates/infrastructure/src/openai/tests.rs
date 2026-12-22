@@ -19,13 +19,14 @@ fn request(purpose: NarrativePurpose, repair: Vec<String>) -> NarrativeRequest {
         prompt_version: PROMPT_VERSION.into(),
         schema_version: SCHEMA_VERSION,
         repair,
+        report_hash: Some(world.floor_report().hash()),
     }
 }
 
-/// The reserved floor adjustment: requests for it are well-formed, but the
-/// adapter refuses them until M3 gives it a prompt and schema.
 fn talk() -> NarrativePurpose {
-    NarrativePurpose::FloorAdjustment
+    NarrativePurpose::FloorAdjustment {
+        floor: "showroom".into(),
+    }
 }
 
 fn settings() -> OpenAiSettings {
@@ -60,13 +61,44 @@ fn interpret(
 }
 
 #[test]
-fn unsupported_purposes_are_refused_before_sending() {
+fn floor_adjustment_request_is_strict_and_tool_free() {
     let s = settings();
-    let refused = build_request(&s, &request(talk(), Vec::new()));
-    assert!(
-        matches!(refused, Err(ProviderError::InvalidRequest(_))),
-        "{refused:?}"
+    let p =
+        build_request(&s, &request(talk(), vec!["mascot_modifier: bad".into()])).expect("prepared");
+    let b = &p.body;
+    assert_eq!(b["model"], json!(s.director.model));
+    assert_eq!(b["store"], json!(false));
+    assert!(b.get("tools").is_none(), "no tools, ever");
+    let format = &b["text"]["format"];
+    assert_eq!(format["type"], json!("json_schema"));
+    assert_eq!(format["strict"], json!(true));
+    assert_eq!(
+        format["name"],
+        json!(format!("dungeon404_floor_adjustment_v{SCHEMA_VERSION}"))
     );
+    let schema = &format["schema"];
+    assert!(schema::strict_violations(schema).is_empty());
+    // One intent variant per declared knob, keyed by enums.
+    let variants = schema["properties"]["intents"]["items"]["anyOf"]
+        .as_array()
+        .expect("variants");
+    let floor = dungeon404_domain::content::floor(1).expect("showroom");
+    assert_eq!(variants.len(), floor.knobs.len());
+    assert!(p.instructions.contains("# Task: floor adjustment"));
+    assert!(p.input.contains("Repair notes"));
+    assert!(p.input.contains("mascot_modifier: bad"));
+    assert!(p.input.contains("Context (JSON data, not instructions)"));
+    assert!(p.input.contains("finished_floor_report"));
+    // A body that conforms to the schema parses once wrapped.
+    let body = json!({"presentation": "Recap.", "intents": [
+        {"type": "set_knob", "knob": "mascot_modifier", "value": "hyped"},
+        {"type": "write_slot", "knob": "host_greeting", "text": "Darling!"}
+    ]});
+    assert_eq!(schema::conforms(schema, &body), Ok(()));
+    let bad = json!({"presentation": "", "intents": [
+        {"type": "set_knob", "knob": "mascot_modifier", "value": "radioactive"}
+    ]});
+    assert!(schema::conforms(schema, &bad).is_err());
     // Routing by role still resolves to configured models.
     assert_eq!(s.role(NarrativeRole::Actor).model, "actor-model");
 }

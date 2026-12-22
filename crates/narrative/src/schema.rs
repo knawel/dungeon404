@@ -13,6 +13,8 @@
 
 use serde_json::{Value, json};
 
+use dungeon404_domain::content::{self, FloorContent, KnobDef};
+
 use crate::purpose::NarrativePurpose;
 
 /// Schema name sent with the request (`[A-Za-z0-9_-]`, at most 64 chars).
@@ -20,13 +22,77 @@ pub fn schema_name(purpose: &NarrativePurpose) -> String {
     format!("dungeon404_{}_v{}", purpose.label(), crate::SCHEMA_VERSION)
 }
 
-/// The strict body schema for `purpose`, or `None` if the purpose is not
-/// supported in this milestone. The floor adjustment's schema arrives in
-/// M3, built from the helpers below.
+/// The strict body schema for `purpose`, or `None` if it cannot be built
+/// (an unknown floor).
 pub fn body_schema(purpose: &NarrativePurpose) -> Option<Value> {
     match purpose {
-        NarrativePurpose::FloorAdjustment => None,
+        NarrativePurpose::FloorAdjustment { floor } => {
+            let fc = content::catalog().floors.iter().find(|f| &f.key == floor)?;
+            floor_adjustment(fc)
+        }
     }
+}
+
+/// Generated from the floor's knob declaration: one intent variant per
+/// knob, with the knob key and its options as enums, so a conforming
+/// response can only name declared knobs and values. Text lengths are
+/// stated in descriptions and enforced in Rust.
+pub fn floor_adjustment(floor: &FloorContent) -> Option<Value> {
+    let variants: Vec<Value> = floor
+        .knobs
+        .iter()
+        .map(|k| match k {
+            KnobDef::TextSlot { key, max_chars, .. } => object(&[
+                ("type", enumeration(&["write_slot"])),
+                ("knob", enumeration(&[key.as_str()])),
+                (
+                    "text",
+                    described(
+                        string(),
+                        &format!(
+                            "One line in the speaker's voice, at most {max_chars} characters."
+                        ),
+                    ),
+                ),
+            ]),
+            other => {
+                let options: Vec<&str> = other
+                    .options()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(String::as_str)
+                    .collect();
+                object(&[
+                    ("type", enumeration(&["set_knob"])),
+                    ("knob", enumeration(&[other.key()])),
+                    ("value", enumeration(&options)),
+                ])
+            }
+        })
+        .collect();
+    if variants.is_empty() {
+        return None;
+    }
+    Some(object(&[
+        (
+            "presentation",
+            described(
+                string(),
+                &format!(
+                    "Recap of the floor just finished, shown to the player before the next one: \
+                     at most {} characters.",
+                    dungeon404_domain::world::limits::MAX_RECAP
+                ),
+            ),
+        ),
+        (
+            "intents",
+            described(
+                json!({"type": "array", "items": {"anyOf": variants}}),
+                "At most one intent per knob. Knobs left out keep their baseline value.",
+            ),
+        ),
+    ]))
 }
 
 /// A strict object: every field required, nothing else allowed.
@@ -184,4 +250,37 @@ fn conforms_at(schema: &Value, value: &Value, path: &str) -> Result<(), String> 
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_floor_adjustment_schema_is_strict_and_keyed_by_knobs() {
+        for f in &content::catalog().floors {
+            let purpose = NarrativePurpose::FloorAdjustment {
+                floor: f.key.clone(),
+            };
+            let schema = body_schema(&purpose).expect("schema");
+            assert_eq!(
+                strict_violations(&schema),
+                Vec::<String>::new(),
+                "{}",
+                f.key
+            );
+            let variants = schema["properties"]["intents"]["items"]["anyOf"]
+                .as_array()
+                .expect("variants");
+            assert_eq!(variants.len(), f.knobs.len());
+            let name = schema_name(&purpose);
+            assert!(
+                name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            );
+        }
+        let unknown = NarrativePurpose::FloorAdjustment {
+            floor: "penthouse".into(),
+        };
+        assert!(body_schema(&unknown).is_none());
+    }
 }

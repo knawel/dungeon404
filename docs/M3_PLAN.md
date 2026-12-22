@@ -71,6 +71,32 @@ Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch wi
   - **Other tests:** rule validation (`fallback_rules_are_checked`) and rules against the scripted routes.
   - **Balance** (200 seeds): loyal 158 finish / 29 die on floor 1 / 13 die on floor 2; whistleblower 150 / 29 / 21.
   - `CONTENT_VERSION = campaign-m3.3`; fixture regenerated (its transition is now `fallback`).
+- Slice 5: done (all four checks green, 134 tests plus 1 ignored).
+  - **Purpose:** `NarrativePurpose::FloorAdjustment { floor }` is supported. `SCHEMA_VERSION = 2`; prompt set v2 (`prompts/v1` renamed, `system.md` rewritten for the adaptation role, plus `floor_adjustment.md`).
+  - **Context:** the floor report without unlearned secrets, knob descriptions, and the fallback rules' choice as the baseline.
+  - **Schema:** generated from the knob declaration, one enum-keyed intent variant per knob.
+  - **Validator:** duplicate, stale by report hash (`NarrativeRequest::report_hash`), envelope, knob kinds and domains, sanitised and bounded text, `FloorContent::contradictions` (a dead character cannot be present), recap length, unlearned-secret names, and a dry run of `EnterFloor`.
+  - **Commit:** an accepted adjustment commits `EnterFloor` with `source = model`, the request ID and the recap (`FloorEntry.recap`, `FloorEntered.recap`). The domain refuses a recap without a model source and a reused request.
+  - **Session:** `GameSession::adjust_next_floor` (one repair, then the fallback) and `after_adjustment` for the TUI's async path.
+  - **Mock:** returns the baseline with `[mock]` text.
+  - **Autopilot transitions:** `Fallback`, `Adjust`, `Fixed` and `Stop`. The demo uses `Adjust` with the mock.
+  - **TUI:** the transition runs through the worker; Esc or a refused budget falls back, and the log names the adjuster.
+  - **Tests rebuilt:**
+    - adapter wire test (strict schema, no tools, `store: false`, repair notes, conforming and non-conforming bodies);
+    - schema strictness for every floor;
+    - invalid adjustments (nine kinds) change nothing;
+    - a model adjustment commits, reloads and replays without the model;
+    - repair once, then success;
+    - two rejections or an outage lead to the fallback;
+    - terminal injection is stripped;
+    - stale and duplicate responses change nothing;
+    - the mock is labelled;
+    - unlearned secrets stay out of context and text;
+    - a dead character cannot be brought back;
+    - the worker round trip commits a real adjustment.
+
+    Infrastructure tests share helpers in `tests/common`.
+  - No world-state change, so `RULESET_VERSION` and the replay fixture are unchanged.
 
 ## Open questions (defaults in brackets)
 - Floor 2 theme and boss [a new authored floor, "Sponsor Showroom": loot-box and sponsor satire, with a new boss].

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::character::{Character, Identity, LifecycleStatus, Mechanics, Tier};
-use crate::command::{Command, FloorEntry, NarrativeBatch, PlayerCommand};
+use crate::command::{AdjustmentSource, Command, FloorEntry, NarrativeBatch, PlayerCommand};
 use crate::content::{self, Archetype, Disposition, Effect, FloorContent, KnobSet, Presence};
 use crate::dialogue::{Conversation, choice_key};
 use crate::error::DomainError;
@@ -30,6 +30,8 @@ pub mod limits {
     pub const MAX_BATCH_COMMANDS: usize = 12;
     pub const MAX_LINE: usize = 400;
     pub const MAX_PRESENTATION: usize = 800;
+    /// Longest floor recap a model adjustment may carry.
+    pub const MAX_RECAP: usize = 600;
     pub const MAX_RELATIONSHIP_DELTA: i8 = 3;
     /// Hostile enemies notice the player within this Manhattan distance.
     pub const ENEMY_SIGHT: u32 = 8;
@@ -712,9 +714,17 @@ impl World {
                 }
                 self.conversation = None;
             }
-            DomainEvent::FloorEntered { index, knobs, .. } => {
+            DomainEvent::FloorEntered {
+                index,
+                knobs,
+                source,
+                ..
+            } => {
                 let fc = content::floor(usize::from(*index))
                     .ok_or_else(|| DomainError::Corrupt(format!("no floor {index}")))?;
+                if let AdjustmentSource::Model { request } = source {
+                    self.committed_requests.insert(request.clone());
+                }
                 self.floor = *index;
                 self.knobs = knobs.clone();
                 self.exit_pass = fc.def.exit_pass.clone();
@@ -1395,6 +1405,20 @@ impl Tx<'_> {
             .knobs
             .check(fc)
             .map_err(|issues| DomainError::InvalidKnobs(issues.join("; ")))?;
+        match (&entry.source, &entry.recap) {
+            (AdjustmentSource::Model { request }, recap) => {
+                if self.world.committed_requests.contains(request) {
+                    return Err(DomainError::DuplicateRequest(request.clone()));
+                }
+                if let Some(text) = recap {
+                    check_text("recap", text, limits::MAX_RECAP)?;
+                }
+            }
+            // Only a model writes a recap; fallback output is never
+            // dressed up as generated text.
+            (_, Some(_)) => return Err(invalid("a recap needs a model adjustment")),
+            (_, None) => {}
+        }
         self.leave_floor()?;
         let mut last = None;
         for _ in 0..limits::GENESIS_ATTEMPTS {
@@ -1476,6 +1500,7 @@ impl Tx<'_> {
             index,
             knobs: entry.knobs.clone(),
             source: entry.source.clone(),
+            recap: entry.recap.clone(),
         })?;
         self.place_floor_basics(&fc.def)?;
         self.author_floor(fc)?;

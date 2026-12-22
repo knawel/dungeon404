@@ -12,6 +12,7 @@ fn enter(w: &mut World, knobs: KnobSet) -> Result<Committed, DomainError> {
         floor,
         knobs,
         source: AdjustmentSource::Defaults,
+        recap: None,
     }))
 }
 
@@ -55,6 +56,7 @@ fn floors_are_entered_only_between_floors() {
         floor: "intake".into(),
         knobs: KnobSet::defaults(),
         source: AdjustmentSource::Defaults,
+        recap: None,
     }));
     assert!(
         matches!(wrong, Err(DomainError::WrongFloor { .. })),
@@ -211,6 +213,7 @@ fn the_last_floor_ends_the_campaign() {
         floor: "showroom".into(),
         knobs: KnobSet::defaults(),
         source: AdjustmentSource::Defaults,
+        recap: None,
     }));
     assert_eq!(again, Err(DomainError::CampaignCompleted));
 }
@@ -336,4 +339,34 @@ fn fallback_rules_read_the_floor_one_report() {
     assert!(rules.contains(&"prisk_demoted".to_owned()), "{rules:?}");
     assert_eq!(knobs.explicit("clerk_disposition"), Some("wary"));
     assert_eq!(knobs.explicit("guard_presence"), Some("present"));
+}
+
+#[test]
+fn a_dead_character_cannot_be_brought_back() {
+    let w = finished_floor_one(30, |w| {
+        talk_to(w, "guard");
+        say(w, "Nice whistle.");
+        say(w, "Do it again? Toot toot.");
+        let pike = common::cast(w, "guard");
+        let at = |w: &World| {
+            w.character(pike)
+                .filter(|c| c.is_alive())
+                .map(|c| c.position)
+        };
+        assert!(common::fight_to(w, at, true), "survived Pike");
+    });
+    assert!(
+        w.known_character_by_key("guard")
+            .is_some_and(|c| !c.is_alive())
+    );
+    let next = w.next_floor().expect("floor 2");
+    let mut knobs = KnobSet::defaults();
+    knobs.set("guard_presence", "present");
+    let issues = next.contradictions(&knobs, &w);
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert!(issues[0].contains("dead"));
+    // Absent is fine, and so is saying nothing about him.
+    knobs.set("guard_presence", "absent");
+    assert!(next.contradictions(&knobs, &w).is_empty());
+    assert!(next.contradictions(&KnobSet::defaults(), &w).is_empty());
 }

@@ -8,12 +8,13 @@ use dungeon404_application::NarrativeProvider;
 use dungeon404_narrative::{
     NarrativePurpose, NarrativeRequest, ProviderError, ProviderResponse, Usage,
 };
+use serde_json::{Value, json};
 
-pub const MOCK_MODEL: &str = "mock-v1";
+pub const MOCK_MODEL: &str = "mock-v2";
 
-/// Deterministic stand-in for the director/actor roles. Its output must pass
-/// the same parser and validator as a real model's. No purpose is supported
-/// until M3, so it currently refuses every request.
+/// Deterministic stand-in for the model. Its output must pass the same
+/// parser and validator as a real model's, and everything it writes is
+/// labelled `[mock]` so it can never pass for generated story.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MockProvider;
 
@@ -23,14 +24,62 @@ impl NarrativeProvider for MockProvider {
     }
 
     fn generate(&self, request: NarrativeRequest) -> Result<ProviderResponse, ProviderError> {
-        // M3 adds a deterministic floor adjustment here.
-        match request.purpose {
-            NarrativePurpose::FloorAdjustment => Err(ProviderError::InvalidRequest(format!(
-                "{} is not supported in this milestone",
-                request.purpose.label()
-            ))),
+        let body = match request.purpose {
+            NarrativePurpose::FloorAdjustment { .. } => mock_adjustment(&request.context.0),
+        };
+        let output = json!({
+            "schema_version": dungeon404_narrative::SCHEMA_VERSION,
+            "request_id": request.request_id.as_str(),
+            "base_revision": request.base_revision.get(),
+            "presentation": body["presentation"],
+            "intents": body["intents"],
+        });
+        Ok(ProviderResponse {
+            output: output.to_string(),
+            model: MOCK_MODEL.to_owned(),
+            usage: Usage::default(),
+        })
+    }
+}
+
+/// Keep every baseline value (stated explicitly, to exercise the whole
+/// path), prefix each text slot's authored line with `[mock]`, and recap
+/// the report's counts.
+fn mock_adjustment(context: &Value) -> Value {
+    let mut intents = Vec::new();
+    let knobs = context["next_floor"]["knobs"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for k in &knobs {
+        let key = k["key"].as_str().unwrap_or_default();
+        if k["kind"] == "text_slot" {
+            let max = k["max_chars"].as_u64().unwrap_or(0);
+            let line = format!("[mock] {}", k["authored_line"].as_str().unwrap_or_default());
+            let text: String = line
+                .chars()
+                .take(usize::try_from(max).unwrap_or(0))
+                .collect();
+            intents.push(json!({"type": "write_slot", "knob": key, "text": text.trim_end()}));
+        } else if let Some(value) = k["baseline"].as_str() {
+            intents.push(json!({"type": "set_knob", "knob": key, "value": value}));
         }
     }
+    let r = &context["finished_floor_report"];
+    let quests = r["quests"].as_array().map_or(0, Vec::len);
+    let done = r["quests"].as_array().map_or(0, |q| {
+        q.iter().filter(|q| q["status"] == "completed").count()
+    });
+    let talked = r["characters"]
+        .as_array()
+        .map_or(0, |c| c.iter().filter(|c| c["talked"] == true).count());
+    json!({
+        "presentation": format!(
+            "[mock recap] Floor {} done: {done} of {quests} tasks completed, {talked} people talked to.",
+            r["index"].as_u64().unwrap_or(0) + 1
+        ),
+        "intents": intents,
+    })
 }
 
 /// Returns queued outputs in order. `{request_id}` and `{base_revision}` in

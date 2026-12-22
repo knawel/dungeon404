@@ -29,7 +29,29 @@ v3.0: one call per floor, so a 10-floor campaign at about 4000 input + 1500 bill
 Model catalog and pricing checked 2026-12-17. Integration verified on 2026-12-17 by the paid smoke test (`crates/infrastructure/tests/openai_live.rs`): `gpt-6.2-sol` is available for the test key; reasoning effort `medium` (director) and `low` (actor), `store: false` and the strict v1 schemas were accepted; a floor package and a dialogue validated and committed. Four smoke runs and one TUI session: the first two runs failed the floor package on both attempts (more than two open threads; an empty thread `stakes`), which led to clearer limits in the prompts and in rejection messages; the third needed one repair (it placed a character in a numbered office that the requested vault had replaced, now explained in the prompt and the error); the fourth run and the TUI session were accepted first time. Floor package 25–50 s and $0.017–0.034 including repairs; opening and dialogue 3–4 s and about $0.005. Sample size is tiny; these are not evaluation results. `gpt-6-luna`, `gpt-6.1-terra` and `gpt-6.3-astra` were not called.
 
 ## Implementation (M1 slice 5, ADR 0004)
-`infrastructure::openai` builds the request (instructions = `prompts/v1/system.md` + the purpose prompt; one user message with request metadata, repair notes and the context JSON marked as data), sends it, classifies the answer and wraps the model's body in the request envelope. `infrastructure::budget` keeps the ledger in the journal database. Logged per call: request id, model, provider request id, prompt and schema version, token usage, latency, reserved and actual cost, outcome; never prompts or output unless `logging.raw_prompts` is set (debug level, key-redacted).
+`infrastructure::openai` builds the request (instructions = `prompts/v2/system.md` + the purpose prompt `prompts/v2/floor_adjustment.md`; one user message with request metadata, repair notes and the context JSON marked as data), sends it, classifies the answer and wraps the model's body in the request envelope. `infrastructure::budget` keeps the ledger in the journal database. Logged per call: request id, model, provider request id, prompt and schema version, token usage, latency, reserved and actual cost, outcome; never prompts or output unless `logging.raw_prompts` is set (debug level, key-redacted).
 
 ## v3.0 request purposes
-One purpose at runtime: `floor_adjustment` (input: floor report, the next floor's knob declaration and text slots, world bible excerpt; output: knob values, slot text, recap). Strict schema generated from the knob declaration's kinds. The M1 purposes (`floor_prep`, dialogue, opening) are retired with ADR 0005 and were deleted in M2 slice 5, with `prompts/v1/dialogue.md`. `NarrativePurpose::FloorAdjustment` is declared but unsupported until M3: the adapter refuses it before sending, the mock refuses it, and `openai_live` only checks that the key and the configured models exist (`GET /models/{id}`, unbilled). The v2.0 settings `generation.max_initial_npcs`, `max_major_threads`, `floor_max_output_tokens`, `floor_timeout_seconds` and the `[simulation]` table were removed; an old `config.toml` still loads, with a warning naming them. Mock all purposes in CI. Model IDs and prices are provisional until an opt-in smoke test confirms them.
+One purpose at runtime: `floor_adjustment` (input: floor report, the next floor's knob declaration and text slots, world bible excerpt; output: knob values, slot text, recap). Strict schema generated from the knob declaration's kinds. The M1 purposes (`floor_prep`, dialogue, opening) are retired with ADR 0005 and were deleted in M2 slice 5, with `prompts/v1/dialogue.md`. Implemented in M3 slice 5 (schema version 2, prompt set v2).
+
+The context, built from facts only, has three parts:
+- the floor report, with secrets the player has not learned removed;
+- the next floor's knobs, with what each option means (character names and voices, the lines a variant would say, the authored line of a text slot, item names, boss modifier descriptions);
+- the offline baseline: the values the fallback rules pick, and which rules fired.
+
+The strict schema is generated per floor (`schema::floor_adjustment`). It has one `anyOf` intent variant per knob. The knob key and its options are enums, so a conforming answer can only name declared values. A `set_knob` intent picks an option and a `write_slot` intent writes a text slot; `presentation` is the recap.
+
+The validator (`validate.rs`) checks, in this order:
+1. duplicate before stale;
+2. stale by report hash, not revision, so a prefetched answer stays good while the report is unchanged;
+3. the envelope;
+4. every intent names a declared knob of the matching kind, at most once;
+5. text is sanitised (terminal escapes and bidi controls removed) and bounded;
+6. `KnobSet::check`;
+7. no contradiction with committed events (a dead character cannot be present or have a disposition);
+8. the recap is at most 600 characters, and no generated text names an unlearned secret;
+9. a dry run of the resulting `EnterFloor` (reward budget, solvable placement).
+
+Knobs the model leaves out keep the baseline. An accepted adjustment commits `EnterFloor` with `source = model { request }` and the recap, so replay needs no model. A rejected one gets one repair; after that, or on any provider failure, the fallback sets the floor up (`GameSession::adjust_next_floor`).
+
+The mock returns the baseline plus `[mock]`-labelled text slots and recap. In the TUI the transition runs through the worker; Esc or a refused budget sets the floor up offline, and the log says which adjuster was used. `openai_live` still only checks that the key and the configured models exist (`GET /models/{id}`, unbilled). The paid adjustment test is slice 6. The v2.0 settings `generation.max_initial_npcs`, `max_major_threads`, `floor_max_output_tokens`, `floor_timeout_seconds` and the `[simulation]` table were removed; an old `config.toml` still loads, with a warning naming them. Mock all purposes in CI. Model IDs and prices are provisional until an opt-in smoke test confirms them.

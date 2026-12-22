@@ -270,9 +270,16 @@ fn replay(args: &Args) -> Result<(), BoxError> {
 fn demo(seed: u64) -> Result<(), BoxError> {
     let mut s = GameSession::new_campaign(SqliteJournal::in_memory()?, seed)?;
     println!("Dungeon404 demo, seed {seed}, provider: mock");
-    let end = dungeon404_application::autopilot::run(&mut s, &MockProvider, &mut |line| {
-        println!("  {line}");
-    })?;
+    // Floor transitions go through the mock's (labelled) adjustment, the
+    // same validate-and-commit path a real model's would take.
+    use dungeon404_application::autopilot::{self, Persona, Transition};
+    let end = autopilot::run_with(
+        &mut s,
+        &MockProvider,
+        Persona::Loyal,
+        &mut |line| println!("  {line}"),
+        Transition::Adjust,
+    )?;
     for line in dungeon404_application::presentation::campaign_summary(s.world()) {
         println!("  {line}");
     }

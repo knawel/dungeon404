@@ -1,4 +1,4 @@
-use dungeon404_domain::{RequestId, WorldRevision};
+use dungeon404_domain::{ReportHash, RequestId, WorldRevision};
 use serde::{Deserialize, Serialize};
 
 use crate::context::ContextView;
@@ -19,6 +19,10 @@ pub struct NarrativeRequest {
     /// Empty on a first attempt.
     #[serde(default)]
     pub repair: Vec<String>,
+    /// For a floor adjustment: the report the context was built from. A
+    /// response is stale when the world's report no longer hashes to it.
+    #[serde(default)]
+    pub report_hash: Option<ReportHash>,
 }
 
 /// At most this many rejection reasons are fed back for a repair.

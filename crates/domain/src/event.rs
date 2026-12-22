@@ -165,6 +165,8 @@ pub enum DomainEvent {
         index: u8,
         knobs: KnobSet,
         source: AdjustmentSource,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        recap: Option<String>,
     },
     /// A character of an earlier floor appears on this one.
     CharacterReturned {

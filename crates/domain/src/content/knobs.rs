@@ -161,7 +161,7 @@ impl KnobDef {
         }
     }
 
-    fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &'static str {
         match self {
             Self::Disposition { .. } => "disposition",
             Self::Presence { .. } => "presence",
@@ -283,6 +283,38 @@ impl FloorContent {
     }
 
     /// The presence knob of a character, resolved (present if none).
+    /// Explicit knob values in `knobs` that contradict committed events in
+    /// `world`: a dead character cannot be present, or have a disposition.
+    /// Building the floor would silently skip them; an adjustment that
+    /// asks for them is wrong about canon and is rejected instead.
+    pub fn contradictions(&self, knobs: &KnobSet, world: &crate::world::World) -> Vec<String> {
+        let dead = |c: &str| {
+            world
+                .known_character_by_key(c)
+                .is_some_and(|c| !c.is_alive())
+        };
+        self.knobs
+            .iter()
+            .filter_map(|k| {
+                let value = knobs.explicit(k.key())?;
+                match k {
+                    KnobDef::Presence { character, .. } if value != "absent" && dead(character) => {
+                        Some(format!(
+                            "{}: {character} is dead and cannot be {value}",
+                            k.key()
+                        ))
+                    }
+                    KnobDef::Disposition {
+                        character, default, ..
+                    } if value != default && dead(character) => {
+                        Some(format!("{}: {character} is dead", k.key()))
+                    }
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
     pub fn presence(&self, knobs: &KnobSet, character: &str) -> Presence {
         self.knobs
             .iter()

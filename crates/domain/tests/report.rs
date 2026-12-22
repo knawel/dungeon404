@@ -105,6 +105,7 @@ fn the_next_floor_reports_afresh_but_remembers_everyone() {
         floor: "showroom".into(),
         knobs: KnobSet::defaults(),
         source: AdjustmentSource::Defaults,
+        recap: None,
     };
     w.execute(&Command::EnterFloor(entry)).expect("enter");
     let r = w.floor_report();

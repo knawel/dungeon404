@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dungeon404_application::{Beat, BeatPolicy, GameSession, NarrativeOutcome};
+use dungeon404_application::{Adjuster, Beat, BeatPolicy, GameSession, NarrativeOutcome};
 use dungeon404_domain::content;
 use dungeon404_domain::{Character, Direction, PlayerCommand, Pos, Tier, World};
 use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
@@ -141,6 +141,14 @@ impl App {
     }
 
     fn finish_beat(&mut self, purpose: NarrativePurpose, outcome: NarrativeOutcome) {
+        let budget_refused = matches!(
+            outcome,
+            NarrativeOutcome::Failed(ProviderError::BudgetExceeded)
+        ) && self.budget.is_some();
+        if matches!(purpose, NarrativePurpose::FloorAdjustment { .. }) && !budget_refused {
+            self.finish_transition(outcome);
+            return;
+        }
         match outcome {
             NarrativeOutcome::Accepted(c) => {
                 let lines = describe_all(self.session.world(), &c.events);
@@ -203,7 +211,13 @@ impl App {
                 }
                 KeyCode::Char('n') | KeyCode::Esc => {
                     self.approval = None;
-                    self.push(["[story unavailable: spending cap reached]".to_owned()]);
+                    if matches!(purpose, NarrativePurpose::FloorAdjustment { .. }) {
+                        self.finish_transition(NarrativeOutcome::Failed(
+                            ProviderError::BudgetExceeded,
+                        ));
+                    } else {
+                        self.push(["[story unavailable: spending cap reached]".to_owned()]);
+                    }
                 }
                 _ => {}
             }
@@ -214,8 +228,10 @@ impl App {
                 KeyCode::Char('q') => self.quit = true,
                 KeyCode::Esc => {
                     self.queued.clear();
+                    // The only beat is the floor adjustment: skipping it
+                    // sets the floor up offline.
                     if self.skip_beat("skipped by player").is_some() {
-                        self.push(["[story skipped]".to_owned()]);
+                        self.finish_transition(NarrativeOutcome::Failed(ProviderError::Cancelled));
                     }
                 }
                 _ => self.status = "The story is still being written. Esc skips it.".into(),
@@ -334,19 +350,37 @@ impl App {
         }
     }
 
-    /// Move on to the next floor, set up by the offline fallback rules
-    /// (the model adjustment and intermission arrive later in M3).
+    /// Ask the provider to adjust the next floor; the answer arrives
+    /// through the worker and [`Self::finish_transition`] enters the floor.
     fn enter_next_floor(&mut self) {
-        match self.session.enter_floor_with_fallback() {
-            Ok((committed, fired)) => {
-                let mut lines = describe_all(self.session.world(), &committed.events);
-                lines.insert(
-                    0,
-                    format!(
-                        "[Next floor set up offline by the fallback rules; {} applied.]",
-                        fired.len()
+        match self.session.floor_adjustment_purpose() {
+            Some(purpose) => self.start_beat(purpose),
+            None => self.status = "There is no next floor.".into(),
+        }
+    }
+
+    /// Enter the next floor after its adjustment beat ended: the model's
+    /// adjustment if it was accepted, otherwise the offline rules. Which
+    /// one set the floor up is always said.
+    fn finish_transition(&mut self, outcome: NarrativeOutcome) {
+        match self.session.after_adjustment(outcome) {
+            Ok(t) => {
+                let note = match &t.adjuster {
+                    Adjuster::Model { .. } => format!(
+                        "[Next floor adjusted by the model ({}).]",
+                        self.worker.provider_name()
                     ),
-                );
+                    Adjuster::Fallback { fired, reason } => format!(
+                        "[Next floor set up offline by the fallback rules ({} applied){}.]",
+                        fired.len(),
+                        reason
+                            .as_deref()
+                            .map(|r| format!(": {r}"))
+                            .unwrap_or_default()
+                    ),
+                };
+                let mut lines = vec![note];
+                lines.extend(describe_all(self.session.world(), &t.committed.events));
                 self.push(lines);
             }
             Err(e) => self.status = e.to_string(),
@@ -403,7 +437,7 @@ impl App {
             self.status.clone()
         } else if self.beat.is_some() {
             let spin = SPINNER[self.tick / 4 % SPINNER.len()];
-            format!("{spin} The story is being written... (Esc skips)")
+            format!("{spin} Preparing the next floor... (Esc: set it up offline instead)")
         } else if self.session.world().conversation().is_some() {
             "1-9 choose · Esc walk away · q quit".to_owned()
         } else if self.session.world().is_campaign_completed() {

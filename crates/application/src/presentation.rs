@@ -144,9 +144,14 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             "That was the last floor. You made it out, and the audience is thrilled.".to_owned()
         }
         DomainEvent::QuestExpired { .. } => "An unfinished task expires with the floor.".to_owned(),
-        DomainEvent::FloorEntered { index, .. } => {
+        DomainEvent::FloorEntered { index, recap, .. } => {
             let name = &content::floor(usize::from(*index))?.def.name;
-            format!("Floor {}: {name}.", u16::from(*index) + 1)
+            let floor = format!("Floor {}: {name}.", u16::from(*index) + 1);
+            // Generated text is always labelled as such.
+            match recap {
+                Some(r) => format!("{floor} [Recap, model-written] {r}"),
+                None => floor,
+            }
         }
         DomainEvent::CharacterReturned { id, .. } => {
             format!("{} is here too.", party_name(world, Party::Character(*id)))

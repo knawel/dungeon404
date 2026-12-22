@@ -1,5 +1,7 @@
 //! The asynchronous provider worker (M1 slice 4). Local providers only.
 
+mod common;
+use dungeon404_application::autopilot::Persona;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -63,14 +65,14 @@ fn session(seed: u64) -> GameSession<SqliteJournal> {
     GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed).expect("campaign")
 }
 
-/// The reserved floor adjustment; the worker does not care what it carries.
-fn talk(_s: &GameSession<SqliteJournal>) -> NarrativePurpose {
-    NarrativePurpose::FloorAdjustment
+/// The floor adjustment; the worker does not care what it carries.
+fn talk(s: &GameSession<SqliteJournal>) -> NarrativePurpose {
+    s.floor_adjustment_purpose().expect("a next floor")
 }
 
 #[test]
 fn beats_round_trip_through_the_worker() {
-    let mut s = session(21);
+    let mut s = common::between_floors(Persona::Loyal);
     let mut w = NarrativeWorker::new(
         Arc::new(BlockingProvider::new(MockProvider)),
         WorkerConfig::default(),
@@ -88,15 +90,13 @@ fn beats_round_trip_through_the_worker() {
             break o;
         }
     };
-    // Nothing is supported until M3: the mock refuses, canon is unchanged.
+    // The mock's adjustment is validated and committed on this thread.
     assert!(
-        matches!(
-            outcome,
-            NarrativeOutcome::Failed(ProviderError::InvalidRequest(_))
-        ),
+        matches!(outcome, NarrativeOutcome::Accepted(_)),
         "{outcome:?}"
     );
-    assert_eq!(s.world().state_hash().expect("hash"), before);
+    assert_ne!(s.world().state_hash().expect("hash"), before);
+    assert_eq!(s.world().floor_index(), 1);
     assert_eq!(w.in_flight(), 0);
     s.verify_journal().expect("replays without a provider");
 }
