@@ -18,7 +18,7 @@ use dungeon404_infrastructure::{
 };
 
 const USAGE: &str = "\
-Dungeon404 (milestone M4: two authored floors that adapt to your choices and build)
+Dungeon404 (milestone M5: three authored floors that adapt to your choices and build)
 
 USAGE:
     dungeon404 [play] [--db PATH] [--seed N] [--new] [--config PATH]

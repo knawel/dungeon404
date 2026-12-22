@@ -22,7 +22,7 @@ use crate::quest::RewardTier;
 use crate::status::StatusKind;
 
 /// Number of floors compiled into this binary.
-pub const FLOOR_COUNT: usize = 2;
+pub const FLOOR_COUNT: usize = 3;
 
 /// Raw text of one floor's files (`content/floors/<key>/`).
 #[derive(Debug, Clone, Copy)]
@@ -71,7 +71,11 @@ pub const EMBEDDED: Sources<'static> = Sources {
     items: include_str!("../../../../content/mechanics/items.toml"),
     classes: include_str!("../../../../content/mechanics/classes.toml"),
     skills: include_str!("../../../../content/mechanics/skills.toml"),
-    floors: [embedded_floor!("intake"), embedded_floor!("showroom")],
+    floors: [
+        embedded_floor!("intake"),
+        embedded_floor!("showroom"),
+        embedded_floor!("underworks"),
+    ],
 };
 
 impl<'a> Sources<'a> {
@@ -365,7 +369,8 @@ pub struct ClueDef {
     pub text: String,
 }
 
-/// A retrieve quest offered at genesis.
+/// A quest its giver offers: exactly one of retrieve, negotiate or
+/// investigate.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuestDef {
@@ -382,6 +387,9 @@ pub struct QuestDef {
     /// completes the quest (or fails it).
     #[serde(default)]
     pub negotiate: Option<String>,
+    /// Investigate: learn this secret of the floor, then tell the giver.
+    #[serde(default)]
+    pub investigate: Option<String>,
     pub reward: RewardTier,
     /// The floor's main quest (exactly one).
     #[serde(default)]
@@ -1053,8 +1061,8 @@ impl Catalog {
         }
         for q in &f.quests {
             require_character(f, &q.key, &q.giver)?;
-            match (&q.item, q.room, &q.negotiate) {
-                (Some(item), Some(room), None) => {
+            match (&q.item, q.room, &q.negotiate, &q.investigate) {
+                (Some(item), Some(room), None, None) => {
                     if !self.require_item(&q.key, item)?.quest_target {
                         return bad(format!("quest {} item is not a quest target", q.key));
                     }
@@ -1062,7 +1070,7 @@ impl Catalog {
                         return bad(format!("quest {} item is in a room the floor lacks", q.key));
                     }
                 }
-                (None, None, Some(with)) => {
+                (None, None, Some(with), None) => {
                     require_character(f, &q.key, with)?;
                     if *with == q.giver {
                         return bad(format!(
@@ -1074,9 +1082,25 @@ impl Catalog {
                         return bad(format!("main quest {} cannot hang on a roll", q.key));
                     }
                 }
+                (None, None, None, Some(secret)) => {
+                    let Some(s) = f.secrets.iter().find(|s| s.key == *secret) else {
+                        return Err(ContentError::UnknownRef {
+                            owner: q.key.clone(),
+                            kind: "secret",
+                            key: secret.clone(),
+                        });
+                    };
+                    if s.known_by.contains(&q.giver) {
+                        return bad(format!("quest {}: the giver already knows", q.key));
+                    }
+                    // Solvable without anyone's goodwill.
+                    if !f.clues.iter().any(|c| c.secret == *secret) {
+                        return bad(format!("quest {}: no clue reveals {secret}", q.key));
+                    }
+                }
                 _ => {
                     return bad(format!(
-                        "quest {}: give either item and room, or negotiate",
+                        "quest {}: give either item and room, negotiate, or investigate",
                         q.key
                     ));
                 }
@@ -1158,7 +1182,7 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 29);
+        assert_eq!(c.items.len(), 38);
         assert_eq!(c.factions.len(), 2);
         assert_eq!(c.floors.len(), FLOOR_COUNT);
         assert_eq!(c.floors[0].def.cast.len(), 5);
@@ -1450,6 +1474,36 @@ mod tests {
             is_invalid(&r),
             "the giver negotiates with someone else: {r:?}"
         );
+    }
+
+    #[test]
+    fn investigation_is_checked() {
+        let floor3 = |from: &str, to: &str| {
+            let text = EMBEDDED.floors[2].floor;
+            assert!(text.contains(from), "{from}");
+            with(|s| s.floors[2].floor = leak(text.replacen(from, to, 1)))
+        };
+        let quest = "investigate = \"steward_knew\"";
+        let r = floor3(quest, "investigate = \"nothing\"");
+        assert!(unknown(&r, "secret"), "{r:?}");
+        let r = floor3(quest, &format!("{quest}\nnegotiate = \"inspector\""));
+        assert!(is_invalid(&r), "one task only: {r:?}");
+        let r = floor3(
+            "known_by = [\"steward\"]",
+            "known_by = [\"steward\", \"technician\"]",
+        );
+        assert!(is_invalid(&r), "the giver already knows: {r:?}");
+        let r = floor3(
+            "[[clue]]\nsecret = \"steward_knew\"",
+            "[[clue]]\nsecret = \"notice_unserved\"",
+        );
+        assert!(is_invalid(&r), "no clue: {r:?}");
+        // Telling the giver must be possible.
+        let text = EMBEDDED.floors[2].dialogue;
+        let tell = "{ complete_quest = \"valve\" }, ";
+        assert!(text.contains(tell));
+        let r = with(|s| s.floors[2].dialogue = leak(text.replacen(tell, "", 1)));
+        assert!(is_invalid(&r), "{r:?}");
     }
 
     #[test]

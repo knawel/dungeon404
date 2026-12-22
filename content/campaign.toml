@@ -3,4 +3,4 @@
 # embedded by the domain crate; this list must match that registration.
 
 name = "Dungeon404"
-floors = ["intake", "showroom"]
+floors = ["intake", "showroom", "underworks"]

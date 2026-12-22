@@ -612,7 +612,7 @@ impl<S: JournalStore> Pilot<'_, S> {
             }
             self.act(PlayerCommand::Use { item: clue })?;
         }
-        // Active retrieve quests: fetch the item, then talk to the giver.
+        // Active quests: do the task, then talk to whoever settles it.
         let quests: Vec<_> = self
             .world()
             .quests()
@@ -622,6 +622,13 @@ impl<S: JournalStore> Pilot<'_, S> {
         for (quest, giver, primitive) in quests {
             let item = match primitive {
                 QuestPrimitive::Retrieve { item, .. } => item,
+                QuestPrimitive::Investigate { .. } => {
+                    // The clues are read; tell the giver.
+                    if let Some(end) = self.visit(giver)? {
+                        return Ok(end);
+                    }
+                    continue;
+                }
                 QuestPrimitive::Negotiate { with } => {
                     // Talk the other party round: the check is rolled there.
                     if let Some(end) = self.visit(with)? {

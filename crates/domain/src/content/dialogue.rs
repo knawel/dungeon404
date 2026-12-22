@@ -304,6 +304,7 @@ impl Catalog {
         let mut flags_read = Vec::new();
         let mut started = BTreeSet::new();
         let mut negotiated = BTreeSet::new();
+        let mut reported = BTreeSet::new();
         let mut memories_read = Vec::new();
         for tree in &fc.dialogue {
             let speaker = &tree.character;
@@ -435,6 +436,9 @@ impl Catalog {
                                                 negotiated.insert(k.as_str());
                                             }
                                         }
+                                        (Effect::CompleteQuest(_), None) => {
+                                            reported.insert(k.as_str());
+                                        }
                                         _ => {}
                                     }
                                 }
@@ -536,6 +540,13 @@ impl Catalog {
             if q.negotiate.is_some() && !negotiated.contains(q.key.as_str()) {
                 return bad(format!(
                     "negotiate quest {} is never completed by a successful check",
+                    q.key
+                ));
+            }
+            // Nothing to hand over, so only the conversation can end it.
+            if q.investigate.is_some() && !reported.contains(q.key.as_str()) {
+                return bad(format!(
+                    "investigate quest {} is never completed in its giver's dialogue",
                     q.key
                 ));
             }

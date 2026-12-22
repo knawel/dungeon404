@@ -80,7 +80,9 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
         let open: Vec<_> = w
             .quests()
             .filter(|q| match q.primitive {
-                QuestPrimitive::Retrieve { .. } => q.status != QuestStatus::Completed,
+                QuestPrimitive::Retrieve { .. } | QuestPrimitive::Investigate { .. } => {
+                    q.status != QuestStatus::Completed
+                }
                 QuestPrimitive::Negotiate { .. } => {
                     !matches!(q.status, QuestStatus::Completed | QuestStatus::Failed)
                 }
@@ -108,20 +110,20 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
         *ends.entry(end).or_default() += 1;
     }
     // Balance guard (deterministic for these seeds): each boss is a real
-    // fight but a prepared player usually gets through both floors. Over
-    // seeds 1-200 at campaign-m4.5 (classless, loyal, fallback rules between
-    // floors, shopping at the sponsor stand, wearing the best gear found):
-    // 165 finish, 12 fall on floor 1 and 23 on floor 2. As a whistleblower:
-    // 157, 12 and 31.
+    // fight but a prepared player usually gets through every floor. Over
+    // seeds 1-400 at campaign-m5.1 (classless, fallback rules between
+    // floors, shopping, wearing the best gear found, always fighting the
+    // boss) 73% finish as loyal and 67% as a whistleblower; of those who
+    // reach each floor, 7%, 10% and 13% fall there as loyal.
     let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
     assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
 }
 
 /// Every class can finish the campaign, and its choice replays.
-/// Over seeds 1-200 (loyal / whistleblower, fallback rules) at
-/// campaign-m4.5, the finishers are: brawler 179 / 174, fixer 158 / 145,
-/// grifter 169 / 161, medic 175 / 159; classless 165 / 157.
+/// Over seeds 1-400 (loyal / whistleblower, fallback rules) at
+/// campaign-m5.1, the finishers are: brawler 82% / 75%, fixer 64% / 59%,
+/// grifter 78% / 73%, medic 75% / 67%.
 #[test]
 fn every_class_gets_through() {
     in_parallel(&content::catalog().classes, |class| {

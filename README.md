@@ -1,6 +1,6 @@
 # Dungeon404
 
-An original ASCII-first RPG in Rust: a game-show dungeon crawl with deterministic mechanics and an authored story. Each floor's cast, quests, dialogue and boss are hand-written content; between floors one model call adjusts the next floor to your choices and inventory, with an offline fallback. Milestones M0–M4 are implemented ([M4 report](docs/M4_REPORT.md)); design in [ADR 0005](docs/adr/0005-authored-spine-adaptive-floors.md).
+An original ASCII-first RPG in Rust: a game-show dungeon crawl with deterministic mechanics and an authored story. Each floor's cast, quests, dialogue and boss are hand-written content; between floors one model call adjusts the next floor to your choices and inventory, with an offline fallback. Milestones M0–M4 are implemented ([M4 report](docs/M4_REPORT.md)), and M5 is under way with three floors ([plan](docs/M5_PLAN.md)); design in [ADR 0005](docs/adr/0005-authored-spine-adaptive-floors.md).
 
 Read [AGENTS.md](AGENTS.md) for engineering rules and [PLAN.md](PLAN.md) for milestones. Detailed specifications: [architecture](docs/ARCHITECTURE.md), [narrative](docs/NARRATIVE.md), [world bible](docs/WORLD_BIBLE.md), [OpenAI](docs/OPENAI.md), [testing](docs/TESTING.md).
 

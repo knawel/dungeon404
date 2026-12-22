@@ -1,0 +1,161 @@
+# Floor 3 knobs and fallback rules. Format and conditions: floors/showroom/knobs.toml.
+
+[[knob]]
+key = "steward_disposition"
+kind = "disposition"
+character = "steward"
+options = ["wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "technician_disposition"
+kind = "disposition"
+character = "technician"
+options = ["wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "unboxer_presence"
+kind = "presence"
+character = "unboxer"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "clerk_presence"
+kind = "presence"
+character = "clerk"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "guard_presence"
+kind = "presence"
+character = "guard"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "inspector_manner"
+kind = "line_variant"
+node = "twill_hello"
+options = ["default", "nervous", "starstruck"]
+default = "default"
+
+[[knob]]
+key = "collective_parcel"
+kind = "item"
+options = ["thermos_soup", "field_surgery_kit"]
+default = "thermos_soup"
+
+[[knob]]
+key = "postmaster_greeting"
+kind = "text_slot"
+node = "post_hello"
+max_chars = 300
+
+[[knob]]
+key = "steward_greeting"
+kind = "text_slot"
+node = "ines_hello"
+max_chars = 300
+
+[[knob]]
+key = "technician_greeting"
+kind = "text_slot"
+node = "oskar3_friend"
+max_chars = 300
+
+[[knob]]
+key = "regulator_modifier"
+kind = "boss_modifier"
+options = ["none", "armored", "overpressured"]
+default = "none"
+
+[[knob]]
+key = "featured_offer"
+kind = "sponsor_offer"
+options = ["rivet_hammer", "pressure_jacket", "stewards_badge", "field_surgery_kit"]
+default = "rivet_hammer"
+
+[[knob]]
+key = "loot_table"
+kind = "loot_bias"
+options = ["none", "medical", "comrades"]
+default = "none"
+
+# ---------------------------------------------------------------- rules ---
+
+# Who followed you down.
+[[rule]]
+key = "ruben_transferred"
+when = [{ helped = "unboxer" }]
+set = { unboxer_presence = "present" }
+
+[[rule]]
+key = "ruben_fired"
+when = [{ flag = "gloss_exposed" }]
+set = { unboxer_presence = "present" }
+
+[[rule]]
+key = "prisk_seconded"
+when = [{ remembers = ["clerk", "kept_secret"] }]
+set = { clerk_presence = "present" }
+
+[[rule]]
+key = "prisk_reconsidered"
+when = [{ remembers = ["clerk", "apologised"] }]
+set = { clerk_presence = "present" }
+
+[[rule]]
+key = "pike_finds_quiet"
+when = [{ helped = "guard" }, { alive = "guard" }]
+set = { guard_presence = "present" }
+
+[[rule]]
+key = "pike_wished_well"
+when = [{ remembers = ["guard", "kind"] }, { alive = "guard" }]
+set = { guard_presence = "present" }
+
+# Word travels in the Collective.
+[[rule]]
+key = "newsletter"
+when = [{ helped = "technician" }]
+set = { steward_disposition = "friendly", technician_disposition = "friendly" }
+
+[[rule]]
+key = "kept_the_hosts_secret"
+when = [{ flag = "kept_gloss_secret" }]
+set = { steward_disposition = "wary" }
+
+# Twill has seen the show.
+[[rule]]
+key = "twill_is_a_fan"
+when = [{ tag = "brawler" }]
+set = { inspector_manner = "starstruck", regulator_modifier = "armored" }
+
+[[rule]]
+key = "twill_needs_papers"
+when = [{ flag = "gloss_exposed" }]
+set = { inspector_manner = "nervous" }
+
+# The canteen adds to the build, as the Showroom did.
+[[rule]]
+key = "offer_medicine"
+when = [{ class = "medic" }]
+set = { featured_offer = "field_surgery_kit" }
+
+[[rule]]
+key = "offer_jacket"
+when = [{ not_wearing = "armor" }]
+set = { featured_offer = "pressure_jacket" }
+
+[[rule]]
+key = "comrades_crate"
+when = [{ helped = "technician" }]
+set = { loot_table = "comrades" }
+
+[[rule]]
+key = "battered_crate"
+when = [{ tag = "battered" }]
+set = { loot_table = "medical", collective_parcel = "field_surgery_kit" }

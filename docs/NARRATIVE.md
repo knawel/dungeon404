@@ -20,6 +20,7 @@ At or above the difficulty, the success outcome applies. Up to `partial_band` (4
 - **Odds:** the exact odds are computed from the same function that resolves the roll and shown with the choice. The roll is journaled as `CheckRolled`.
 - **Once:** a check is `once`, so it cannot be rerolled.
 - **Negotiate quests:** a `[[quest]]` with `negotiate = "<cast key>"` instead of an item and room is completed by a check's success (or partial) outcome in that character's dialogue, and failed by its fail outcome. Validation requires a successful check that completes it. The main quest is never a negotiation, so the exit never hangs on a roll.
+- **Investigate quests** (M5 slice 2): `investigate = "<secret key>"`. The player learns the secret (its clue is always on the floor) and tells the giver; a `complete_quest` choice in the giver's dialogue is offered only once the player knows it. Validation requires the clue, that choice, and a giver who does not already know. The task text never names the secret. The dialogue may also offer a cover-up (`fail_quest`).
 - **Talking to hostiles:** a hostile character talks only through an entry node that requires `hostile = true`. The `stand_down` effect makes a hostile stop fighting, and a boss that stands down no longer guards the exit (but gives no kill XP). `status = ["kind", turns]` puts a status on the speaker.
 
 ## Rewards

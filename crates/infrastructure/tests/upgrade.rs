@@ -157,6 +157,56 @@ fn an_old_save_is_backed_up_upgraded_and_played_on() {
     std::fs::remove_dir_all(&d).ok();
 }
 
+/// A real state, saved by the last build with two floors (seed 404, played
+/// to its end): the campaign goes on to the floor added since.
+#[test]
+fn a_finished_two_floor_campaign_goes_on_to_floor_three() {
+    let old = include_str!("fixtures/finished_r9_m4.6.json");
+    let was: Value = serde_json::from_str(old).expect("json");
+    assert_eq!(was["campaign_completed"], json!(true));
+    let d = dir("floor3");
+    let path = d.join("save.db");
+    let mut s = GameSession::new_campaign(open(&path), common::SEED).expect("campaign");
+    s.execute_player(PlayerCommand::Wait)
+        .expect("a journal entry");
+    let id = s.campaign().id;
+    drop(s);
+    // The journal of a build this one cannot run: only its head state counts.
+    let revision = was["revision"].as_u64().expect("revision");
+    let c = open(&path);
+    let c = c.connection_for_tests();
+    c.execute(
+        "UPDATE campaigns SET ruleset_version = 9, content_version = 'campaign-m4.6'",
+        [],
+    )
+    .expect("versions");
+    let revision = i64::try_from(revision).expect("revision");
+    c.execute(
+        "INSERT INTO journal_entries (campaign_id, revision, command, state_hash)
+         SELECT campaign_id, ?1, command, state_hash FROM journal_entries",
+        [revision],
+    )
+    .expect("journal head");
+    c.execute(
+        "UPDATE snapshots SET state_json = ?1, state_hash = ?2, revision = ?3 WHERE revision > 0",
+        (
+            old,
+            StateHash::of_bytes(old.as_bytes()).to_string(),
+            revision,
+        ),
+    )
+    .expect("snapshot");
+
+    let (mut s, made) = GameSession::open_upgrading(open(&path), id).expect("upgraded");
+    assert_eq!(made.expect("an upgrade").to, current());
+    assert!(s.world().is_floor_completed() && !s.world().is_campaign_completed());
+    s.enter_floor_with_fallback().expect("floor 3");
+    assert_eq!(s.world().floor_content().key, "underworks");
+    assert_eq!(json!(s.world().player().xp), was["player"]["xp"]);
+    s.verify_journal().expect("replays");
+    std::fs::remove_dir_all(&d).ok();
+}
+
 #[test]
 fn a_save_that_cannot_be_upgraded_is_left_untouched() {
     let d = dir("refused");

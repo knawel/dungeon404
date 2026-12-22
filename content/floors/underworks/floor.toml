@@ -1,0 +1,277 @@
+# Floor 3: the Underworks.
+#
+# Below the Showroom, where the pipes are. The Maintenance Collective runs
+# this floor and is proud of it. The exit is the Boiler Gate, which opens at
+# the end of a shift, and the machine that decides when a shift ends has
+# not ended one in eleven seasons.
+
+name = "The Underworks"
+exit_pass = "shift_token"
+genesis_items = ["thermos_soup", "first_aid_kit", "pipe_wrench", "boiler_apron", "inspection_lamp", "complimentary_mug"]
+enemy_spawn = "vault"
+enemy = "valve_crawler"
+reward_budget = 360
+clue_template = "memo"
+
+[layout]
+width = 46
+height = 18
+min_rooms = 6
+max_rooms = 8
+hazards = 5
+required_rooms = ["archive", "office", "storage", "vault"]
+
+[layout.names]
+lobby = "Shift Change Hall"
+archive = "Dead Letter Office"
+office = "Steward's Office"
+storage = "Parts Cage"
+vault = "Pressure Vault"
+service_corridor = "Crawlway"
+checkpoint = "Boiler Gate"
+
+[boss]
+key = "regulator"
+archetype = "boiler_regulator"
+room = "checkpoint"
+name = "The Regulator"
+species = "pressure-control automaton"
+appearance = "A boiler the size of a chapel with brass arms, forty gauges and every one of them in the red."
+voice = "Announces readings. Below the readings, very quietly, it is exhausted."
+guards_exit = true
+
+[[boss.modifier]]
+key = "armored"
+description = "Someone has riveted the access panels shut. From the inside."
+armor = 1
+
+[[boss.modifier]]
+key = "overpressured"
+description = "The needles have gone past red into a colour nobody labelled."
+attack = 1
+hp = 2
+
+[[cast]]
+key = "postmaster"
+archetype = "postmaster"
+tier = "major"
+room = "archive"
+[cast.identity]
+name = "Ottilie Marsh"
+species = "human"
+appearance = "Ink to the elbows, a postal cap older than the competition, one ear always tilted towards the pipes."
+voice = "Gentle and exact. Speaks of letters as if they were lost pets."
+[cast.psychology]
+traits = ["patient", "exact", "quietly stubborn"]
+public_motive = "Get every item in the pneumatic post to the person it was addressed to."
+private_motive = "Find out what has been knocking in the main line for eleven seasons."
+short_goal = "Recover the capsule stuck in the Pressure Vault."
+long_goal = "Retire with an empty dead letter shelf."
+
+[[cast]]
+key = "steward"
+archetype = "steward"
+tier = "major"
+room = "office"
+[cast.identity]
+name = "Ines Halloran"
+species = "human"
+appearance = "Rolled sleeves, a tie loosened in protest, a wall of grievance forms filed by season."
+voice = "Dry, quick, bargains out of habit. Counts things on her fingers."
+[cast.psychology]
+traits = ["loyal", "calculating", "tired of losing politely"]
+public_motive = "Win the Collective a contract with safe shifts and doors that do not eat people."
+private_motive = "Keep her best bargaining chip hidden until the day it is worth the most."
+short_goal = "Get one signature on one safety report."
+long_goal = "Sit across a table from the administrator and not blink."
+
+[[cast]]
+key = "inspector"
+archetype = "inspector"
+tier = "minor"
+room = "lobby"
+[cast.identity]
+name = "Cosmo Twill"
+species = "human"
+appearance = "A spotless hard hat with the price tag still on, a clipboard with a lens in it."
+voice = "Hearty, borrowed slang, stops mid-sentence to check his good side."
+[cast.psychology]
+traits = ["vain", "ambitious", "easily moved"]
+public_motive = "Inspect the Underworks for safety."
+private_motive = "Film a documentary about brave little workers before anyone asks for his licence."
+
+[[returning]]
+key = "technician"
+room = "storage"
+
+# These three come only if the floor transition says so.
+[[returning]]
+key = "unboxer"
+room = "archive"
+
+[[returning]]
+key = "clerk"
+room = "office"
+
+[[returning]]
+key = "guard"
+room = "archive"
+
+[[secret]]
+key = "steward_knew"
+subject = "steward"
+statement = "Halloran has known about the stuck capsule for nine seasons. She had the line shut to keep it there, as a bargaining chip."
+known_by = ["steward"]
+
+[[clue]]
+secret = "steward_knew"
+room = "storage"
+text = "WORK ORDER 9-C. Shut the main line at the vault. Leave the capsule where it is. A thing they have lost is worth more than a thing we have found. - I.H."
+
+[[secret]]
+key = "notice_unserved"
+statement = "The notice of humanity's acquisition was never delivered. It came back marked NO SUCH ADDRESS, so the insolvency behind the whole competition was never lawful."
+known_by = ["steward"]
+
+[[clue]]
+secret = "notice_unserved"
+room = "vault"
+text = "RETURN TO SENDER. Item: Notice of Acquisition, one planet. Addressee: The Occupier, Earth. Reason: NO SUCH ADDRESS. Attempts: 1. Please do not let Legal see this."
+
+[[quest]]
+key = "capsule"
+giver = "postmaster"
+item = "pneumatic_capsule"
+room = "vault"
+reward = "major"
+main = true
+
+# Find something out, then decide what to tell the giver.
+[[quest]]
+key = "valve"
+giver = "technician"
+investigate = "steward_knew"
+reward = "standard"
+
+[[quest]]
+key = "inspection"
+giver = "steward"
+negotiate = "inspector"
+reward = "minor"
+
+# ------------------------------------------------------------ rewards ---
+
+[[achievement]]
+key = "return_to_sender"
+name = "Return to Sender"
+caption = "Delivered a letter eleven seasons late. Still faster than Support."
+when = [{ flag = "notice_certified" }]
+credits = 15
+
+[[achievement]]
+key = "collective_bargaining"
+name = "Collective Bargaining"
+caption = "Handed a union the best card in the deck and trusted it to play fair."
+when = [{ flag = "notice_to_collective" }]
+credits = 15
+
+[[achievement]]
+key = "exclusive_rights"
+name = "Exclusive Rights"
+caption = "Sold the truth to television. Television will be in touch."
+when = [{ flag = "notice_to_broadcast" }]
+credits = 15
+
+[[achievement]]
+key = "end_of_shift"
+name = "End of Shift"
+caption = "Sent a boiler home. It had nine hundred days of leave saved up."
+when = [{ flag = "regulator_vented" }]
+credits = 15
+
+[[achievement]]
+key = "up_to_code"
+name = "Up to Code"
+caption = "Caused a safety inspection to occur. Witnesses are being sought."
+when = [{ flag = "inspection_signed" }]
+credits = 5
+
+[shop]
+name = "Collective Canteen Hatch"
+pitch = "Members' prices. You are not a member. Prices are therefore educational."
+
+[[shop.offer]]
+item = "first_aid_kit"
+price = 15
+
+[[shop.offer]]
+item = "thermos_soup"
+price = 12
+
+[[shop.featured]]
+item = "rivet_hammer"
+price = 60
+
+[[shop.featured]]
+item = "pressure_jacket"
+price = 60
+
+[[shop.featured]]
+item = "stewards_badge"
+price = 25
+
+[[shop.featured]]
+item = "field_surgery_kit"
+price = 20
+
+[loot_box]
+name = "Lost Property Crate"
+pitch = "Unclaimed for a season. Odds chalked on the lid by someone honest."
+
+[[loot_box.entry]]
+chance = 40
+item = "thermos_soup"
+
+[[loot_box.entry]]
+chance = 25
+item = "first_aid_kit"
+
+[[loot_box.entry]]
+chance = 25
+credits = 20
+
+[[loot_box.entry]]
+chance = 10
+item = "stunt_pads"
+
+[[loot_box.bias]]
+key = "medical"
+description = "Packed by the shift nurse, who has seen your file and sighed."
+
+[[loot_box.bias.entry]]
+chance = 45
+item = "first_aid_kit"
+
+[[loot_box.bias.entry]]
+chance = 30
+item = "thermos_soup"
+
+[[loot_box.bias.entry]]
+chance = 25
+item = "field_surgery_kit"
+
+[[loot_box.bias]]
+key = "comrades"
+description = "Packed by people who read about you in the newsletter."
+
+[[loot_box.bias.entry]]
+chance = 40
+item = "thermos_soup"
+
+[[loot_box.bias.entry]]
+chance = 35
+credits = 25
+
+[[loot_box.bias.entry]]
+chance = 25
+item = "stewards_badge"

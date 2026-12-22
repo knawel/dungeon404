@@ -88,3 +88,25 @@ effects = [
     { kind = "damage", die = 4 },
     { kind = "status", status = "exposed", turns = 2, on = "foe" },
 ]
+
+[[skill]]
+key = "steam_jet"
+name = "Steam jet"
+description = "A thorough clean."
+cooldown = 7
+target = "foe"
+effects = [
+    { kind = "damage", die = 4 },
+    { kind = "status", status = "exposed", turns = 2, on = "foe" },
+]
+
+[[skill]]
+key = "pressure_release"
+name = "Pressure release"
+description = "Eleven seasons of it."
+cooldown = 7
+target = "foe"
+effects = [
+    { kind = "damage", die = 6 },
+    { kind = "status", status = "exposed", turns = 2, on = "foe" },
+]

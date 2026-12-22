@@ -16,7 +16,9 @@ use std::path::PathBuf;
 use dungeon404_application::autopilot;
 use dungeon404_application::replay::replay;
 use dungeon404_application::{CampaignRecord, GameSession, JournalEntry, JournalStore};
-use dungeon404_domain::{AdjustmentSource, Command, QuestStatus, StateHash, WorldRevision};
+use dungeon404_domain::{
+    AdjustmentSource, Command, QuestPrimitive, QuestStatus, StateHash, WorldRevision,
+};
 use dungeon404_infrastructure::{MockProvider, SqliteJournal};
 use serde::{Deserialize, Serialize};
 
@@ -43,10 +45,10 @@ fn record_scenario() -> Fixture {
         .entries_after(campaign.id, WorldRevision::GENESIS)
         .expect("entries");
     Fixture {
-        description: "M3 replay fixture (two authored floors, seeded layouts): on each floor \
-                      one conversation with each character, the clue, both quests started and \
+        description: "Replay fixture (three authored floors, seeded layouts): on each floor \
+                      one conversation with each character, the clue, the quests started and \
                       handed in through dialogue, supplies, combat and the boss; the floor \
-                      transition set up by the fallback rules, with returning characters. Seed 404. \
+                      transitions set up by the fallback rules, with returning characters. Seed 404. \
                       No provider is involved."
             .into(),
         campaign,
@@ -85,17 +87,20 @@ fn fixture_replays_without_provider() {
     // `prisk_grateful`), remembering it.
     assert!(
         world
-            .character_by_key("clerk")
+            .known_character_by_key("clerk")
             .is_some_and(|c| c.memories.contains("kept_secret"))
     );
     assert!(world.has_flag("glimmer_sponsored"));
     assert!(world.facts().any(|f| world.player_knows(f.id)));
-    // Both floors played; Dani came along with her floor-1 memories.
+    // Every floor played; Dani came along to floor 2 and remembers.
     assert!(world.is_campaign_completed());
-    assert_eq!(world.floor_index(), 1);
+    assert_eq!(
+        world.floor_index() + 1,
+        dungeon404_domain::content::FLOOR_COUNT
+    );
     assert!(
         world
-            .character_by_key("competitor")
+            .known_character_by_key("competitor")
             .is_some_and(|c| !c.memories.is_empty())
     );
     let transitions = fixture
@@ -103,10 +108,15 @@ fn fixture_replays_without_provider() {
         .iter()
         .filter(|e| matches!(e.command, Command::EnterFloor(_)))
         .count();
-    assert_eq!(transitions, 1);
+    assert_eq!(transitions, 2);
     assert!(fixture.entries.iter().any(|e| matches!(
         &e.command,
         Command::EnterFloor(f) if f.source == AdjustmentSource::Fallback
     )));
-    assert!(world.quests().all(|q| q.status == QuestStatus::Completed));
+    // A negotiation may fail on its roll; everything else was handed in.
+    assert!(world.quests().all(|q| {
+        q.status == QuestStatus::Completed
+            || (q.status == QuestStatus::Failed
+                && matches!(q.primitive, QuestPrimitive::Negotiate { .. }))
+    }));
 }

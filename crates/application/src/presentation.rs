@@ -115,6 +115,13 @@ pub fn task_summary(world: &World, quest: &Quest) -> String {
         QuestPrimitive::Negotiate { with } => {
             format!("talk {} round", party_name(world, Party::Character(with)))
         }
+        // Never the secret itself: only whether there is something to tell.
+        QuestPrimitive::Investigate { fact } => if world.player_knows(fact) {
+            "tell them what you found out"
+        } else {
+            "find out what is being kept quiet"
+        }
+        .to_owned(),
     }
 }
 

@@ -138,3 +138,68 @@ policy = "hostile_melee"
 glyph = "M"
 xp = 80
 credits = 20
+
+[[archetype]]
+key = "postmaster"
+label = "Postmaster"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+default_faction = "maintenance_collective"
+glyph = "O"
+xp = 20
+
+[[archetype]]
+key = "steward"
+label = "Shop steward"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+default_faction = "maintenance_collective"
+glyph = "I"
+xp = 20
+
+[[archetype]]
+key = "inspector"
+label = "Safety inspector"
+max_hp = 10
+attack_bonus = 1
+armor = 1
+damage_die = 4
+policy = "passive"
+default_faction = "broadcast_office"
+glyph = "W"
+xp = 20
+
+[[archetype]]
+key = "valve_crawler"
+skill = "steam_jet"
+label = "Valve crawler"
+max_hp = 9
+attack_bonus = 2
+armor = 1
+damage_die = 4
+policy = "hostile_melee"
+glyph = "v"
+xp = 20
+credits = 5
+species = "pipe drone"
+appearance = "A six-legged pipe cleaner that has decided you are a blockage."
+
+[[archetype]]
+key = "boiler_regulator"
+skill = "pressure_release"
+label = "Boiler regulator"
+max_hp = 22
+attack_bonus = 3
+armor = 2
+damage_die = 6
+policy = "hostile_melee"
+default_faction = "maintenance_collective"
+glyph = "R"
+xp = 100
+credits = 25

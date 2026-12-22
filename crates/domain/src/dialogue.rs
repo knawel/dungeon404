@@ -271,6 +271,9 @@ impl World {
                                     .is_some_and(|i| i.location == ItemLocation::Player)
                         }
                         QuestPrimitive::Negotiate { with } => with == speaker.id,
+                        QuestPrimitive::Investigate { fact } => {
+                            q.giver == speaker.id && self.player_knows(fact)
+                        }
                     }
             }),
             Effect::FailQuest(k) => quest(k)

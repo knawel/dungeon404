@@ -1143,6 +1143,7 @@ struct Tx<'w> {
 enum QuestTask<'a> {
     Retrieve { item: &'a str, location: LocationId },
     Negotiate { with: CharacterId },
+    Investigate { fact: FactId },
 }
 
 /// Attack and armor changes from statuses.
@@ -1729,7 +1730,7 @@ impl Tx<'_> {
                     .ok_or_else(|| DomainError::Corrupt(format!("no quest {key}")))?;
                 match q.primitive {
                     QuestPrimitive::Retrieve { item, .. } => self.give(item, with),
-                    QuestPrimitive::Negotiate { .. } => {
+                    QuestPrimitive::Negotiate { .. } | QuestPrimitive::Investigate { .. } => {
                         let reward = q.reward;
                         self.complete_quest(quest, reward)
                     }
@@ -2616,13 +2617,18 @@ impl Tx<'_> {
                 continue;
             }
             let giver = by_key(self.world, &q.giver)?;
-            let task = match (&q.item, q.room, &q.negotiate) {
-                (Some(item), Some(r), _) => QuestTask::Retrieve {
+            let task = match (&q.item, q.room, &q.negotiate, &q.investigate) {
+                (Some(item), Some(r), _, _) => QuestTask::Retrieve {
                     item: item.as_str(),
                     location: room(self.world, r)?,
                 },
-                (_, _, Some(with)) => QuestTask::Negotiate {
+                (_, _, Some(with), _) => QuestTask::Negotiate {
                     with: by_key(self.world, with)?,
+                },
+                (_, _, _, Some(secret)) => QuestTask::Investigate {
+                    fact: *secrets
+                        .get(secret.as_str())
+                        .ok_or_else(|| DomainError::Corrupt(format!("no secret {secret}")))?,
                 },
                 _ => return Err(DomainError::Corrupt(format!("quest {} has no task", q.key))),
             };
@@ -2788,6 +2794,7 @@ impl Tx<'_> {
                 )
             }
             QuestTask::Negotiate { with } => (QuestPrimitive::Negotiate { with }, None),
+            QuestTask::Investigate { fact } => (QuestPrimitive::Investigate { fact }, None),
         };
         self.emit(DomainEvent::QuestOffered {
             quest: Quest {

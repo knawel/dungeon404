@@ -16,6 +16,9 @@ Maintenance Collective: wants autonomy and safe working conditions; controls rep
 ## Initial floor
 Department of Intake: abandoned offices, service corridors, archive and exit checkpoint. Five NPCs, authored from the archetypes clerk, technician, competitor, guard and broker. Mechanical constraints: exits require an achievable condition; no invented teleportation or invincible enemies; new content must use supported templates. Hidden truths are generated and committed as needed; the immutable premise cannot be rewritten.
 
+## Floor 3: the Underworks
+Run by the Maintenance Collective. The notice of humanity's acquisition was posted once, returned as NO SUCH ADDRESS and never delivered, so the insolvency behind the competition was never lawful. This is canon, held by the `notice_unserved` secret. The steward has known for nine seasons and hid it as leverage (`steward_knew`). The player gives the notice to the postmaster (certified proof), the Collective (leverage) or the Broadcast Office (a live broadcast). For floor 4 the floor leaves these flags: `notice_certified`, `notice_to_collective` or `notice_to_broadcast`; `ottilie_will_testify`, `prisk_will_testify`, `oskar_knows` or `covered_for_ines`, `inspection_signed`, `regulator_vented`.
+
 ## Style examples (original)
 Achievement: "Per My Last Stabbing" — You resolved a workplace dispute without scheduling a follow-up meeting.
 Announcement: "Your appeal has been escalated to a department that does not exist."

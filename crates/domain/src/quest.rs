@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{CharacterId, ItemId, LocationId, QuestId};
+use crate::ids::{CharacterId, FactId, ItemId, LocationId, QuestId};
 use crate::knowledge::Provenance;
 
 /// What a quest asks of the player.
@@ -15,6 +15,8 @@ pub enum QuestPrimitive {
     /// Talk `with` round: a successful check in their dialogue completes
     /// the quest.
     Negotiate { with: CharacterId },
+    /// Learn `fact` (from a clue or in conversation), then tell the giver.
+    Investigate { fact: FactId },
 }
 
 /// Reward size requested by the narrative layer; the engine maps it to XP.

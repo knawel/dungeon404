@@ -207,3 +207,65 @@ name = "Stunt pads"
 kind = { trinket = { armor = 1 } }
 value = 15
 glyph = "\""
+
+[[item]]
+key = "shift_token"
+name = "Shift token"
+kind = "key"
+glyph = "="
+
+[[item]]
+key = "pneumatic_capsule"
+name = "Pneumatic capsule"
+kind = "document"
+quest_target = true
+glyph = "?"
+
+[[item]]
+key = "thermos_soup"
+name = "Thermos of soup"
+kind = { consumable = { heal = 7 } }
+value = 9
+glyph = "!"
+
+[[item]]
+key = "pipe_wrench"
+name = "Pipe wrench"
+kind = { weapon = { die = 10 } }
+value = 35
+glyph = ")"
+
+[[item]]
+key = "boiler_apron"
+name = "Boiler apron"
+kind = { armor = { armor = 2 } }
+value = 30
+glyph = "["
+
+[[item]]
+key = "inspection_lamp"
+name = "Inspection lamp"
+kind = { trinket = { attack = 1 } }
+value = 15
+glyph = "\""
+
+[[item]]
+key = "rivet_hammer"
+name = "Rivet hammer"
+kind = { weapon = { die = 10, attack = 1 } }
+value = 45
+glyph = ")"
+
+[[item]]
+key = "pressure_jacket"
+name = "Pressure jacket"
+kind = { armor = { armor = 3 } }
+value = 45
+glyph = "["
+
+[[item]]
+key = "stewards_badge"
+name = "Steward's badge"
+kind = { trinket = { armor = 1 } }
+value = 15
+glyph = "\""

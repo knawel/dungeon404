@@ -190,18 +190,19 @@ fn a_character_absent_earlier_is_introduced_when_they_return() {
 #[test]
 fn the_last_floor_ends_the_campaign() {
     let mut w = None;
-    for seed in 0..30 {
+    for seed in 0..60 {
         let mut c = common::campaign(seed);
-        if !finish_floor(&mut c) {
-            continue;
+        let mut alive = finish_floor(&mut c);
+        while alive && c.next_floor().is_some() {
+            enter(&mut c, KnobSet::defaults()).expect("enter");
+            alive = finish_floor(&mut c);
         }
-        enter(&mut c, KnobSet::defaults()).expect("enter");
-        if finish_floor(&mut c) {
+        if alive {
             w = Some(c);
             break;
         }
     }
-    let mut w = w.expect("a seed finishes both floors");
+    let mut w = w.expect("a seed finishes every floor");
     assert!(w.is_floor_completed());
     assert!(w.is_campaign_completed());
     assert!(w.next_floor().is_none());

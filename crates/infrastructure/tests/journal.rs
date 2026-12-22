@@ -606,7 +606,15 @@ fn a_floor_built_from_adjusted_knobs_replays_and_reloads() {
         &MockProvider,
         autopilot::Persona::Loyal,
         &mut |_| {},
-        autopilot::Transition::Fixed(&mut |_| (chosen.clone(), AdjustmentSource::Fallback)),
+        autopilot::Transition::Fixed(&mut |w| {
+            // These are floor 2's knobs; floor 3 is entered on defaults.
+            let knobs = if w.floor_index() == 0 {
+                chosen.clone()
+            } else {
+                KnobSet::defaults()
+            };
+            (knobs, AdjustmentSource::Fallback)
+        }),
     )
     .expect("autopilot");
     assert_ne!(s.world().floor_index(), 0, "floor 2 was entered ({end:?})");
@@ -632,7 +640,9 @@ fn a_floor_built_from_adjusted_knobs_replays_and_reloads() {
         .expect("campaign");
     assert_eq!(s.world().state_hash().expect("hash"), hash);
     s.verify_journal().expect("replays without an adjuster");
-    assert_eq!(s.world().knobs(), &knobs);
+    if s.world().floor_index() == 1 {
+        assert_eq!(s.world().knobs(), &knobs);
+    }
     assert!(s.world().quest_by_key("voucher").is_none());
 }
 

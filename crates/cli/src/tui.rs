@@ -758,6 +758,12 @@ impl App {
                         .map_or("?", |c| c.identity.name.as_str());
                     format!("talk {who} round, for {giver}")
                 }
+                dungeon404_domain::QuestPrimitive::Investigate { .. } => {
+                    format!(
+                        "{} -> {giver}",
+                        dungeon404_application::presentation::task_summary(world, q)
+                    )
+                }
             };
             lines.push(Line::from(format!("Task: {task}")));
         }

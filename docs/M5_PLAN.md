@@ -14,6 +14,12 @@ Same workflow as M4: one slice at a time, all four checks green, straight to `ma
   - **Commands:** `play` upgrades and says so in the log; `replay` never changes a save.
   - **Versions:** `DB_SCHEMA_VERSION = 3`. Rules and content are unchanged, so there are no real steps yet; slice 2 adds the first.
   - **Tests:** `infrastructure/tests/upgrade.rs` (4) with a pretend old version.
+- Slice 2: done. Floor 3, the Underworks (`content/floors/underworks/`), its dialogue read and approved by the user before commit:
+  - **Investigate quests:** learn a secret, then tell its giver or cover it up (docs/NARRATIVE.md).
+  - **Main choice:** who gets the undelivered notice of acquisition. The flags left for floor 4 are listed in WORLD_BIBLE.md.
+  - **First real save upgrade:** ruleset 9/`campaign-m4.6` to 10/`campaign-m5.1`. A campaign that had finished two floors goes on to floor 3; tested with a state saved by the old build.
+  - **Balance** (seeds 1-400 per row, fallback rules, boss always fought): 59-82% finish three floors by class and persona, 73% classless loyal. Of those who reach floor 3, 10-19% fall there. The boss went from 28 to 22 HP. The Fixer is weakest (64% loyal, 59% whistleblower), mostly because of floors 2 and 3: for slice 5.
+  - **Tests:** `domain/tests/underworks.rs` (5), a catalogue test for investigate quests, and the upgrade test. No paid model run was made on the new transition.
 
 ## Slices
 1. **Save migrations.** Today a save from another ruleset or content version is refused.

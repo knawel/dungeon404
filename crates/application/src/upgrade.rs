@@ -24,8 +24,28 @@ pub struct UpgradeStep {
 }
 
 /// Every supported step. Support starts with the first M5 version (ruleset
-/// 9, `campaign-m4.6`); there has been no change since, so none yet.
-pub const STEPS: &[UpgradeStep] = &[];
+/// 9, `campaign-m4.6`).
+pub const STEPS: &[UpgradeStep] = &[
+    // Floor 3 and investigate quests. Everything saved is still valid; a
+    // finished campaign is now only between floors.
+    UpgradeStep {
+        from: (9, "campaign-m4.6"),
+        to: (10, "campaign-m5.1"),
+        apply: reopen_campaign,
+    },
+];
+
+/// A floor was added after the last one: a campaign that had ended there
+/// waits at its exit instead.
+fn reopen_campaign(state: &mut Value) -> Result<(), String> {
+    match state.get_mut("campaign_completed") {
+        Some(done @ Value::Bool(_)) => {
+            *done = json!(false);
+            Ok(())
+        }
+        _ => Err("campaign_completed is missing".into()),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum UpgradeError {
