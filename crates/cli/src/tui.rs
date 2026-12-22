@@ -1,6 +1,6 @@
 //! Minimal Ratatui front end. Renders only committed state and events.
 
-use dungeon404_application::presentation::describe_all;
+use dungeon404_application::presentation::{campaign_summary, describe_all};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -417,6 +417,9 @@ impl App {
             footer,
         );
         draw_conversation(frame, map_area, world);
+        if world.is_campaign_completed() {
+            draw_end_of_demo(frame, world);
+        }
         if self.approval.is_some()
             && let Some(budget) = &self.budget
         {
@@ -567,10 +570,30 @@ fn draw_approval(frame: &mut Frame, budget: &BudgetLedger) {
     draw_dialog(frame, "Spending cap", lines);
 }
 
+/// Shown over everything once the last floor is done.
+fn draw_end_of_demo(frame: &mut Frame, world: &World) {
+    let mut lines = vec![
+        Line::styled(
+            "That was the last floor of the demo. The audience is on its feet.",
+            Style::new().fg(Color::Yellow),
+        ),
+        Line::from(""),
+    ];
+    lines.extend(campaign_summary(world).into_iter().map(Line::from));
+    lines.push(Line::from(""));
+    lines.push(Line::styled(
+        "Press q to quit. The journal is saved and replays as-is.",
+        Style::new().fg(Color::DarkGray),
+    ));
+    draw_dialog(frame, "End of demo", lines);
+}
+
 fn draw_dialog(frame: &mut Frame, title: &str, lines: Vec<Line<'static>>) {
     let area = frame.area();
     let width = area.width.min(64);
-    let height = 9.min(area.height);
+    // Room for the lines, the border and some wrapping.
+    let wanted = u16::try_from(lines.len() + 4).unwrap_or(u16::MAX).max(9);
+    let height = wanted.min(area.height);
     let rect = ratatui::layout::Rect {
         x: area.x + (area.width - width) / 2,
         y: area.y + (area.height - height) / 2,

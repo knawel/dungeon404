@@ -51,7 +51,7 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     }
     // Balance guard (deterministic for these seeds): each boss is a real
     // fight but a prepared player usually gets through both floors. Over
-    // seeds 1-200 at campaign-m3.1: 151 finish, 29 fall on floor 1 and 20
+    // seeds 1-200 at campaign-m3.2: 151 finish, 29 fall on floor 1 and 20
     // on floor 2.
     let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
     assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");

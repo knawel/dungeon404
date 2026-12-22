@@ -53,7 +53,7 @@ armor = 1
 key = "hyped"
 description = "The crowd is chanting its name. It heard."
 attack = 1
-hp = 4
+hp = 2
 
 [[cast]]
 key = "host"
@@ -94,6 +94,16 @@ room = "lobby"
 [[returning]]
 key = "broker"
 room = "office"
+
+# Prisk and Pike come back only if the floor transition says so (their
+# presence knobs default to absent): demoted, transferred, or neither.
+[[returning]]
+key = "clerk"
+room = "storage"
+
+[[returning]]
+key = "guard"
+room = "lobby"
 
 [[secret]]
 key = "gloss_rigged"

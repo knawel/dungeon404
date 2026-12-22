@@ -6,7 +6,7 @@
 
 [[tree]]
 character = "host"
-start = ["gloss_secret", "gloss_waiting", "gloss_done", "gloss_hello_snitch", "gloss_hello"]
+start = ["gloss_secret", "gloss_waiting", "gloss_done", "gloss_hello_snitch", "gloss_hello_fixer", "gloss_hello"]
 
 [[tree.node]]
 key = "gloss_hello"
@@ -32,6 +32,20 @@ next = "gloss_pitch"
 [[tree.node.choice]]
 text = "Just looking."
 effects = [{ remember = "snitch" }]
+
+[[tree.node]]
+key = "gloss_hello_fixer"
+when = [{ met = false }, { flag = "took_prisk_bribe" }]
+line = "Our Intake survivor who took a clerk's first-aid kit to look the other way! Sponsors adore a contestant who understands incentives. Bettina Gloss, your host."
+
+[[tree.node.choice]]
+text = "What do you need?"
+effects = [{ remember = "fixer" }]
+next = "gloss_pitch"
+
+[[tree.node.choice]]
+text = "Just looking."
+effects = [{ remember = "fixer" }]
 
 [[tree.node]]
 key = "gloss_pitch"
@@ -100,7 +114,7 @@ line = "Discretion! The rarest prize of all. Take this, it's from a sponsor who 
 
 [[tree]]
 character = "unboxer"
-start = ["ruben_waiting", "ruben_done", "ruben_hello"]
+start = ["ruben_waiting", "ruben_done", "ruben_hello_collective", "ruben_hello"]
 
 [[tree.node]]
 key = "ruben_hello"
@@ -113,6 +127,20 @@ next = "ruben_voucher"
 
 [[tree.node.choice]]
 text = "Good luck with that."
+
+[[tree.node]]
+key = "ruben_hello_collective"
+when = [{ met = false }, { quest_completed = "keycard" }]
+line = "You're the one who got Oskar his keycard back. The Maintenance Collective has a newsletter. You were in it. Ruben. I open loot boxes on camera."
+
+[[tree.node.choice]]
+text = "How's Oskar?"
+effects = [{ relationship = 1 }, { remember = "collective_friend" }]
+next = "ruben_voucher"
+
+[[tree.node.choice]]
+text = "Good luck with the boxes."
+effects = [{ remember = "collective_friend" }]
 
 [[tree.node]]
 key = "ruben_voucher"
@@ -293,3 +321,151 @@ next = "felix2_care"
 
 [[tree.node.choice]]
 text = "Still no."
+
+# ---------------------------------------------------------------- clerk ---
+# Present only when `clerk_presence` says so. Reported at Intake, she was
+# demoted to counting loot boxes, and she has been counting.
+
+[[tree]]
+character = "clerk"
+start = ["prisk2_again", "prisk2_demoted", "prisk2_grateful", "prisk2_bribed", "prisk2_hello"]
+
+[[tree.node]]
+key = "prisk2_hello"
+line = "Wendeline Prisk, sponsor compliance. I process prizes now. Mostly I process the absence of prizes."
+
+[[tree.node.choice]]
+text = "The absence?"
+effects = [{ remember = "met_again" }]
+next = "prisk2_hint"
+
+[[tree.node.choice]]
+text = "Good to see you."
+effects = [{ remember = "met_again" }, { relationship = 1 }]
+
+[[tree.node]]
+key = "prisk2_hint"
+line = "I count the boxes. I weigh the boxes. I say nothing about the boxes. That's three jobs for one salary."
+
+[[tree.node]]
+key = "prisk2_demoted"
+when = [{ flag = "prisk_reported" }]
+line = "You. The contestant with the ledger and the conscience. I've been demoted to the Loot Box Depot. I count empty boxes now, and I've been counting very carefully."
+
+[[tree.node.choice]]
+text = "I'm sorry it came to this."
+effects = [{ remember = "met_again" }, { relationship = 2 }, { remember = "apologised" }]
+next = "prisk2_tip"
+
+[[tree.node.choice]]
+text = "You earned it."
+effects = [{ remember = "met_again" }, { relationship = -1 }]
+next = "prisk2_cold"
+
+[[tree.node]]
+key = "prisk2_tip"
+line = "Professional courtesy, then. Every grand-prize box ships empty and the host picks the winners. It's in her manifest. I would know: I used to write manifests like that."
+
+[[tree.node.choice]]
+text = "Thank you, Wendeline."
+effects = [{ reveal = "gloss_rigged" }]
+
+[[tree.node]]
+key = "prisk2_cold"
+line = "Earned. Yes. Like a prize. Enjoy the showroom, contestant. Mind the boxes."
+
+[[tree.node]]
+key = "prisk2_grateful"
+when = [{ remembers = "kept_secret" }]
+line = "My discreet contestant! They promoted me sideways into sponsor compliance. Sideways is the new up. Here, this fell off a pallet with your name on it, more or less."
+
+[[tree.node.choice]]
+text = "Thanks. Your secret's still safe."
+once = true
+effects = [{ remember = "met_again" }, { give_item = "first_aid_kit" }, { relationship = 1 }]
+
+[[tree.node.choice]]
+text = "Good to see you."
+effects = [{ remember = "met_again" }]
+
+[[tree.node]]
+key = "prisk2_bribed"
+when = [{ remembers = "bribed" }]
+line = "We never spoke at Intake. We are still not speaking. This is a sponsored silence."
+
+[[tree.node.choice]]
+text = "Understood."
+effects = [{ remember = "met_again" }]
+
+[[tree.node]]
+key = "prisk2_again"
+when = [{ remembers = "met_again" }]
+line = "Still alive. I'll update the file. In green ink, if you've been good."
+
+# ---------------------------------------------------------------- guard ---
+# Present only when `guard_presence` says so: transfer request nine came
+# through, to crowd control in the atrium.
+
+[[tree]]
+character = "guard"
+start = ["pike2_again", "pike2_hero", "pike2_mocked", "pike2_kind", "pike2_hello"]
+
+[[tree.node]]
+key = "pike2_hello"
+line = "Regulation twelve: crowd control keeps the crowd controlled. I asked for somewhere quiet. They gave me a showroom with an airhorn budget."
+
+[[tree.node.choice]]
+text = "Anything I should know?"
+effects = [{ remember = "met_again" }]
+next = "pike2_mascot"
+
+[[tree.node.choice]]
+text = "Carry on."
+effects = [{ remember = "met_again" }]
+
+[[tree.node]]
+key = "pike2_mascot"
+line = "Regulation fifty: the mascot is property, not personnel. Unofficially: it hits like personnel. Bring something to patch yourself up."
+
+[[tree.node]]
+key = "pike2_hero"
+when = [{ remembers = "reported_prisk" }]
+line = "The contestant who brought me the ledger. They read my report upstairs. Transfer approved, commendation pending, airhorn issued. Regulation one: thank the person responsible."
+
+[[tree.node.choice]]
+text = "You did the filing."
+once = true
+effects = [{ remember = "met_again" }, { give_item = "ration_bar" }, { relationship = 1 }]
+next = "pike2_mascot"
+
+[[tree.node.choice]]
+text = "Carry on, officer."
+effects = [{ remember = "met_again" }]
+
+[[tree.node]]
+key = "pike2_mocked"
+when = [{ remembers = "mocked" }]
+line = "Regulation four hundred: an officer remembers faces. Especially faces that said 'toot toot'."
+
+[[tree.node.choice]]
+text = "Fair. I was out of line."
+effects = [{ remember = "met_again" }, { relationship = 2 }, { remember = "apologised" }]
+
+[[tree.node.choice]]
+text = "Toot toot."
+effects = [{ remember = "met_again" }, { relationship = -1 }]
+
+[[tree.node]]
+key = "pike2_kind"
+when = [{ remembers = "kind" }]
+line = "Transfer request nine came through! You said you hoped it would. Nobody's ever said that. It is not quiet here, but it is not Intake."
+
+[[tree.node.choice]]
+text = "Glad it worked out."
+effects = [{ remember = "met_again" }, { relationship = 1 }]
+next = "pike2_mascot"
+
+[[tree.node]]
+key = "pike2_again"
+when = [{ remembers = "met_again" }]
+line = "Move along, contestant. Regulation twelve. Unofficially: good luck."

@@ -30,6 +30,22 @@ Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch wi
   - Balance over seeds 1–200: 151 finish both floors, 29 fall on floor 1 and 20 on floor 2.
   - Versions: `CONTENT_VERSION = campaign-m3.1`, `RULESET_VERSION = 3`; replay fixture `replay_v4.json` (498 entries).
   - New tests: `domain/tests/floors.rs` (refused entries, carry-over, returning characters, introduction on a later floor, campaign end, knobs shaping floor 2) and a journal test that reloads and replays a floor built from adjusted knobs.
+- Slice 2: done (all four checks green, 117 tests plus 1 ignored). Floor 2 now reads floor 1 more deeply.
+  - **Prisk and Pike** are returning characters whose presence knobs default to `absent`. The slice 4 fallback rules and the model will decide whether they come back.
+    - Prisk, demoted after being reported, gives up the host's rigged-loot-box secret if the player apologises.
+    - If her secret was kept, she gives a first-aid kit.
+    - If she bribed the player, she stays pointedly silent.
+    - Pike thanks the player who brought him the ledger, and remembers being mocked or being treated kindly.
+  - **Other callbacks:** the host greets a contestant who took Prisk's bribe; Ruben greets whoever finished Oskar's keycard quest (both are Maintenance Collective).
+  - **New knobs:** `clerk_presence`, `clerk_disposition`, `guard_presence`, and text slots for Dani's and Prisk's greetings (12 knobs on floor 2).
+  - The rumour pool is deferred again: there are still no rumours to pool.
+  - **Balance** over seeds 1–200, among the 171 runs that reach floor 2, by Fizzwick modifier:
+    - default: 11.7% die;
+    - `armored`: 17%;
+    - `hyped`: 24%. Lowered `hyped` from +4 to +2 HP, giving 21%, about the same as Intake's `overclocked`.
+  - **End-of-demo screen:** the TUI shows a summary after the last floor (floors cleared, turns, XP, tasks, bosses switched off, people talked to); `demo` prints the same.
+  - `CONTENT_VERSION = campaign-m3.2`; fixture regenerated (498 entries).
+  - New tests: the default leaves Prisk and Pike behind; the report route (Prisk's tip unlocks the host's secret node, Pike's gift); the keep-secret route; the summary of a fresh campaign.
 
 ## Open questions (defaults in brackets)
 - Floor 2 theme and boss [a new authored floor, "Sponsor Showroom": loot-box and sponsor satire, with a new boss].

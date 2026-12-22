@@ -25,6 +25,27 @@ options = ["wary", "neutral", "friendly", "devoted"]
 default = "neutral"
 
 [[knob]]
+key = "clerk_presence"
+kind = "presence"
+character = "clerk"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
+key = "clerk_disposition"
+kind = "disposition"
+character = "clerk"
+options = ["hostile", "wary", "neutral", "friendly"]
+default = "neutral"
+
+[[knob]]
+key = "guard_presence"
+kind = "presence"
+character = "guard"
+options = ["absent", "present"]
+default = "absent"
+
+[[knob]]
 key = "unboxer_quest"
 kind = "side_quest"
 quest = "voucher"
@@ -41,6 +62,18 @@ default = "ration_bar"
 key = "host_greeting"
 kind = "text_slot"
 node = "gloss_hello"
+max_chars = 300
+
+[[knob]]
+key = "competitor_greeting"
+kind = "text_slot"
+node = "dani2_hello"
+max_chars = 300
+
+[[knob]]
+key = "clerk_greeting"
+kind = "text_slot"
+node = "prisk2_hello"
 max_chars = 300
 
 [[knob]]

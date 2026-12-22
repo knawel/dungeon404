@@ -12,7 +12,8 @@
 #   flag / not_flag = "f"       floor-wide flags set by `set_flag`
 #   remembers / not_remembers   the speaker's memories (`remember`, and
 #                               "received:<item>" when handed an item)
-#   quest_available / quest_active / quest_completed / quest_failed = "quest"
+#   quest_available / quest_active / quest_completed / quest_failed /
+#   quest_expired = "quest"
 #   has_item / lacks_item = "item template"
 #   alive / dead = "character key"
 #   knows / not_knows = "secret key"   the player knows the secret

@@ -232,12 +232,129 @@ fn knob_values_shape_the_next_floor() {
     enter(&mut tuned, knobs.clone()).expect("enter");
     assert_eq!(tuned.knobs(), &knobs);
     let hp = |w: &World| w.guarding_boss().expect("boss").mechanics.max_hp;
-    assert_eq!(hp(&tuned), hp(&plain) + 4);
+    assert_eq!(hp(&tuned), hp(&plain) + 2);
     assert!(plain.quest_by_key("voucher").is_some());
     assert!(tuned.quest_by_key("voucher").is_none());
     talk_to(&mut tuned, "host");
     assert_eq!(
         common::line(&tuned),
         "Darling! The survivor everyone bet against."
+    );
+}
+
+// ------------------------------------------------- floor-1 callbacks ---
+
+/// Walk to the first floor item of `template` and pick it up.
+fn fetch(w: &mut World, template: &str) -> ItemId {
+    let find = |w: &World| {
+        w.items().find_map(|i| match i.location {
+            ItemLocation::Floor { at } if i.template == template => Some((i.id, at)),
+            _ => None,
+        })
+    };
+    let (id, _) = find(w).unwrap_or_else(|| panic!("no {template} on the floor"));
+    assert!(common::fight_to(w, |w| find(w).map(|(_, at)| at), false));
+    w.execute(&Command::Player(PlayerCommand::PickUp))
+        .expect("pick up");
+    id
+}
+
+/// Floor 1 up to the moment of choice: the ledger quest started, the memo
+/// read (the player knows Prisk's secret) and the ledger in hand.
+fn holding_the_ledger(w: &mut World) {
+    talk_to(w, "clerk");
+    say(w, "What kind of favour?");
+    say(w, "Fine.");
+    let memo = fetch(w, "memo");
+    w.execute(&Command::Player(PlayerCommand::Use { item: memo }))
+        .expect("read the memo");
+    fetch(w, "audit_ledger");
+}
+
+fn reported_prisk() -> World {
+    finished_floor_one(25, |w| {
+        holding_the_ledger(w);
+        talk_to(w, "guard");
+        say(w, "Prisk marked living contestants");
+        assert!(w.has_flag("prisk_reported"));
+    })
+}
+
+fn kept_prisks_secret() -> World {
+    finished_floor_one(25, |w| {
+        holding_the_ledger(w);
+        talk_to(w, "clerk");
+        say(w, "Here's your ledger. Your secret stays with me.");
+        assert!(w.has_flag("kept_prisk_secret"));
+    })
+}
+
+fn with_prisk_and_pike() -> KnobSet {
+    let mut knobs = KnobSet::defaults();
+    knobs
+        .set("clerk_presence", "present")
+        .set("guard_presence", "present");
+    knobs
+}
+
+fn knows(w: &World, secret: &str) -> bool {
+    w.facts()
+        .any(|f| f.key.as_deref() == Some(secret) && w.player_knows(f.id))
+}
+
+#[test]
+fn prisk_and_pike_stay_behind_by_default() {
+    let mut w = reported_prisk();
+    enter(&mut w, KnobSet::defaults()).expect("enter");
+    for key in ["clerk", "guard"] {
+        assert!(w.character_by_key(key).is_none(), "{key}");
+        assert!(w.known_character_by_key(key).is_some(), "{key}");
+    }
+}
+
+#[test]
+fn reported_prisk_is_demoted_and_pike_is_grateful() {
+    let mut w = reported_prisk();
+    enter(&mut w, with_prisk_and_pike()).expect("enter");
+    assert!(!knows(&w, "gloss_rigged"));
+
+    talk_to(&mut w, "clerk");
+    assert!(common::line(&w).starts_with("You. The contestant with the ledger"));
+    say(&mut w, "I'm sorry it came to this.");
+    say(&mut w, "Thank you, Wendeline.");
+    assert!(knows(&w, "gloss_rigged"), "she gives up the host's secret");
+    // Knowing it changes what the host and Dani say.
+    talk_to(&mut w, "host");
+    assert_eq!(
+        w.current_node().map(|n| n.key.as_str()),
+        Some("gloss_secret")
+    );
+    w.execute(&Command::Player(PlayerCommand::Leave))
+        .expect("leave");
+
+    let carried = w.inventory().count();
+    talk_to(&mut w, "guard");
+    assert_eq!(w.current_node().map(|n| n.key.as_str()), Some("pike2_hero"));
+    say(&mut w, "You did the filing.");
+    assert_eq!(w.inventory().count(), carried + 1, "a ration bar");
+}
+
+#[test]
+fn prisk_rewards_discretion() {
+    let mut w = kept_prisks_secret();
+    enter(&mut w, with_prisk_and_pike()).expect("enter");
+    let carried = w.inventory().count();
+    talk_to(&mut w, "clerk");
+    assert_eq!(
+        w.current_node().map(|n| n.key.as_str()),
+        Some("prisk2_grateful")
+    );
+    say(&mut w, "Thanks. Your secret's still safe.");
+    assert_eq!(w.inventory().count(), carried + 1, "a first-aid kit");
+    assert!(!knows(&w, "gloss_rigged"));
+    talk_to(&mut w, "guard");
+    assert_eq!(
+        w.current_node().map(|n| n.key.as_str()),
+        Some("pike2_hello")
     );
 }

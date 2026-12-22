@@ -273,6 +273,9 @@ fn demo(seed: u64) -> Result<(), BoxError> {
     let end = dungeon404_application::autopilot::run(&mut s, &MockProvider, &mut |line| {
         println!("  {line}");
     })?;
+    for line in dungeon404_application::presentation::campaign_summary(s.world()) {
+        println!("  {line}");
+    }
     let report = s.verify_journal()?;
     println!(
         "{end:?}; journal verified: {} entries, revision {}, state hash {}",

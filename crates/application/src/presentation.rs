@@ -1,7 +1,9 @@
 //! Player-facing text derived only from committed events.
 
 use dungeon404_domain::content;
-use dungeon404_domain::{DomainEvent, ItemId, Party, Quest, QuestId, QuestPrimitive, World};
+use dungeon404_domain::{
+    DomainEvent, ItemId, Party, Quest, QuestId, QuestPrimitive, QuestStatus, World,
+};
 
 fn item_name(world: &World, id: ItemId) -> String {
     world
@@ -177,4 +179,70 @@ pub fn describe_all(world: &World, events: &[DomainEvent]) -> Vec<String> {
         .chain(rest)
         .filter_map(|e| describe(world, e))
         .collect()
+}
+
+/// The end-of-demo summary: what the player did over the whole campaign.
+/// Mechanical facts only; hidden canon (regard, secrets not learned) stays
+/// hidden.
+pub fn campaign_summary(world: &World) -> Vec<String> {
+    let reached = world.floor_index() + 1;
+    let floors = reached - usize::from(!world.is_floor_completed());
+    let count = |s: QuestStatus| world.quests().filter(|q| q.status == s).count();
+    let bosses: Vec<String> = content::catalog()
+        .floors
+        .iter()
+        .take(reached)
+        .filter_map(|f| world.known_character_by_key(&f.def.boss.key))
+        .filter(|c| !c.is_alive())
+        .map(|c| c.identity.name.clone())
+        .collect();
+    let met = world
+        .characters()
+        .chain(world.departed())
+        .filter(|c| c.key.is_some() && c.interactions > 0)
+        .count();
+    let p = world.player();
+    vec![
+        format!(
+            "You cleared {floors} floor{} in {} turns.",
+            if floors == 1 { "" } else { "s" },
+            world.turn().get()
+        ),
+        format!("XP {}, HP {}/{}.", p.xp, p.hp, p.max_hp),
+        format!(
+            "Tasks: {} completed, {} failed, {} expired.",
+            count(QuestStatus::Completed),
+            count(QuestStatus::Failed),
+            count(QuestStatus::Expired)
+        ),
+        format!(
+            "Switched off: {}.",
+            if bosses.is_empty() {
+                "nobody".to_owned()
+            } else {
+                bosses.join(", ")
+            }
+        ),
+        format!("People you talked to: {met}."),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fresh_campaign_summary_claims_nothing() {
+        let w = World::new_campaign(7).expect("campaign");
+        assert_eq!(
+            campaign_summary(&w),
+            vec![
+                "You cleared 0 floors in 0 turns.".to_owned(),
+                format!("XP 0, HP {0}/{0}.", w.player().max_hp),
+                "Tasks: 0 completed, 0 failed, 0 expired.".to_owned(),
+                "Switched off: nobody.".to_owned(),
+                "People you talked to: 0.".to_owned(),
+            ]
+        );
+    }
 }
