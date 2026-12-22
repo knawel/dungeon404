@@ -18,7 +18,7 @@ use dungeon404_infrastructure::{
 };
 
 const USAGE: &str = "\
-Dungeon404 (milestone M1 in progress: generated floor, live or mock narrative)
+Dungeon404 (milestone M3: two authored floors that adapt between floors)
 
 USAGE:
     dungeon404 [play] [--db PATH] [--seed N] [--new] [--config PATH]

@@ -38,6 +38,9 @@ fn adjustment_context(world: &World, floor: &str) -> Value {
     let baseline = next.fallback(&full);
     let mut report = full;
     report.secrets.retain(|s| s.player_knows);
+    // Only what the stale check covers: an answer fetched when the exit
+    // opened must not mention turns or HP that changed since.
+    let report = report.decision_view();
     let knobs: Vec<Value> = next
         .knobs
         .iter()

@@ -38,7 +38,7 @@ When the player exits, Rust builds a factual report from the journal. It is the 
 
 The report contains facts only, no prose interpretation.
 
-Implemented in M3 slice 3 as `dungeon404_domain::report::FloorReport` (`World::floor_report()`, `REPORT_VERSION = 1`). It is a pure function of the world, so it can be built at any moment (a provisional report for the prefetch, the final one at the exit), and `FloorReport::hash()` identifies it for the staleness check. It contains:
+Implemented in M3 slice 3 as `dungeon404_domain::report::FloorReport` (`World::floor_report()`, `REPORT_VERSION = 1`). It is a pure function of the world, so it can be built at any moment (a provisional report for the prefetch, the final one at the exit). `FloorReport::hash()` identifies it exactly. `FloorReport::decision_hash()` leaves out the readings that change while the player walks to an open exit (turns, current HP, whether they have left), and is the staleness key for adjustments (ADR 0007). It contains:
 - the floor key and index, whether the player has left, and the turns spent on it;
 - the player's HP and XP;
 - this floor's authored quests with their status (`None` when never placed);
@@ -62,6 +62,19 @@ The counters live in the world's `FloorLog`. They are updated as events are appl
 The provider returns a typed adjustment: a value for some or all knobs of the next floor, text for text slots and a short recap. Rust validates domains, references, lengths, reward budgets, main-path reachability and consistency with committed events (a dead NPC cannot be present). Invalid adjustments get one repair attempt; otherwise the fallback adjuster runs. Accepted adjustments are committed atomically before the next floor is revealed, with their source (model or fallback), model, prompt and schema version.
 
 Implemented in M3 slice 5; docs/OPENAI.md has the schema and the validation order. The model's starting point is the fallback rules' answer (the baseline), so it adjusts the rules rather than replacing them, and it may leave any knob alone. Generated text is labelled where it is shown: the recap appears as "[Recap, model-written]", and the TUI says which adjuster set each floor up. Fallback output carries no recap and is never presented as generated.
+
+Prefetch and the intermission (M3 slice 6, ADR 0007):
+- When the exit opens (pass carried, no boss in the way), the TUI sends the adjustment request in the background.
+- After `Descend`, the held answer is validated against the final report. The outcomes are:
+  - used, if the decision hash is unchanged;
+  - asked again, if stale;
+  - the fallback, if it failed;
+  - awaited if still in flight, with Esc setting the floor up offline.
+- The intermission then shows:
+  - the floor;
+  - which adjuster set it up, and why the model's answer was not used;
+  - the labelled recap;
+  - "What changed" against the authored defaults (`presentation::floor_setup`). Model-written lines are marked, and attitudes are named without their direction.
 
 ## Fallback adjuster
 A deterministic rule set maps report facts to knob values (for example: betrayed this NPC's ally → `wary`; carries fire items → fire-synergy sponsor offer). Text slots keep their authored defaults. It must always produce a valid adjustment.

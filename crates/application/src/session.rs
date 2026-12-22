@@ -232,6 +232,41 @@ impl<S: JournalStore> GameSession<S> {
             })
     }
 
+    /// The adjustment to fetch ahead of time: present once the exit is open
+    /// (pass carried, no boss in the way) and there is a next floor. The
+    /// request is built from the report as it stands; the answer is checked
+    /// only when the player has left, against the final report's decision
+    /// hash, so anything that changed what it was based on makes it stale.
+    pub fn prefetch_purpose(&self) -> Option<NarrativePurpose> {
+        if self.world.exit_open() {
+            self.floor_adjustment_purpose()
+        } else {
+            None
+        }
+    }
+
+    /// Finish a floor transition from a beat started early (see
+    /// [`Self::prefetch_purpose`]) and the response it got, if any yet.
+    /// A stale answer is asked again at the final report and an invalid one
+    /// is repaired once, through `provider`; anything else that goes wrong
+    /// ends in the fallback.
+    pub fn adjust_next_floor_prefetched(
+        &mut self,
+        provider: &dyn NarrativeProvider,
+        mut beat: Beat,
+        response: Option<Result<ProviderResponse, ProviderError>>,
+    ) -> Result<FloorTransition, AppError> {
+        if !self.world.is_floor_completed() || self.world.is_campaign_completed() {
+            return Err(DomainError::NotBetweenFloors.into());
+        }
+        let response = response.unwrap_or_else(|| send(provider, beat.request()));
+        let outcome = match self.advance_beat(&mut beat, response)? {
+            Some(outcome) => outcome,
+            None => self.drive_beat(provider, &mut beat)?,
+        };
+        self.after_adjustment(outcome)
+    }
+
     /// Enter the next floor as `provider` adjusts it (one repair attempt
     /// for an invalid proposal), or, if no adjustment is accepted, as the
     /// fallback rules set it up. Never blocks the game on the provider:
@@ -330,7 +365,9 @@ impl<S: JournalStore> GameSession<S> {
         let id = format!("c{}-n{}-{}", self.campaign.id, seq, purpose.label());
         let request_id = RequestId::parse(&id)?;
         let report_hash = match purpose {
-            NarrativePurpose::FloorAdjustment { .. } => Some(self.world.floor_report().hash()),
+            NarrativePurpose::FloorAdjustment { .. } => {
+                Some(self.world.floor_report().decision_hash())
+            }
         };
         let request = NarrativeRequest {
             request_id: request_id.clone(),
@@ -526,13 +563,18 @@ impl<S: JournalStore> GameSession<S> {
         policy: BeatPolicy,
     ) -> Result<NarrativeOutcome, AppError> {
         let mut beat = self.start_beat(purpose, policy)?;
+        self.drive_beat(provider, &mut beat)
+    }
+
+    /// Send the beat's current request until the beat ends.
+    fn drive_beat(
+        &mut self,
+        provider: &dyn NarrativeProvider,
+        beat: &mut Beat,
+    ) -> Result<NarrativeOutcome, AppError> {
         loop {
-            let request = beat.request().clone();
-            let mut response = provider.generate(request.clone());
-            if matches!(&response, Err(e) if e.is_transient()) {
-                response = provider.generate(request);
-            }
-            if let Some(outcome) = self.advance_beat(&mut beat, response)? {
+            let response = send(provider, beat.request());
+            if let Some(outcome) = self.advance_beat(beat, response)? {
                 return Ok(outcome);
             }
         }
@@ -633,6 +675,18 @@ impl<S: JournalStore> GameSession<S> {
 }
 
 /// Bounded, terminal-safe rejection reasons for a repair request.
+/// One request, retried once on a transient failure.
+fn send(
+    provider: &dyn NarrativeProvider,
+    request: &NarrativeRequest,
+) -> Result<ProviderResponse, ProviderError> {
+    let response = provider.generate(request.clone());
+    if matches!(&response, Err(e) if e.is_transient()) {
+        return provider.generate(request.clone());
+    }
+    response
+}
+
 fn repair_notes(issues: &[String]) -> Vec<String> {
     issues
         .iter()

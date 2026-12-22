@@ -94,7 +94,7 @@ pub fn validate(
         // A floor adjustment answers a report, not a revision: it stays
         // good while the report is the same.
         Some(hash) => {
-            if *hash != world.floor_report().hash() {
+            if *hash != world.floor_report().decision_hash() {
                 return Err(stale());
             }
         }

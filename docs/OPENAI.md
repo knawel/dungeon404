@@ -43,7 +43,7 @@ The strict schema is generated per floor (`schema::floor_adjustment`). It has on
 
 The validator (`validate.rs`) checks, in this order:
 1. duplicate before stale;
-2. stale by report hash, not revision, so a prefetched answer stays good while the report is unchanged;
+2. stale by the report's decision hash, not the revision, so an answer prefetched when the exit opened stays good while nothing the adjuster reads has changed (turns, current HP and leaving are left out of both the hash and the context; ADR 0007);
 3. the envelope;
 4. every intent names a declared knob of the matching kind, at most once;
 5. text is sanitised (terminal escapes and bidi controls removed) and bounded;
@@ -54,4 +54,6 @@ The validator (`validate.rs`) checks, in this order:
 
 Knobs the model leaves out keep the baseline. An accepted adjustment commits `EnterFloor` with `source = model { request }` and the recap, so replay needs no model. A rejected one gets one repair; after that, or on any provider failure, the fallback sets the floor up (`GameSession::adjust_next_floor`).
 
-The mock returns the baseline plus `[mock]`-labelled text slots and recap. In the TUI the transition runs through the worker; Esc or a refused budget sets the floor up offline, and the log says which adjuster was used. `openai_live` still only checks that the key and the configured models exist (`GET /models/{id}`, unbilled). The paid adjustment test is slice 6. The v2.0 settings `generation.max_initial_npcs`, `max_major_threads`, `floor_max_output_tokens`, `floor_timeout_seconds` and the `[simulation]` table were removed; an old `config.toml` still loads, with a warning naming them. Mock all purposes in CI. Model IDs and prices are provisional until an opt-in smoke test confirms them.
+The mock returns the baseline plus `[mock]`-labelled text slots and recap. In the TUI the transition runs through the worker; Esc or a refused budget sets the floor up offline, and the log says which adjuster was used. `openai_live` has two ignored, opt-in tests (`DUNGEON404_PAID_TESTS=1`, `--ignored`):
+- one checks that the key and the configured models exist (`GET /models/{id}`, unbilled);
+- `live_floor_adjustment_commits_and_replays` makes one billed adjustment between floors (budget cap $0.25), requires it to be accepted, prints the recap and the changes, and replays the journal without a provider. It has not been run yet (docs/M3_REPORT.md). The v2.0 settings `generation.max_initial_npcs`, `max_major_threads`, `floor_max_output_tokens`, `floor_timeout_seconds` and the `[simulation]` table were removed; an old `config.toml` still loads, with a warning naming them. Mock all purposes in CI. Model IDs and prices are provisional until an opt-in smoke test confirms them.

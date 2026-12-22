@@ -1,15 +1,17 @@
 //! Minimal Ratatui front end. Renders only committed state and events.
 
-use dungeon404_application::presentation::{campaign_summary, describe_all};
+use dungeon404_application::presentation::{campaign_summary, describe_all, floor_setup};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
 use dungeon404_application::{Adjuster, Beat, BeatPolicy, GameSession, NarrativeOutcome};
 use dungeon404_domain::content;
-use dungeon404_domain::{Character, Direction, PlayerCommand, Pos, Tier, World};
+use dungeon404_domain::{
+    AdjustmentSource, Character, Direction, DomainEvent, PlayerCommand, Pos, Tier, World,
+};
 use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
-use dungeon404_narrative::{NarrativePurpose, ProviderError};
+use dungeon404_narrative::{NarrativePurpose, ProviderError, ProviderResponse};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
@@ -48,6 +50,21 @@ enum ItemAction {
     Give,
 }
 
+/// The next floor's adjustment, requested when the exit opened. Its answer
+/// waits here, unvalidated, until the player leaves: only then is it
+/// checked against the final report.
+struct Prefetch {
+    beat: Beat,
+    response: Option<Result<ProviderResponse, ProviderError>>,
+}
+
+/// The screen between floors: who set the floor up, the recap and what
+/// changed.
+struct Intermission {
+    title: String,
+    lines: Vec<String>,
+}
+
 struct App {
     session: GameSession<SqliteJournal>,
     worker: NarrativeWorker,
@@ -62,6 +79,10 @@ struct App {
     budget: Option<Arc<BudgetLedger>>,
     /// A beat refused by the budget guard, waiting for the player's approval.
     approval: Option<NarrativePurpose>,
+    prefetch: Option<Prefetch>,
+    /// The floor whose adjustment was already prefetched (once per floor).
+    prefetched_floor: Option<usize>,
+    intermission: Option<Intermission>,
     tick: usize,
     quit: bool,
 }
@@ -83,6 +104,9 @@ pub fn run(
         queued: VecDeque::new(),
         budget,
         approval: None,
+        prefetch: None,
+        prefetched_floor: None,
+        intermission: None,
         tick: 0,
         quit: false,
     };
@@ -90,6 +114,7 @@ pub fn run(
     let history = app.session.recent_events(40)?;
     let lines = describe_all(app.session.world(), &history);
     app.push(lines);
+    app.maybe_prefetch();
     let result = ratatui::run(|terminal| app.event_loop(terminal));
     app.shutdown();
     result?;
@@ -121,6 +146,12 @@ impl App {
     /// so every commit happens here, never on a worker thread.
     fn poll_worker(&mut self) {
         while let Some(delivery) = self.worker.try_recv() {
+            if let Some(p) = &mut self.prefetch
+                && p.beat.request().request_id == delivery.request_id
+            {
+                p.response = Some(delivery.response);
+                continue;
+            }
             let Some(mut beat) = self.beat.take() else {
                 continue;
             };
@@ -177,8 +208,42 @@ impl App {
         Some(beat.purpose().clone())
     }
 
+    /// Request the next floor's adjustment as soon as the exit opens, so
+    /// the transition rarely waits. Once per floor; mechanics never wait
+    /// for it.
+    fn maybe_prefetch(&mut self) {
+        let floor = self.session.world().floor_index();
+        if self.prefetched_floor == Some(floor) {
+            return;
+        }
+        let Some(purpose) = self.session.prefetch_purpose() else {
+            return;
+        };
+        self.prefetched_floor = Some(floor);
+        match self.session.start_beat(purpose, self.policy) {
+            Ok(beat) => {
+                self.worker.submit(beat.request().clone());
+                self.prefetch = Some(Prefetch {
+                    beat,
+                    response: None,
+                });
+            }
+            Err(e) => self.status = format!("Error: {e}"),
+        }
+    }
+
+    fn drop_prefetch(&mut self, reason: &str) {
+        if let Some(p) = self.prefetch.take() {
+            self.worker.abort(&p.beat.request().request_id);
+            if let Err(e) = self.session.abandon_beat(&p.beat, reason) {
+                self.status = format!("Error: {e}");
+            }
+        }
+    }
+
     fn shutdown(&mut self) {
         self.queued.clear();
+        self.drop_prefetch("player quit");
         self.skip_beat("player quit");
         self.worker.abort_all();
     }
@@ -200,6 +265,14 @@ impl App {
 
     fn on_key(&mut self, code: KeyCode) {
         self.status.clear();
+        if self.intermission.is_some() {
+            match code {
+                KeyCode::Char('q') => self.quit = true,
+                KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Esc => self.intermission = None,
+                _ => {}
+            }
+            return;
+        }
         if let Some(purpose) = self.approval.clone() {
             match code {
                 KeyCode::Char('a') => {
@@ -345,6 +418,7 @@ impl App {
                 for trigger in outcome.triggers {
                     self.start_beat(trigger);
                 }
+                self.maybe_prefetch();
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -352,7 +426,35 @@ impl App {
 
     /// Ask the provider to adjust the next floor; the answer arrives
     /// through the worker and [`Self::finish_transition`] enters the floor.
+    /// A prefetched answer is used if it arrived (and validated now, at the
+    /// final report), awaited if it is still in flight, and replaced by a
+    /// fresh request if the budget guard refused it, so the player is asked.
     fn enter_next_floor(&mut self) {
+        if let Some(p) = self.prefetch.take() {
+            let Prefetch { mut beat, response } = p;
+            match response {
+                None => {
+                    self.beat = Some(beat);
+                    return;
+                }
+                Some(Err(ProviderError::BudgetExceeded)) if self.budget.is_some() => {
+                    if let Err(e) = self.session.abandon_beat(&beat, "refused by the budget") {
+                        self.status = format!("Error: {e}");
+                    }
+                }
+                Some(response) => {
+                    match self.session.advance_beat(&mut beat, response) {
+                        Ok(None) => {
+                            self.worker.submit(beat.request().clone());
+                            self.beat = Some(beat);
+                        }
+                        Ok(Some(outcome)) => self.finish_beat(beat.purpose().clone(), outcome),
+                        Err(e) => self.status = format!("Error: {e}"),
+                    }
+                    return;
+                }
+            }
+        }
         match self.session.floor_adjustment_purpose() {
             Some(purpose) => self.start_beat(purpose),
             None => self.status = "There is no next floor.".into(),
@@ -379,9 +481,14 @@ impl App {
                             .unwrap_or_default()
                     ),
                 };
-                let mut lines = vec![note];
+                let mut lines = vec![note.clone()];
                 lines.extend(describe_all(self.session.world(), &t.committed.events));
                 self.push(lines);
+                self.intermission = Some(intermission(
+                    self.session.world(),
+                    &t.committed.events,
+                    note,
+                ));
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -435,6 +542,8 @@ impl App {
         );
         let help = if !self.status.is_empty() {
             self.status.clone()
+        } else if self.intermission.is_some() {
+            "Enter starts the floor · q quit".to_owned()
         } else if self.beat.is_some() {
             let spin = SPINNER[self.tick / 4 % SPINNER.len()];
             format!("{spin} Preparing the next floor... (Esc: set it up offline instead)")
@@ -457,6 +566,15 @@ impl App {
         draw_conversation(frame, map_area, world);
         if world.is_campaign_completed() {
             draw_end_of_demo(frame, world);
+        }
+        if let Some(i) = &self.intermission {
+            let mut lines: Vec<Line<'static>> = i.lines.iter().cloned().map(Line::from).collect();
+            lines.push(Line::from(""));
+            lines.push(Line::styled(
+                "Press Enter to start the floor.",
+                Style::new().fg(Color::DarkGray),
+            ));
+            draw_dialog(frame, &i.title, lines);
         }
         if self.approval.is_some()
             && let Some(budget) = &self.budget
@@ -608,6 +726,31 @@ fn draw_approval(frame: &mut Frame, budget: &BudgetLedger) {
     draw_dialog(frame, "Spending cap", lines);
 }
 
+/// The intermission for the floor just entered by `events`: who set it up,
+/// the model's recap (labelled), and what changed from the authored plan.
+fn intermission(world: &World, events: &[DomainEvent], source_note: String) -> Intermission {
+    let mut lines = vec![source_note.trim_matches(['[', ']']).to_owned()];
+    for e in events {
+        if let DomainEvent::FloorEntered { recap, source, .. } = e
+            && let (Some(r), AdjustmentSource::Model { .. }) = (recap, source)
+        {
+            lines.push(String::new());
+            lines.push(format!("Recap (model-written): {r}"));
+        }
+    }
+    lines.push(String::new());
+    lines.push("What changed:".to_owned());
+    lines.extend(floor_setup(world).into_iter().map(|l| format!("- {l}")));
+    Intermission {
+        title: format!(
+            "Floor {}: {}",
+            world.floor_index() + 1,
+            world.floor_content().def.name
+        ),
+        lines,
+    }
+}
+
 /// Shown over everything once the last floor is done.
 fn draw_end_of_demo(frame: &mut Frame, world: &World) {
     let mut lines = vec![
@@ -629,8 +772,10 @@ fn draw_end_of_demo(frame: &mut Frame, world: &World) {
 fn draw_dialog(frame: &mut Frame, title: &str, lines: Vec<Line<'static>>) {
     let area = frame.area();
     let width = area.width.min(64);
-    // Room for the lines, the border and some wrapping.
-    let wanted = u16::try_from(lines.len() + 4).unwrap_or(u16::MAX).max(9);
+    // Room for the wrapped lines and the border.
+    let inner = usize::from(width.saturating_sub(2)).max(1);
+    let rows: usize = lines.iter().map(|l| l.width().div_ceil(inner).max(1)).sum();
+    let wanted = u16::try_from(rows + 3).unwrap_or(u16::MAX).max(9);
     let height = wanted.min(area.height);
     let rect = ratatui::layout::Rect {
         x: area.x + (area.width - width) / 2,

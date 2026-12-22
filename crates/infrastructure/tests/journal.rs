@@ -23,7 +23,7 @@ fn file_session(path: &std::path::Path, seed: u64) -> GameSession<SqliteJournal>
 }
 
 mod common;
-use common::{adjustment, between_floors};
+use common::{adjustment, at_open_exit, between_floors};
 
 fn temp_db(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("dungeon404-test-{}", std::process::id()));
@@ -227,7 +227,10 @@ fn a_model_adjustment_commits_and_replays_without_the_model() {
     // The context the model saw was the report, with the baseline.
     let sent = scripted.requests();
     assert_eq!(sent.len(), 1);
-    assert!(sent[0].context.0["finished_floor_report"]["completed"] == true);
+    // Readings that change while walking to the exit are left out.
+    let report = &sent[0].context.0["finished_floor_report"];
+    assert!(report.get("turns").is_none() && report.get("completed").is_none());
+    assert!(report["habits"].is_object());
     assert!(sent[0].report_hash.is_some());
     let entry = s
         .store()
@@ -378,11 +381,20 @@ fn terminal_escapes_never_reach_the_screen() {
 
 #[test]
 fn stale_and_duplicate_responses_change_nothing() {
-    // Stale: the report moved on while the model was thinking.
-    let mut s = mem_session(5);
+    // Stale: the report moved on while the model was thinking (the pass
+    // was dropped after the request went out).
+    let mut s = at_open_exit(Persona::Loyal);
     let purpose = s.floor_adjustment_purpose().expect("purpose");
     let request = s.begin_narrative(purpose).expect("request");
-    wander(&mut s, 1);
+    let pass = s.world().floor_content().def.exit_pass.clone();
+    let item = s
+        .world()
+        .inventory()
+        .find(|i| i.template == pass)
+        .expect("pass")
+        .id;
+    s.execute_player(PlayerCommand::Drop { item })
+        .expect("drop");
     let hash = s.world().state_hash().expect("hash");
     let response = MockProvider.generate(request.clone());
     let out = s.complete_narrative(&request, response).expect("complete");

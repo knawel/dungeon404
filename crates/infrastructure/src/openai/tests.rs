@@ -19,7 +19,7 @@ fn request(purpose: NarrativePurpose, repair: Vec<String>) -> NarrativeRequest {
         prompt_version: PROMPT_VERSION.into(),
         schema_version: SCHEMA_VERSION,
         repair,
-        report_hash: Some(world.floor_report().hash()),
+        report_hash: Some(world.floor_report().decision_hash()),
     }
 }
 

@@ -4,7 +4,8 @@
 //! through a validated proposal) reads this report to choose the next
 //! floor's knob values. It is a pure function of the world, so the same
 //! state always gives the same report and the same [`ReportHash`]; a
-//! prefetched adjustment is stale when the hash no longer matches.
+//! prefetched adjustment is stale when its [`FloorReport::decision_hash`]
+//! no longer matches.
 //!
 //! The report holds facts only, never prose: content keys, statuses and
 //! counts. Secret statements stay out (only keys, and whether the player
@@ -28,6 +29,9 @@ use crate::world::World;
 /// Bump when the report's shape or the habit rules change: prompts and
 /// fallback rules are written against one version.
 pub const REPORT_VERSION: u32 = 1;
+
+/// Report fields left out of [`FloorReport::decision_view`].
+pub const VOLATILE: [&str; 3] = ["turns", "completed", "player.hp"];
 
 /// Habit thresholds (rules, not tuning knobs: changing one changes reports,
 /// so it bumps [`REPORT_VERSION`]).
@@ -401,6 +405,29 @@ impl FloorReport {
     pub fn hash(&self) -> ReportHash {
         // Plain data with string keys: serialisation cannot fail.
         let bytes = serde_json::to_vec(self).unwrap_or_default();
+        ReportHash(StateHash::of_bytes(&bytes))
+    }
+
+    /// The report as an adjuster reads it: without the readings that change
+    /// while the player walks to an open exit ([`VOLATILE`]: turns taken,
+    /// current HP, and whether they have stepped through yet). The fallback
+    /// rules never read those, and the model's context leaves them out.
+    pub fn decision_view(&self) -> serde_json::Value {
+        let mut v = serde_json::to_value(self).unwrap_or_default();
+        if let Some(o) = v.as_object_mut() {
+            o.remove("turns");
+            o.remove("completed");
+            if let Some(p) = o.get_mut("player").and_then(|p| p.as_object_mut()) {
+                p.remove("hp");
+            }
+        }
+        v
+    }
+
+    /// Hash of [`Self::decision_view`]: an adjustment fetched when the exit
+    /// opened is still current on leaving when this is unchanged.
+    pub fn decision_hash(&self) -> ReportHash {
+        let bytes = serde_json::to_vec(&self.decision_view()).unwrap_or_default();
         ReportHash(StateHash::of_bytes(&bytes))
     }
 }

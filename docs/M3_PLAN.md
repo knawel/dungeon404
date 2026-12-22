@@ -97,6 +97,23 @@ Gate (PLAN.md): floor report, floor-adjustment schema and validator, prefetch wi
 
     Infrastructure tests share helpers in `tests/common`.
   - No world-state change, so `RULESET_VERSION` and the replay fixture are unchanged.
+- Slice 6: done (all four checks green, 141 tests plus 2 ignored paid tests). M3 complete apart from the runs listed in docs/M3_REPORT.md "Not yet run".
+  - **Prefetch:** `World::exit_open()` and `GameSession::prefetch_purpose()`. The TUI sends the request when the exit opens (once per floor) and holds the answer unvalidated. After `Descend` it validates the answer against the final report (`advance_beat`), waits for it if still in flight, or replaces it with a fresh request if the budget guard refused it. `GameSession::adjust_next_floor_prefetched` is the synchronous form.
+  - **Staleness:** `FloorReport::decision_hash()` and `decision_view()` leave out `VOLATILE` (turns, current HP, completed). The request's `report_hash` and the validator use it, and the model's context is the decision view. The full `hash()` changed on every step.
+  - **Intermission:** a TUI dialog after each transition shows the floor, the adjuster (and why the model's answer was not used), the labelled recap, and "What changed" (`presentation::floor_setup`). Attitudes are named without direction, and model lines are marked. Dialog height now accounts for wrapping.
+  - **Live test:** `live_floor_adjustment_commits_and_replays` (billed, $0.25 cap, opt-in) has not been run.
+  - **Tests:** `infrastructure/tests/prefetch.rs` (7):
+    - nothing is prefetched before the exit opens or after leaving;
+    - the decision hash ignores dawdling and leaving;
+    - a prefetch is reused;
+    - a prefetch in flight is awaited;
+    - a prefetch made stale is asked again;
+    - a failed prefetch leads to the fallback;
+    - the intermission labels only model text.
+
+    The stale journal test now drops the pass at the open exit (a single step no longer makes an answer stale).
+  - **Smoke runs:** the TUI under tmux with the mock (the prefetch was used) and with the OpenAI provider behind a dead proxy (fallback, labelled). Both saves replay. See the report.
+  - ADR 0007 (transitions, fallback rules, prefetch) and docs/M3_REPORT.md. The CLI help banner says M3.
 
 ## Open questions (defaults in brackets)
 - Floor 2 theme and boss [a new authored floor, "Sponsor Showroom": loot-box and sponsor satire, with a new boss].

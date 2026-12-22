@@ -431,6 +431,12 @@ impl World {
         self.quests.values().find(|q| q.key.as_deref() == Some(key))
     }
 
+    /// The player could leave this floor once they reach the exit: it is
+    /// not finished, they carry the pass and no boss guards the way.
+    pub fn exit_open(&self) -> bool {
+        !self.floor_completed && self.exit_unlocked() && self.guarding_boss().is_none()
+    }
+
     pub fn exit_unlocked(&self) -> bool {
         self.inventory().any(|i| i.template == self.exit_pass)
     }

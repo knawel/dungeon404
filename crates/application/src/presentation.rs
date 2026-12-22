@@ -186,6 +186,80 @@ pub fn describe_all(world: &World, events: &[DomainEvent]) -> Vec<String> {
         .collect()
 }
 
+/// What the adjuster changed on the current floor, against its authored
+/// defaults, for the intermission screen. Attitudes are named but never
+/// their direction (regard is hidden canon); text the model wrote is
+/// labelled as such.
+pub fn floor_setup(world: &World) -> Vec<String> {
+    let fc = world.floor_content();
+    let knobs = world.knobs();
+    let cat = content::catalog();
+    let who = |key: &str| {
+        cat.cast_def(key)
+            .map_or_else(|| key.to_owned(), |d| d.identity.name.clone())
+    };
+    let mut lines = Vec::new();
+    for k in &fc.knobs {
+        let value = fc.knob_value(knobs, k.key());
+        if let content::KnobDef::TextSlot { key, node, .. } = k {
+            if knobs.explicit(key).is_some()
+                && let Some((tree, _)) = fc.dialogue_node(node)
+            {
+                lines.push(format!(
+                    "{} has a new line for you [model-written].",
+                    who(&tree.character)
+                ));
+            }
+            continue;
+        }
+        if value == k.default_value() {
+            continue;
+        }
+        let Some(value) = value else { continue };
+        let line = match k {
+            content::KnobDef::Disposition { character, .. } => {
+                format!("{} has made up their mind about you.", who(character))
+            }
+            content::KnobDef::Presence { character, .. } => match value {
+                "absent" => format!("{} is not on this floor.", who(character)),
+                _ => format!("{} is on this floor.", who(character)),
+            },
+            content::KnobDef::SideQuest { quest, .. } => {
+                let giver = fc
+                    .def
+                    .quests
+                    .iter()
+                    .find(|q| &q.key == quest)
+                    .map_or_else(|| "Someone".to_owned(), |q| who(&q.giver));
+                match value {
+                    "withheld" => format!("{giver} has no side job for you."),
+                    _ => format!("{giver} has a side job for you."),
+                }
+            }
+            content::KnobDef::Item { .. } => format!(
+                "The sponsors sent a {}.",
+                content::item_template(value).map_or(value, |t| t.name.as_str())
+            ),
+            content::KnobDef::BossModifier { .. } => {
+                match fc.def.boss.modifiers.iter().find(|m| m.key == value) {
+                    Some(m) => format!("{}: {}", fc.def.boss.name, m.description),
+                    None => continue,
+                }
+            }
+            content::KnobDef::LineVariant { node, .. } => match fc.dialogue_node(node) {
+                Some((tree, _)) => format!("{} rehearsed a different line.", who(&tree.character)),
+                None => continue,
+            },
+            content::KnobDef::TextSlot { .. } => continue,
+        };
+        lines.push(line);
+    }
+    if lines.is_empty() {
+        lines.push("Everything is as the producers planned it.".to_owned());
+    }
+    lines
+}
+
 /// The end-of-demo summary: what the player did over the whole campaign.
 /// Mechanical facts only; hidden canon (regard, secrets not learned) stays
 /// hidden.
