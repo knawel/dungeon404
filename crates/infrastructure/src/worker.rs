@@ -82,7 +82,7 @@ impl Default for WorkerConfig {
     fn default() -> Self {
         Self {
             max_concurrent: 2,
-            timeout: Duration::from_secs(30),
+            timeout: Duration::from_secs(60),
             transient_retries: 1,
             retry_backoff: Duration::from_millis(500),
             max_retry_after: Duration::from_secs(20),
