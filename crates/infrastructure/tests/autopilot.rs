@@ -59,3 +59,34 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
 }
+
+/// Every class can finish the campaign, and its choice replays.
+/// Over seeds 1-200 (loyal / whistleblower, fallback rules) at
+/// campaign-m4.2 the finishers are: brawler 177 / 167, fixer 176 / 168,
+/// grifter 152 / 140, medic 180 / 167; classless 168 / 149.
+#[test]
+fn every_class_gets_through() {
+    for class in &dungeon404_domain::content::catalog().classes {
+        let mut wins = 0;
+        for seed in 1..=10 {
+            let mut s = GameSession::new_campaign(SqliteJournal::in_memory().expect("db"), seed)
+                .expect("campaign");
+            s.execute_player(dungeon404_domain::PlayerCommand::ChooseClass {
+                class: class.key.clone(),
+            })
+            .expect("class");
+            let end = autopilot::run(&mut s, &MockProvider, &mut |_| {}).expect("autopilot");
+            assert!(
+                !matches!(end, AutopilotEnd::Stuck(_)),
+                "{} seed {seed}: {end:?}",
+                class.key
+            );
+            assert_eq!(s.world().player().class.as_ref(), Some(&class.key));
+            s.verify_journal().expect("replays without a provider");
+            wins += u32::from(end == AutopilotEnd::CampaignCompleted);
+        }
+        // A guard against a broken class, not a balance measure (ten
+        // seeds is too few; the sweep above is the measure).
+        assert!(wins >= 5, "{}: {wins} of 10", class.key);
+    }
+}

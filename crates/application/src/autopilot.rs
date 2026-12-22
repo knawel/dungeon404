@@ -349,21 +349,24 @@ impl<S: JournalStore> Pilot<'_, S> {
             ItemLocation::Floor { at } => Some(at),
             _ => None,
         };
-        if at(self.world()).is_none() {
-            return Ok(None);
-        }
-        // Make room before walking, off the target's cell: an item dropped
-        // there could be picked up again instead.
-        if self.world().inventory().count() >= content::rules().limits.inventory_capacity {
-            if at(self.world()) == Some(self.world().player().position) {
-                self.step_aside()?;
+        // `PickUp` takes the first item on a cell, so a pile may need
+        // several; room is made off the target's cell, where a dropped item
+        // would be picked up again.
+        for _ in 0..content::rules().limits.inventory_capacity + 2 {
+            let Some(target) = at(self.world()) else {
+                return Ok(None);
+            };
+            if self.world().inventory().count() >= content::rules().limits.inventory_capacity {
+                if target == self.world().player().position {
+                    self.step_aside()?;
+                }
+                self.make_room()?;
             }
-            self.make_room()?;
+            if let Some(end) = self.go(at, false)? {
+                return Ok(Some(end));
+            }
+            self.act(PlayerCommand::PickUp)?;
         }
-        if let Some(end) = self.go(at, false)? {
-            return Ok(Some(end));
-        }
-        self.act(PlayerCommand::PickUp)?;
         Ok(None)
     }
 
@@ -386,7 +389,7 @@ impl<S: JournalStore> Pilot<'_, S> {
     }
 
     /// With a full inventory, drop the least useful thing: a note already
-    /// read, a curio, or gear that is not worn.
+    /// read, a curio, gear that is not worn, or the smallest heal.
     fn make_room(&mut self) -> Result<(), AppError> {
         let w = self.world();
         if w.inventory().count() < content::rules().limits.inventory_capacity {
@@ -404,6 +407,8 @@ impl<S: JournalStore> Pilot<'_, S> {
                 }
                 Some(ItemKind::Curio) => Some(1),
                 Some(k) if k.slot().is_some() && !i.equipped => Some(2),
+                // Last resort: the smallest heal goes first.
+                Some(ItemKind::Consumable { heal }) => Some(3 + u32::from(heal)),
                 _ => None,
             }
         };
@@ -572,17 +577,10 @@ impl<S: JournalStore> Pilot<'_, S> {
             .items()
             .find(|i| i.template == self.world().exit_pass())
             .map(|i| i.id);
-        if let Some(pass) = pass {
-            let at = move |w: &World| match w.item(pass)?.location {
-                ItemLocation::Floor { at } => Some(at),
-                _ => None,
-            };
-            if at(self.world()).is_some() {
-                if let Some(end) = self.go(at, false)? {
-                    return Ok(end);
-                }
-                self.act(PlayerCommand::PickUp)?;
-            }
+        if let Some(pass) = pass
+            && let Some(end) = self.fetch(pass)?
+        {
+            return Ok(end);
         }
         if let Some(boss) = self.world().guarding_boss().map(|b| b.id) {
             let at = move |w: &World| {

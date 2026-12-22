@@ -112,6 +112,19 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
             format!("You drop the {}.", item_name(world, *item))
         }
         DomainEvent::ItemUsed { healed, .. } => format!("You recover {healed} HP."),
+        DomainEvent::ClassChosen { class, kit } => {
+            let name = content::class(class).map_or(class.as_str(), |c| c.name.as_str());
+            let items: Vec<String> = kit
+                .iter()
+                .filter_map(|i| content::item_template(&i.template))
+                .map(|t| t.name.to_lowercase())
+                .collect();
+            if items.is_empty() {
+                format!("You sign on as a {name}.")
+            } else {
+                format!("You sign on as a {name}. Kit: {}.", items.join(", "))
+            }
+        }
         DomainEvent::ItemEquipped { item } => format!("You equip the {}.", item_name(world, *item)),
         DomainEvent::ItemUnequipped { item } => {
             format!("You take off the {}.", item_name(world, *item))

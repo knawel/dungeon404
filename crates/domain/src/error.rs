@@ -51,6 +51,10 @@ pub enum DomainError {
     NotEquippable,
     #[error("you are not wearing that")]
     NotEquipped,
+    #[error("the class is chosen once, before the first move")]
+    ClassLocked,
+    #[error("there is no class called {0}")]
+    UnknownClass(String),
     #[error("you are not standing on the exit")]
     NotOnExit,
     #[error("the checkpoint scanner refuses you: {0}")]

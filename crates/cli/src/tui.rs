@@ -8,7 +8,7 @@ use std::time::Duration;
 use dungeon404_application::{Adjuster, Beat, BeatPolicy, GameSession, NarrativeOutcome};
 use dungeon404_domain::content;
 use dungeon404_domain::{
-    AdjustmentSource, Character, Direction, DomainEvent, PlayerCommand, Pos, Tier, World,
+    AdjustmentSource, Character, Direction, DomainEvent, ItemKind, PlayerCommand, Pos, Tier, World,
 };
 use dungeon404_infrastructure::{BudgetLedger, NarrativeWorker, SqliteJournal};
 use dungeon404_narrative::{NarrativePurpose, ProviderError, ProviderResponse};
@@ -267,6 +267,24 @@ impl App {
 
     fn on_key(&mut self, code: KeyCode) {
         self.status.clear();
+        if needs_class(self.session.world()) {
+            match code {
+                KeyCode::Char('q') => self.quit = true,
+                KeyCode::Char(c @ '1'..='9') => {
+                    let n = c.to_digit(10).and_then(|d| usize::try_from(d).ok());
+                    if let Some(class) = n
+                        .and_then(|n| n.checked_sub(1))
+                        .and_then(|i| content::catalog().classes.get(i))
+                    {
+                        self.execute(PlayerCommand::ChooseClass {
+                            class: class.key.clone(),
+                        });
+                    }
+                }
+                _ => self.status = "Pick a class: 1-4.".into(),
+            }
+            return;
+        }
         if self.intermission.is_some() {
             match code {
                 KeyCode::Char('q') => self.quit = true,
@@ -552,6 +570,8 @@ impl App {
         );
         let help = if !self.status.is_empty() {
             self.status.clone()
+        } else if needs_class(world) {
+            "1-4 pick a class · q quit".to_owned()
         } else if self.intermission.is_some() {
             "Enter starts the floor · q quit".to_owned()
         } else if self.beat.is_some() {
@@ -576,6 +596,9 @@ impl App {
         draw_conversation(frame, map_area, world);
         if world.is_campaign_completed() {
             draw_end_of_demo(frame, world);
+        }
+        if needs_class(world) {
+            draw_class_picker(frame);
         }
         if let Some(i) = &self.intermission {
             let mut lines: Vec<Line<'static>> = i.lines.iter().cloned().map(Line::from).collect();
@@ -742,6 +765,61 @@ fn draw_approval(frame: &mut Frame, budget: &BudgetLedger) {
         Line::from("[n] Not now (the story waits; mechanics continue)"),
     ];
     draw_dialog(frame, "Spending cap", lines);
+}
+
+/// A fresh campaign waits for its class before the first move.
+fn needs_class(world: &World) -> bool {
+    world.player().class.is_none() && world.revision() == dungeon404_domain::WorldRevision::GENESIS
+}
+
+fn draw_class_picker(frame: &mut Frame) {
+    let mut lines = vec![
+        Line::styled(
+            "Welcome, contestant. Who are you tonight?",
+            Style::new().fg(Color::Yellow),
+        ),
+        Line::from(""),
+    ];
+    for (n, c) in (1..).zip(&content::catalog().classes) {
+        let s = c.stats;
+        let kit: Vec<String> = c
+            .kit
+            .iter()
+            .filter_map(|k| content::item_template(k))
+            .map(|t| match t.kind {
+                ItemKind::Weapon { die, attack: 0 } => format!("{} (d{die})", t.name),
+                ItemKind::Weapon { die, attack } => format!("{} (d{die} +{attack})", t.name),
+                ItemKind::Armor { armor } => format!("{} (+{armor} armor)", t.name),
+                ItemKind::Trinket { attack, armor } if attack > 0 => {
+                    format!("{} (+{} attack)", t.name, attack + armor)
+                }
+                ItemKind::Trinket { .. } => format!("{} (+1 armor)", t.name),
+                _ => t.name.clone(),
+            })
+            .collect();
+        lines.push(Line::styled(
+            format!("[{n}] {}: {}", c.name, c.pitch),
+            Style::new().add_modifier(Modifier::BOLD),
+        ));
+        lines.push(Line::from(format!(
+            "HP {}, attack +{}, armor {}, d{}. Kit: {}.",
+            s.max_hp,
+            s.attack_bonus,
+            s.armor,
+            s.damage_die,
+            if kit.is_empty() {
+                "nothing".to_owned()
+            } else {
+                kit.join(", ")
+            }
+        )));
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::styled(
+        "Press a number to sign on. q quits.",
+        Style::new().fg(Color::DarkGray),
+    ));
+    draw_dialog(frame, "Sign-on", lines);
 }
 
 /// The intermission for the floor just entered by `events`: who set it up,

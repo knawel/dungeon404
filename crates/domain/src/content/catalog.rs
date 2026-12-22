@@ -40,6 +40,7 @@ pub struct Sources<'a> {
     pub rules: &'a str,
     pub archetypes: &'a str,
     pub items: &'a str,
+    pub classes: &'a str,
     /// In campaign order; `campaign.toml` must list the same keys.
     pub floors: [FloorSources<'a>; FLOOR_COUNT],
 }
@@ -66,6 +67,7 @@ pub const EMBEDDED: Sources<'static> = Sources {
     rules: include_str!("../../../../content/mechanics/rules.toml"),
     archetypes: include_str!("../../../../content/mechanics/archetypes.toml"),
     items: include_str!("../../../../content/mechanics/items.toml"),
+    classes: include_str!("../../../../content/mechanics/classes.toml"),
     floors: [embedded_floor!("intake"), embedded_floor!("showroom")],
 };
 
@@ -78,6 +80,7 @@ impl<'a> Sources<'a> {
             ("mechanics/rules.toml".to_owned(), self.rules),
             ("mechanics/archetypes.toml".to_owned(), self.archetypes),
             ("mechanics/items.toml".to_owned(), self.items),
+            ("mechanics/classes.toml".to_owned(), self.classes),
         ];
         for f in &self.floors {
             for (name, text) in [
@@ -139,6 +142,27 @@ pub struct Archetype {
     pub species: String,
     #[serde(default)]
     pub appearance: String,
+}
+
+/// A player class (`mechanics/classes.toml`): base statistics and a
+/// starting kit.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClassDef {
+    pub key: String,
+    pub name: String,
+    /// One line for the class picker.
+    pub pitch: String,
+    pub stats: PlayerStats,
+    /// Item templates the contestant starts with.
+    #[serde(default)]
+    pub kit: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClassFile {
+    class: Vec<ClassDef>,
 }
 
 /// Player starting statistics.
@@ -409,6 +433,8 @@ pub struct Catalog {
     pub factions: Vec<FactionDef>,
     pub archetypes: Vec<Archetype>,
     pub items: Vec<ItemTemplate>,
+    /// In picker order.
+    pub classes: Vec<ClassDef>,
     pub rules: Rules,
     /// In campaign order.
     pub floors: Vec<FloorContent>,
@@ -465,6 +491,7 @@ impl Catalog {
                 glyph: d.glyph,
             })
             .collect();
+        let classes = parse::<ClassFile>("mechanics/classes.toml", src.classes)?.class;
         let mut floors = Vec::with_capacity(src.floors.len());
         for f in &src.floors {
             let path = |name: &str| format!("floors/{}/{name}.toml", f.key);
@@ -486,11 +513,16 @@ impl Catalog {
             factions,
             archetypes,
             items,
+            classes,
             rules,
             floors,
         };
         catalog.validate()?;
         Ok(catalog)
+    }
+
+    pub fn class(&self, key: &str) -> Option<&ClassDef> {
+        self.classes.iter().find(|c| c.key == key)
     }
 
     pub fn archetype(&self, key: &str) -> Option<&Archetype> {
@@ -537,6 +569,40 @@ impl Catalog {
             .any(|f| f.def.secrets.iter().any(|s| s.key == key))
     }
 
+    fn validate_classes(&self) -> Result<(), ContentError> {
+        if self.classes.is_empty() {
+            return Err(ContentError::Invalid("no classes".into()));
+        }
+        unique("class", self.classes.iter().map(|c| c.key.as_str()))?;
+        let printable = |t: &str| !t.is_empty() && !t.chars().any(char::is_control);
+        for c in &self.classes {
+            let bad = |why: String| Err(ContentError::Invalid(format!("class {}: {why}", c.key)));
+            let s = &c.stats;
+            if !(12..=30).contains(&s.max_hp)
+                || s.attack_bonus > 5
+                || s.armor > 3
+                || ![4, 6, 8].contains(&s.damage_die)
+            {
+                return bad("stats out of bounds".into());
+            }
+            if !printable(&c.name) || !printable(&c.pitch) || c.pitch.chars().count() > 80 {
+                return bad(
+                    "name and pitch must be printable (pitch at most 80 characters)".into(),
+                );
+            }
+            if c.kit.len() > self.rules.limits.inventory_capacity.saturating_sub(2) {
+                return bad("the kit leaves no room".into());
+            }
+            for key in &c.kit {
+                let t = self.require_item(&format!("class {}", c.key), key)?;
+                if t.quest_target || t.kind == ItemKind::Key {
+                    return bad(format!("{key} is a key or quest item"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), ContentError> {
         unique("faction", self.factions.iter().map(|f| f.key.as_str()))?;
         unique("archetype", self.archetypes.iter().map(|a| a.key.as_str()))?;
@@ -574,6 +640,7 @@ impl Catalog {
                 return bad("gear cannot be a quest target");
             }
         }
+        self.validate_classes()?;
         let p = &self.rules.player;
         if p.max_hp == 0 || p.damage_die == 0 {
             return Err(ContentError::Invalid(
@@ -887,7 +954,7 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 20);
+        assert_eq!(c.items.len(), 23);
         assert_eq!(c.factions.len(), 2);
         assert_eq!(c.floors.len(), FLOOR_COUNT);
         assert_eq!(c.floors[0].def.cast.len(), 5);
@@ -1025,6 +1092,28 @@ mod tests {
             "",
         );
         assert!(is_invalid(&r), "{r:?}");
+    }
+
+    #[test]
+    fn classes_are_checked() {
+        let classes = |from: &str, to: &str| {
+            assert!(EMBEDDED.classes.contains(from), "{from}");
+            with(|s| s.classes = leak(EMBEDDED.classes.replacen(from, to, 1)))
+        };
+        let r = classes("kit = [\"taped_fists\"]", "kit = [\"boxing_gloves\"]");
+        assert!(unknown(&r, "item"), "{r:?}");
+        let r = classes("kit = [\"taped_fists\"]", "kit = [\"checkpoint_pass\"]");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = classes(
+            "max_hp = 22, attack_bonus = 2",
+            "max_hp = 99, attack_bonus = 2",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = classes("key = \"medic\"", "key = \"fixer\"");
+        assert!(
+            matches!(r, Err(ContentError::Duplicate { kind: "class", .. })),
+            "{r:?}"
+        );
     }
 
     #[test]

@@ -133,3 +133,23 @@ key = "lucky_lanyard"
 name = "Lucky lanyard"
 kind = { trinket = { attack = 1 } }
 glyph = "\""
+
+# Class kits (classes.toml).
+
+[[item]]
+key = "taped_fists"
+name = "Taped fists"
+kind = { weapon = { die = 8 } }
+glyph = ")"
+
+[[item]]
+key = "multitool"
+name = "Multitool"
+kind = { weapon = { die = 6, attack = 1 } }
+glyph = ")"
+
+[[item]]
+key = "counterfeit_badge"
+name = "Counterfeit staff badge"
+kind = { trinket = { armor = 1 } }
+glyph = "\""

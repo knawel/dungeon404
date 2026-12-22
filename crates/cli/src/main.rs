@@ -23,7 +23,7 @@ Dungeon404 (milestone M3: two authored floors that adapt between floors)
 USAGE:
     dungeon404 [play] [--db PATH] [--seed N] [--new] [--config PATH]
     dungeon404 replay [--db PATH]
-    dungeon404 demo [--seed N]
+    dungeon404 demo [--seed N] [--class KEY]
     dungeon404 help
 
 COMMANDS:
@@ -38,6 +38,8 @@ OPTIONS:
     --seed N        Campaign seed for a new campaign (default: random). The seed
                     reproduces the map and mechanics, not AI-written story;
                     the journal is what reproduces a story.
+    --class KEY     demo only: brawler, fixer, grifter or medic (default:
+                    brawler). In play the class is picked on screen.
     --config PATH   Settings file (default: config.toml if present; see
                     config.example.toml)
 
@@ -71,6 +73,7 @@ struct Args {
     seed: Option<u64>,
     new: bool,
     config: Option<PathBuf>,
+    class: Option<String>,
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -80,6 +83,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         seed: None,
         new: false,
         config: None,
+        class: None,
     };
     let mut first = true;
     while let Some(arg) = args.next() {
@@ -94,6 +98,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 parsed.seed = Some(v.parse().map_err(|_| format!("invalid seed {v:?}"))?);
             }
             "--new" => parsed.new = true,
+            "--class" => parsed.class = Some(args.next().ok_or("--class needs a key")?),
             "--config" => parsed.config = Some(args.next().ok_or("--config needs a path")?.into()),
             other => return Err(format!("unknown argument {other:?}")),
         }
@@ -128,7 +133,7 @@ fn main() -> ExitCode {
             init_logging(None);
             replay(&args)
         }
-        Mode::Demo => demo(args.seed.unwrap_or(404)),
+        Mode::Demo => demo(args.seed.unwrap_or(404), args.class.as_deref()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -267,9 +272,18 @@ fn replay(args: &Args) -> Result<(), BoxError> {
     Ok(())
 }
 
-fn demo(seed: u64) -> Result<(), BoxError> {
+fn demo(seed: u64, class: Option<&str>) -> Result<(), BoxError> {
     let mut s = GameSession::new_campaign(SqliteJournal::in_memory()?, seed)?;
-    println!("Dungeon404 demo, seed {seed}, provider: mock");
+    let class = class.unwrap_or("brawler");
+    println!("Dungeon404 demo, seed {seed}, class {class}, provider: mock");
+    let signed = s.execute_player(dungeon404_domain::PlayerCommand::ChooseClass {
+        class: class.to_owned(),
+    })?;
+    for line in
+        dungeon404_application::presentation::describe_all(s.world(), &signed.committed.events)
+    {
+        println!("  {line}");
+    }
     // Floor transitions go through the mock's (labelled) adjustment, the
     // same validate-and-commit path a real model's would take.
     use dungeon404_application::autopilot::{self, Persona, Transition};
@@ -316,6 +330,7 @@ mod tests {
 
     #[test]
     fn demo_runs_headless() {
-        demo(404).expect("demo");
+        demo(404, None).expect("demo");
+        assert!(demo(404, Some("wizard")).is_err());
     }
 }

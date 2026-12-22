@@ -10,7 +10,7 @@ mod knobs;
 mod rules;
 
 pub use catalog::{
-    Archetype, BossDef, BossModifier, CastDef, Catalog, ClueDef, ContentError, EMBEDDED,
+    Archetype, BossDef, BossModifier, CastDef, Catalog, ClassDef, ClueDef, ContentError, EMBEDDED,
     EMBEDDED_MANIFEST, FLOOR_COUNT, FactionDef, FloorContent, FloorDef, FloorSources, LayoutDef,
     Limits, PlayerStats, QuestDef, ReturningDef, Rules, SecretDef, Sources, catalog, manifest,
 };
@@ -25,10 +25,14 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "campaign-m4.1";
+pub const CONTENT_VERSION: &str = "campaign-m4.2";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)
+}
+
+pub fn class(key: &str) -> Option<&'static ClassDef> {
+    catalog().class(key)
 }
 
 pub fn item_template(key: &str) -> Option<&'static ItemTemplate> {

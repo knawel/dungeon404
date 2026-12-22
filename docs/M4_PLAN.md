@@ -31,7 +31,46 @@ Gate (PLAN.md): equipment, four provisional classes, skills, status effects, neg
   - **Tests:**
     - `domain/tests/equipment.rs`: derived stats, only carried gear can be worn, dropping and giving take gear off, gear carries over and is replaced in its slot;
     - the catalog test `gear_is_bounded`.
+- Slice 2: done (all four checks green, 152 tests plus 2 ignored paid tests). Classes:
+  - **Content:** `content/mechanics/classes.toml` has four provisional classes, each with base stats, a pitch line and a starting kit:
 
+    | Class | HP | Attack | Armor | Kit |
+    |---|---|---|---|---|
+    | Brawler | 22 | +2 | 1 | taped fists (d8) |
+    | Fixer | 20 | +3 | 1 | multitool (d6 +1), ration bar |
+    | Grifter | 18 | +4 | 0 | counterfeit staff badge (+1 armor), ration bar |
+    | Medic | 22 | +2 | 1 | two first-aid kits, ration bar |
+
+    Validation checks unique keys, bounded stats, a printable pitch of at most 80 characters, and that kit items exist, are not keys or quest items, and leave room in the inventory. Signature skills come with slice 3.
+  - **Domain:**
+    - `PlayerCommand::ChooseClass { class }` is valid only before the first move on floor 1, and only once. It takes no game time.
+    - `ClassChosen { class, kit }` sets the base stats, fills HP, and adds the kit to the inventory, wearing the first piece of gear for each slot.
+    - The choice is a journaled command, so replay needs no change to the database schema.
+    - A campaign that never chooses plays with the `rules.toml` base stats; older tests and tools keep working. `Player::class` records the choice.
+  - **TUI:** a new campaign opens on a sign-on screen (1–4) listing each class's stats and kit, with what each kit item adds. The log line reads "You sign on as a Grifter. Kit: …".
+  - **`demo --class KEY`:** the default is brawler, and the class is chosen before the autopilot runs.
+  - **Autopilot:**
+    - `fetch` loops until the target itself is carried. `PickUp` takes the first item on a cell, and a full brawler once walked to the exit holding the wrong item from the pass's cell.
+    - The pass uses `fetch`.
+    - `make_room` may drop the smallest heal as a last resort.
+  - **Balance** over seeds 1–200 with the fallback rules, finishers per class (loyal / whistleblower), target band 70–90%:
+
+    | Class | Finish (loyal / whistleblower) |
+    |---|---|
+    | Brawler | 177 / 167 |
+    | Fixer | 176 / 168 |
+    | Grifter | 152 / 140 |
+    | Medic | 180 / 167 |
+    | Classless | 168 / 149 |
+
+    - The first cut was out of band: Brawler at 24 HP and +3 finished 191 / 188; Medic at 20 HP finished 160 / 148.
+    - **The whistleblower's extra deaths on floor 2 are not the mascot.** Both personas meet the same modifiers (87 armored, 96 plain, classless). Whistleblowers die more against both (21 vs 9 armored, 13 vs 6 plain). The most likely cause is the first-aid kit that a grateful Prisk gives on the loyal route only. That is a consequence of the floor-1 choice, and is kept.
+  - **Versions:** `CONTENT_VERSION = campaign-m4.2`. `RULESET_VERSION` stays 5 (unreleased within M4), and the fixture was regenerated (classless).
+  - **Tests:**
+    - `domain/tests/classes.rs`: stats and kit for every class, worn kit gear, derived stats, one choice before anything else, kit IDs;
+    - the catalog test `classes_are_checked`;
+    - `every_class_gets_through` (ten seeds per class, replayed);
+    - `demo` refuses an unknown class.
 ## Slice 1: equipment
 - Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.
 - Commands `Equip` and `Unequip`. A player's stats are derived: base stats plus class plus gear. Bump `RULESET_VERSION` and regenerate the replay fixture.

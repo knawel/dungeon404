@@ -104,6 +104,11 @@ pub enum DomainEvent {
         quest: Quest,
         item: Item,
     },
+    /// The contestant's class, with its starting kit (already carried).
+    ClassChosen {
+        class: String,
+        kit: Vec<Item>,
+    },
     QuestCompleted {
         quest: QuestId,
     },
@@ -211,6 +216,7 @@ impl DomainEvent {
             Self::ItemGiven { .. } => "item_given",
             Self::XpGained { .. } => "xp_gained",
             Self::QuestOffered { .. } => "quest_offered",
+            Self::ClassChosen { .. } => "class_chosen",
             Self::QuestCompleted { .. } => "quest_completed",
             Self::FloorCompleted => "floor_completed",
             Self::CluePlaced { .. } => "clue_placed",

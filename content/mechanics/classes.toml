@@ -1,0 +1,36 @@
+# Player classes (provisional, M4). A contestant picks one before the first
+# move. `stats` replace the base statistics in rules.toml; `kit` items start
+# in the inventory, and the first piece of gear for each slot is worn.
+# Signature skills arrive with M4 slice 3.
+#
+# Kit items must exist, may not be keys or quest targets, and must fit the
+# inventory. Statistics are bounded: max_hp 12..30, attack_bonus 0..5,
+# armor 0..3, damage_die 4|6|8.
+
+[[class]]
+key = "brawler"
+name = "Brawler"
+pitch = "Former mascot wrangler. Takes a hit, gives two back."
+stats = { max_hp = 22, attack_bonus = 2, armor = 1, damage_die = 6 }
+kit = ["taped_fists"]
+
+[[class]]
+key = "fixer"
+name = "Fixer"
+pitch = "Contract technician. Knows which panel to kick."
+stats = { max_hp = 20, attack_bonus = 3, armor = 1, damage_die = 6 }
+kit = ["multitool", "ration_bar"]
+
+[[class]]
+key = "grifter"
+name = "Grifter"
+pitch = "Audience plant gone rogue. Quick hands, quicker excuses."
+stats = { max_hp = 18, attack_bonus = 4, armor = 0, damage_die = 6 }
+kit = ["counterfeit_badge", "ration_bar"]
+
+[[class]]
+key = "medic"
+name = "Medic"
+pitch = "Studio first-aider. Patches everyone, including the competition."
+stats = { max_hp = 22, attack_bonus = 2, armor = 1, damage_die = 6 }
+kit = ["first_aid_kit", "first_aid_kit", "ration_bar"]

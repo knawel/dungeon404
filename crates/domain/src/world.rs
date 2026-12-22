@@ -50,6 +50,10 @@ pub struct Player {
     pub armor: u8,
     pub damage_die: u8,
     pub xp: u32,
+    /// Content key of the chosen class; `None` plays with the base
+    /// statistics of `rules.toml`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
 }
 
 impl Player {
@@ -242,6 +246,7 @@ impl World {
                 armor: content::rules().player.armor,
                 damage_die: content::rules().player.damage_die,
                 xp: 0,
+                class: None,
             },
             characters: BTreeMap::new(),
             factions,
@@ -676,6 +681,23 @@ impl World {
                 self.item_mut(*item)?.location = ItemLocation::Floor { at: *at };
             }
             DomainEvent::ItemEquipped { item } => self.item_mut(*item)?.equipped = true,
+            DomainEvent::ClassChosen { class, kit } => {
+                let def = content::class(class)
+                    .ok_or_else(|| DomainError::Corrupt(format!("unknown class {class}")))?;
+                let s = def.stats;
+                let p = &mut self.player;
+                p.class = Some(class.clone());
+                p.max_hp = s.max_hp;
+                p.hp = s.max_hp;
+                p.attack_bonus = s.attack_bonus;
+                p.armor = s.armor;
+                p.damage_die = s.damage_die;
+                for item in kit {
+                    if self.items.insert(item.id, item.clone()).is_some() {
+                        return Err(DomainError::Corrupt("duplicate kit item".into()));
+                    }
+                }
+            }
             DomainEvent::ItemUnequipped { item } => self.item_mut(*item)?.equipped = false,
             DomainEvent::ItemUsed { item, healed } => {
                 self.items.remove(item);
@@ -895,11 +917,14 @@ impl Tx<'_> {
         match command {
             PlayerCommand::Choose { option } => return self.choose(*option),
             PlayerCommand::Leave => return self.leave(),
+            PlayerCommand::ChooseClass { class } => return self.choose_class(class),
             _ if self.world.conversation.is_some() => return Err(DomainError::InConversation),
             _ => {}
         }
         match command {
-            PlayerCommand::Choose { .. } | PlayerCommand::Leave => {}
+            PlayerCommand::Choose { .. }
+            | PlayerCommand::Leave
+            | PlayerCommand::ChooseClass { .. } => {}
             PlayerCommand::Move { dir } => self.player_move(*dir)?,
             PlayerCommand::Wait => self.emit(DomainEvent::PlayerWaited)?,
             PlayerCommand::Talk { target } => self.talk(*target)?,
@@ -997,6 +1022,37 @@ impl Tx<'_> {
         let p = &self.world.player;
         let healed = heal.min(p.max_hp.saturating_sub(p.hp));
         self.emit(DomainEvent::ItemUsed { item, healed })
+    }
+
+    /// Pick a class before anything else has happened: it sets the base
+    /// statistics and hands over the kit (the first piece of gear for each
+    /// slot is worn). Takes no game time.
+    fn choose_class(&mut self, key: &str) -> Result<(), DomainError> {
+        let w = &self.world;
+        if w.player.class.is_some() || w.turn != Turn::default() || w.floor != 0 {
+            return Err(DomainError::ClassLocked);
+        }
+        let class = content::class(key).ok_or_else(|| DomainError::UnknownClass(key.to_owned()))?;
+        let mut next = w.next_item_id()?.get();
+        let mut worn = BTreeSet::new();
+        let mut kit = Vec::with_capacity(class.kit.len());
+        for template in &class.kit {
+            let slot = content::item_template(template).and_then(|t| t.kind.slot());
+            kit.push(Item {
+                id: ItemId::new(next),
+                template: template.clone(),
+                location: ItemLocation::Player,
+                inscription: None,
+                equipped: slot.is_some_and(|s| worn.insert(s)),
+            });
+            next = next
+                .checked_add(1)
+                .ok_or(DomainError::Overflow("item id"))?;
+        }
+        self.emit(DomainEvent::ClassChosen {
+            class: key.to_owned(),
+            kit,
+        })
     }
 
     fn equip(&mut self, item: ItemId) -> Result<(), DomainError> {

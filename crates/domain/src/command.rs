@@ -27,6 +27,11 @@ pub enum PlayerCommand {
     Use {
         item: ItemId,
     },
+    /// Pick the contestant's class (`classes.toml`). Only before the first
+    /// move of the campaign; takes no game time.
+    ChooseClass {
+        class: String,
+    },
     /// Wear a carried piece of gear, taking off whatever is in its slot.
     Equip {
         item: ItemId,
