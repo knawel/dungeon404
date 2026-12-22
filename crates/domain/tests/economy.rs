@@ -30,11 +30,9 @@ fn at_the_stand(credits: u32) -> World {
 }
 
 fn offer(item: &str) -> (u8, u32) {
-    let shop = content::floor(1)
-        .and_then(|f| f.def.shop.as_ref())
-        .expect("shop");
+    let floor = content::floor(1).expect("floor 2");
     (0u8..)
-        .zip(&shop.offers)
+        .zip(floor.shop_offers(&KnobSet::defaults()))
         .find(|(_, o)| o.item == item)
         .map(|(n, o)| (n, o.price))
         .expect("offer")
@@ -109,28 +107,32 @@ fn the_shop_sells_one_of_each_until_the_first_turn() {
 
 #[test]
 fn the_shown_odds_are_the_rolled_odds() {
-    let b = content::floor(1)
-        .and_then(|f| f.def.loot_box.as_ref())
-        .expect("box");
-    for e in &b.entries {
-        let faces = (1..=100u8).filter(|r| b.prize(*r) == Some(e)).count();
-        assert_eq!(faces, usize::from(e.chance));
+    let floor = content::floor(1).expect("floor 2");
+    for bias in ["none", "medical", "souvenirs", "backstage"] {
+        let mut knobs = KnobSet::defaults();
+        knobs.set("loot_table", bias);
+        let table = floor.loot_table(&knobs);
+        assert_eq!(floor.loot_bias(&knobs).is_some(), bias != "none");
+        for e in table {
+            let faces = (1..=100u8)
+                .filter(|r| content::LootEntry::pick(table, *r) == Some(e))
+                .count();
+            assert_eq!(faces, usize::from(e.chance));
+        }
     }
 }
 
 #[test]
 fn the_loot_box_opens_once_and_deterministically() {
     let w = at_the_stand(0);
+    let w_table = w.loot_table();
     let (mut a, mut b) = (w.clone(), w);
     let c = act(&mut a, PlayerCommand::OpenLootBox).expect("open");
     assert_eq!(act(&mut b, PlayerCommand::OpenLootBox).expect("open"), c);
     let Some(DomainEvent::LootBoxOpened { roll, item }) = c.events.first() else {
         panic!("{:?}", c.events)
     };
-    let prize = content::floor(1)
-        .and_then(|f| f.def.loot_box.as_ref())
-        .and_then(|b| b.prize(*roll))
-        .expect("prize");
+    let prize = content::LootEntry::pick(w_table, *roll).expect("prize");
     assert_eq!(item.as_ref().map(|i| &i.template), prize.item.as_ref());
     assert_eq!(a.player().credits, prize.credits);
     assert_eq!(
@@ -169,4 +171,53 @@ fn full_pockets_refuse_a_purchase_but_never_lose_a_prize() {
         }
     }
     panic!("the box only ever gave credits");
+}
+
+#[test]
+fn knobs_pick_the_featured_offer_and_the_loot_table() {
+    let mut w = kept_prisks_secret();
+    let mut knobs = KnobSet::defaults();
+    knobs
+        .set("featured_offer", "encore_pin")
+        .set("loot_table", "medical");
+    w.execute(&Command::EnterFloor(FloorEntry {
+        floor: "showroom".into(),
+        knobs,
+        source: AdjustmentSource::Defaults,
+        recap: None,
+    }))
+    .expect("enter floor 2");
+    let offers = w.shop_offers();
+    assert_eq!(offers.last().map(|o| o.item.as_str()), Some("encore_pin"));
+    assert!(offers.iter().all(|o| o.item != "autographed_bat"));
+    assert!(
+        w.loot_table()
+            .iter()
+            .any(|e| e.item.as_deref() == Some("field_surgery_kit"))
+    );
+}
+
+#[test]
+fn a_knob_set_can_exceed_the_showrooms_budget() {
+    let floor = content::floor(1).expect("floor 2");
+    let mut knobs = KnobSet::defaults();
+    knobs.set("loot_table", "backstage");
+    assert_eq!(knobs.check(floor), Ok(()), "backstage alone fits");
+    knobs.set("sponsor_care", "first_aid_kit");
+    let mut w = kept_prisks_secret();
+    let before = w.state_hash().expect("hash");
+    let r = w.execute(&Command::EnterFloor(FloorEntry {
+        floor: "showroom".into(),
+        knobs: knobs.clone(),
+        source: AdjustmentSource::Defaults,
+        recap: None,
+    }));
+    assert!(
+        matches!(&r, Err(DomainError::InvalidKnobs(m)) if m.contains("budget")),
+        "{r:?}"
+    );
+    assert_eq!(w.state_hash().expect("hash"), before);
+    // A cheaper featured offer makes room for it.
+    knobs.set("featured_offer", "field_surgery_kit");
+    assert_eq!(knobs.check(floor), Ok(()));
 }

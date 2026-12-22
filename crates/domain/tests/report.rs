@@ -1,6 +1,6 @@
 //! M3 slice 3: the floor report, a pure function of the world.
 
-use dungeon404_domain::content::KnobSet;
+use dungeon404_domain::content::{self, KnobSet};
 use dungeon404_domain::report::{CharacterReport, CharacterState, FloorReport, HabitTag};
 use dungeon404_domain::*;
 
@@ -129,4 +129,76 @@ fn the_next_floor_reports_afresh_but_remembers_everyone() {
             .iter()
             .any(|c| c.key == "supervisor" && c.state == CharacterState::Dead)
     );
+}
+
+#[test]
+fn the_report_covers_the_build_and_what_leaving_pays() {
+    let mut w = common::campaign(4);
+    w.execute(&Command::Player(PlayerCommand::ChooseClass {
+        class: "fixer".into(),
+    }))
+    .expect("class");
+    w.execute(&Command::Player(PlayerCommand::UseSkill { target: None }))
+        .expect("overclock");
+    let r = w.floor_report();
+    assert_eq!(r.version, 2);
+    assert_eq!(r.player.class.as_deref(), Some("fixer"));
+    let tool = r
+        .inventory
+        .iter()
+        .find(|i| i.template == "multitool")
+        .expect("kit");
+    assert_eq!(tool.worn, Some(Slot::Weapon));
+    assert_eq!(r.habits.skills_used, 1);
+    assert!(
+        r.habits.statuses_suffered.is_empty(),
+        "buffs are not suffered"
+    );
+    assert!(!r.boss.stood_down);
+
+    // On leaving, what was due has been paid: the report says the same.
+    let done = kept_prisks_secret();
+    let r = done.floor_report();
+    assert!(r.achievements.contains(&"discretion_advised".to_owned()));
+    assert_eq!(r.player.credits, done.player().credits);
+}
+
+#[test]
+fn fallback_rules_favour_the_build() {
+    let next = content::floor(1).expect("floor 2");
+    let mut r = kept_prisks_secret().floor_report();
+    let pick = |r: &FloorReport, knob: &str| {
+        let a = next.fallback(r);
+        next.knob_value(&a.knobs, knob).map(str::to_owned)
+    };
+    let armored = |r: &mut FloorReport| {
+        r.inventory.push(dungeon404_domain::report::ItemReport {
+            template: "padded_cardigan".into(),
+            kind: "armor".into(),
+            worn: Some(Slot::Armor),
+        });
+    };
+    r.inventory.clear();
+    r.tags.clear();
+    r.achievements.clear();
+    for (class, offer) in [
+        (Some("grifter"), "encore_pin"),
+        (Some("medic"), "field_surgery_kit"),
+        (Some("brawler"), "autographed_bat"),
+        (None, "autographed_bat"),
+    ] {
+        let mut r = r.clone();
+        r.player.class = class.map(str::to_owned);
+        assert_eq!(
+            pick(&r, "featured_offer").as_deref(),
+            Some("prop_breastplate")
+        );
+        armored(&mut r);
+        assert_eq!(pick(&r, "featured_offer").as_deref(), Some(offer));
+    }
+    assert_eq!(pick(&r, "loot_table").as_deref(), Some("none"));
+    r.achievements.push("small_talk".into());
+    assert_eq!(pick(&r, "loot_table").as_deref(), Some("souvenirs"));
+    r.tags.push(HabitTag::Battered);
+    assert_eq!(pick(&r, "loot_table").as_deref(), Some("medical"));
 }

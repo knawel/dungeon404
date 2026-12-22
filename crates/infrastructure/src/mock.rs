@@ -10,7 +10,7 @@ use dungeon404_narrative::{
 };
 use serde_json::{Value, json};
 
-pub const MOCK_MODEL: &str = "mock-v2";
+pub const MOCK_MODEL: &str = "mock-v3";
 
 /// Deterministic stand-in for the model. Its output must pass the same
 /// parser and validator as a real model's, and everything it writes is

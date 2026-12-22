@@ -181,6 +181,27 @@ value = 30
 glyph = ")"
 
 [[item]]
+key = "prop_breastplate"
+name = "Prop breastplate"
+kind = { armor = { armor = 2 } }
+value = 30
+glyph = "["
+
+[[item]]
+key = "encore_pin"
+name = "Encore pin"
+kind = { trinket = { attack = 1 } }
+value = 15
+glyph = "\""
+
+[[item]]
+key = "field_surgery_kit"
+name = "Field surgery kit"
+kind = { consumable = { heal = 12 } }
+value = 14
+glyph = "!"
+
+[[item]]
 key = "stunt_pads"
 name = "Stunt pads"
 kind = { trinket = { armor = 1 } }

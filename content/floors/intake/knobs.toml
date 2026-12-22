@@ -13,6 +13,9 @@
 #   text_slot     node, max_chars; the default is the node's authored line
 #   item          options are item templates, used by `give_knob_item`
 #   boss_modifier options "none" plus the boss's authored [[boss.modifier]]
+#   sponsor_offer options from the floor's [[shop.featured]]
+#   loot_bias     options "none" plus the floor's [[loot_box.bias]]
+# `item`, `sponsor_offer` and `loot_bias` count against the floor's reward_budget.
 # Main-quest givers, the exit and the boss's presence are not knobs.
 
 [[knob]]

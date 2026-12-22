@@ -184,12 +184,25 @@ item = "glimmer_cola"
 price = 10
 
 [[shop.offer]]
+item = "stunt_pads"
+price = 30
+
+# One of these is on sale too, picked by the `featured_offer` knob.
+[[shop.featured]]
 item = "autographed_bat"
 price = 45
 
-[[shop.offer]]
-item = "stunt_pads"
-price = 30
+[[shop.featured]]
+item = "prop_breastplate"
+price = 45
+
+[[shop.featured]]
+item = "encore_pin"
+price = 25
+
+[[shop.featured]]
+item = "field_surgery_kit"
+price = 20
 
 [loot_box]
 name = "Contractual Gratitude Box"
@@ -218,3 +231,65 @@ item = "foam_finger"
 [[loot_box.entry]]
 chance = 3
 item = "lucky_lanyard"
+
+# Tables the `loot_bias` knob may pick instead of the one above.
+
+[[loot_box.bias]]
+key = "medical"
+description = "Packed by the first-aid tent. Someone up there watched you bleed."
+
+[[loot_box.bias.entry]]
+chance = 40
+item = "glimmer_cola"
+
+[[loot_box.bias.entry]]
+chance = 30
+item = "first_aid_kit"
+
+[[loot_box.bias.entry]]
+chance = 10
+item = "field_surgery_kit"
+
+[[loot_box.bias.entry]]
+chance = 20
+credits = 10
+
+[[loot_box.bias]]
+key = "souvenirs"
+description = "Packed by the gift shop, for a contestant people talk to."
+
+[[loot_box.bias.entry]]
+chance = 40
+item = "foam_finger"
+
+[[loot_box.bias.entry]]
+chance = 35
+item = "ration_bar"
+
+[[loot_box.bias.entry]]
+chance = 20
+credits = 15
+
+[[loot_box.bias.entry]]
+chance = 5
+item = "lucky_lanyard"
+
+[[loot_box.bias]]
+key = "backstage"
+description = "Packed backstage, from whatever the last contestant left behind."
+
+[[loot_box.bias.entry]]
+chance = 40
+item = "ration_bar"
+
+[[loot_box.bias.entry]]
+chance = 35
+credits = 10
+
+[[loot_box.bias.entry]]
+chance = 15
+item = "stunt_pads"
+
+[[loot_box.bias.entry]]
+chance = 10
+item = "prop_breastplate"

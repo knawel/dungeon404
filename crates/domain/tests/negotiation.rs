@@ -200,6 +200,8 @@ fn the_mascot_can_be_talked_down() {
                 assert!(m.mechanics.statuses.is_empty());
                 assert!(w.guarding_boss().is_none(), "no longer guards the exit");
                 assert!(w.has_flag("fizzwick_on_break"));
+                let boss = w.floor_report().boss;
+                assert!(boss.stood_down && !boss.defeated);
                 assert!(w.conversation().is_none());
                 // It only says it is on break now.
                 act(&mut w, PlayerCommand::Talk { target: mascot }).expect("talk");

@@ -21,6 +21,9 @@
 #   tag / not_tag = brawler | avoider | sociable | loner | collector |
 #                   battered | snoop | completionist
 #   carries = "item template"
+#   class = "class"
+#   wearing / not_wearing = weapon | armor | trinket
+#   achievement = "achievement"
 
 [[knob]]
 key = "host_disposition"
@@ -101,6 +104,18 @@ kind = "boss_modifier"
 options = ["none", "armored", "hyped"]
 default = "none"
 
+[[knob]]
+key = "featured_offer"
+kind = "sponsor_offer"
+options = ["autographed_bat", "prop_breastplate", "encore_pin", "field_surgery_kit"]
+default = "autographed_bat"
+
+[[knob]]
+key = "loot_table"
+kind = "loot_bias"
+options = ["none", "medical", "souvenirs", "backstage"]
+default = "none"
+
 # ---------------------------------------------------------------- rules ---
 
 # Reported at Intake: Prisk is demoted to the depot and not pleased; Pike
@@ -175,3 +190,33 @@ set = { mascot_modifier = "armored" }
 key = "season_draw"
 when = [{ flag = "prisk_exposed" }, { flag = "prisk_reported" }]
 set = { mascot_modifier = "hyped" }
+
+# The sponsor stand reads the build, always to add to it. A grifter's cheap
+# shots want accuracy; a medic trades in medicine; whoever still walks
+# around in a shirt is sold something to put over it.
+[[rule]]
+key = "offer_accuracy"
+when = [{ class = "grifter" }]
+set = { featured_offer = "encore_pin" }
+
+[[rule]]
+key = "offer_medicine"
+when = [{ class = "medic" }]
+set = { featured_offer = "field_surgery_kit" }
+
+[[rule]]
+key = "offer_armor"
+when = [{ not_wearing = "armor" }]
+set = { featured_offer = "prop_breastplate" }
+
+# Loot: souvenirs for the season's conversationalist, medicine for the
+# battered (which matters more, so it comes last).
+[[rule]]
+key = "loot_souvenirs"
+when = [{ achievement = "small_talk" }]
+set = { loot_table = "souvenirs" }
+
+[[rule]]
+key = "loot_medical"
+when = [{ tag = "battered" }]
+set = { loot_table = "medical" }

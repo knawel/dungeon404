@@ -15,6 +15,7 @@ use serde::Deserialize;
 use super::catalog::{Catalog, ContentError, FloorContent};
 use super::dialogue::StoryKeys;
 use super::knobs::{KnobDef, KnobSet};
+use crate::item::Slot;
 use crate::quest::QuestStatus;
 use crate::report::{CharacterState, FloorReport, HabitTag};
 
@@ -61,6 +62,13 @@ pub enum ReportCondition {
     NotTag(HabitTag),
     /// Carries an item of this template.
     Carries(String),
+    /// Signed on as this class.
+    Class(String),
+    /// Wears something in this slot.
+    Wearing(Slot),
+    NotWearing(Slot),
+    /// Earned this achievement (on any floor).
+    Achievement(String),
 }
 
 impl ReportCondition {
@@ -71,6 +79,7 @@ impl ReportCondition {
         let remembers =
             |c: &str, m: &str| who(c).is_some_and(|c| c.memories.iter().any(|x| x == m));
         let state = |c: &str, s: CharacterState| who(c).is_some_and(|c| c.state == s);
+        let wears = |s: Slot| r.inventory.iter().any(|i| i.worn == Some(s));
         match self {
             Self::Flag(f) => r.flags.contains(f),
             Self::NotFlag(f) => !r.flags.contains(f),
@@ -94,6 +103,10 @@ impl ReportCondition {
             Self::NotKnows(s) => !knows(s),
             Self::Tag(t) => r.tags.contains(t),
             Self::NotTag(t) => !r.tags.contains(t),
+            Self::Class(c) => r.player.class.as_deref() == Some(c),
+            Self::Wearing(s) => wears(*s),
+            Self::NotWearing(s) => !wears(*s),
+            Self::Achievement(a) => r.achievements.contains(a),
             Self::Carries(t) => r.inventory.iter().any(|i| &i.template == t),
         }
     }
@@ -237,7 +250,23 @@ impl Catalog {
                     return Err(unknown("item", t));
                 }
             }
-            ReportCondition::Tag(_) | ReportCondition::NotTag(_) => {}
+            ReportCondition::Class(k) => {
+                if self.class(k).is_none() {
+                    return Err(unknown("class", k));
+                }
+            }
+            ReportCondition::Achievement(k) => {
+                let known = self
+                    .upto(finished)
+                    .any(|f| f.def.achievements.iter().any(|a| &a.key == k));
+                if !known {
+                    return Err(unknown("achievement", k));
+                }
+            }
+            ReportCondition::Tag(_)
+            | ReportCondition::NotTag(_)
+            | ReportCondition::Wearing(_)
+            | ReportCondition::NotWearing(_) => {}
         }
         Ok(())
     }

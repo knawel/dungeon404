@@ -194,6 +194,16 @@ Gate (PLAN.md): equipment, four provisional classes, skills, status effects, neg
   - **Report:** unchanged. Credits and achievements join it in slice 6 (REPORT_VERSION 2).
   - **Versions:** `RULESET_VERSION = 8`, `CONTENT_VERSION = campaign-m4.5`, and the fixture was regenerated.
   - **Tests:** `domain/tests/economy.rs` (5), catalog `the_economy_is_checked` and `a_knob_set_over_the_reward_budget_is_refused`, a TUI render test of the stand, and a check over the 40 autopilot seeds that what each floor paid fits its budget.
+- Slice 6: done (all four checks green, 182 tests plus 2 ignored paid tests). Build-aware knobs, report v2 and prompt set v3:
+  - **Knob kinds:** `sponsor_offer` picks one of `[[shop.featured]]`, sold last at the stand and marked "picked for you". `loot_bias` picks `none` or one of `[[loot_box.bias]]`, each a complete table with a line saying why. Both count against the reward budget per option.
+  - **Showroom:** the autographed bat moved to the featured list, next to three new items: the prop breastplate (+2 armor), the encore pin (+1 attack) and the field surgery kit (heals 12). Loot biases: medical, souvenirs and backstage (no rule picks backstage; it is there for the model).
+  - **Fallback rules** (5 new, 17 in total): the grifter is offered accuracy, the medic medicine, anyone without armor a breastplate; `small_talk` earns souvenirs, `battered` medicine.
+  - **Report v2:** class, worn gear, skill uses, harmful statuses suffered, credits, achievements and `boss.stood_down`. `damage_taken` now counts skill and bleeding damage. Achievements due on leaving are listed from the start, so `Descend` does not make a prefetch stale.
+  - **Rule conditions:** `class`, `wearing`, `not_wearing` and `achievement` (not allowed inside an achievement).
+  - **Model side:** prompt set v3 and schema version 3. The context gains the class, item effects, loot tables, and the budget's cap, fixed part and points per option.
+  - **Versions:** `RULESET_VERSION = 9`, `CONTENT_VERSION = campaign-m4.6`, `REPORT_VERSION = 2`; fixture and manifests regenerated.
+  - **Balance** (1000 seeds) and findings: docs/M4_REPORT.md. Decisions: ADR 0008.
+  - **Not run:** the paid live test (waits for a go-ahead) and a manual TUI run.
 
 ## Slice 1: equipment
 - Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.

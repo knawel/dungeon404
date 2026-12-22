@@ -536,10 +536,8 @@ impl<S: JournalStore> Pilot<'_, S> {
                 break;
             }
             let Some(stand) = w.intermission() else { break };
-            let best = def
-                .shop
-                .iter()
-                .flat_map(|s| (0u8..).zip(&s.offers))
+            let best = (0u8..)
+                .zip(w.shop_offers())
                 .filter(|(n, o)| !stand.sold.contains(n) && o.price <= w.player().credits)
                 .filter_map(|(n, o)| {
                     let rank = match content::item_template(&o.item)?.kind {

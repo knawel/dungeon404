@@ -42,8 +42,12 @@ pub fn sponsor_stand(world: &World) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(shop) = &def.shop {
         lines.push(format!("{}: {}", shop.name, shop.pitch));
-        for (n, o) in (0u8..).zip(&shop.offers) {
-            let label = item_label(&o.item);
+        let featured = world.floor_content().featured_offer(world.knobs());
+        for (n, o) in (0u8..).zip(world.shop_offers()) {
+            let mut label = item_label(&o.item);
+            if featured == Some(o) {
+                label.push_str(", picked for you");
+            }
             lines.push(if stand.sold.contains(&n) {
                 format!("[{}] {label}: sold out", n + 1)
             } else {
@@ -57,8 +61,11 @@ pub fn sponsor_stand(world: &World) -> Vec<String> {
             lines.push(format!("{}: opened.", b.name));
         } else {
             lines.push(format!("[o] {}: {}", b.name, b.pitch));
-            let odds: Vec<String> = b
-                .entries
+            if let Some(bias) = world.floor_content().loot_bias(world.knobs()) {
+                lines.push(bias.description.clone());
+            }
+            let odds: Vec<String> = world
+                .loot_table()
                 .iter()
                 .map(|e| match &e.item {
                     Some(i) => format!("{}% {}", e.chance, item_label(i)),
@@ -425,6 +432,16 @@ pub fn floor_setup(world: &World) -> Vec<String> {
                 "The sponsors sent a {}.",
                 content::item_template(value).map_or(value, |t| t.name.as_str())
             ),
+            content::KnobDef::SponsorOffer { .. } => {
+                format!(
+                    "The sponsor stand picked an offer for you: {}.",
+                    template_name(value)
+                )
+            }
+            content::KnobDef::LootBias { .. } => match fc.loot_bias(knobs) {
+                Some(b) => format!("Your loot box: {}", b.description),
+                None => continue,
+            },
             content::KnobDef::BossModifier { .. } => {
                 match fc.def.boss.modifiers.iter().find(|m| m.key == value) {
                     Some(m) => format!("{}: {}", fc.def.boss.name, m.description),

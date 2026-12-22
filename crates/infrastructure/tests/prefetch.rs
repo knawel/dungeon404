@@ -50,6 +50,11 @@ fn walking_and_leaving_do_not_change_the_decision_hash() {
     let after = s.world().floor_report();
     assert_ne!(before.hash(), after.hash(), "turns and completion moved");
     assert_eq!(before.decision_hash(), after.decision_hash());
+    // Leaving paid achievements out, and the report already said so.
+    assert!(!after.achievements.is_empty());
+    assert_eq!(before.achievements, after.achievements);
+    assert_eq!(before.player.credits, after.player.credits);
+    assert_eq!(after.player.credits, s.world().player().credits);
     // The model's context carries none of the volatile readings.
     let view = after.decision_view();
     assert!(view.get("turns").is_none() && view.get("completed").is_none());

@@ -1224,15 +1224,22 @@ mod tests {
         v["floor"] = 1.into();
         v["intermission"] = serde_json::json!({ "sold": [1], "box_opened": false });
         v["player"]["credits"] = 60.into();
+        let mut knobs = dungeon404_domain::content::KnobSet::defaults();
+        knobs.set("featured_offer", "prop_breastplate");
+        knobs.set("loot_table", "medical");
+        v["knobs"] = serde_json::to_value(&knobs).expect("knobs");
         let world: World = serde_json::from_value(v).expect("world");
-        let mut terminal = Terminal::new(TestBackend::new(80, 30)).expect("terminal");
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("terminal");
         terminal.draw(|f| draw_stand(f, &world)).expect("draw");
         let text = terminal.backend().to_string();
         for part in [
             "Credits: 60.",
             "[1] First-aid kit (heals 8): 15 credits",
             "[2] Glimmer Cola (heals 6): sold out",
-            "35% Ration bar",
+            "Prop breastplate",
+            "picked for you",
+            "Packed by the first-aid tent.",
+            "40% Glimmer Cola",
             "Press Enter to start the floor.",
         ] {
             assert!(text.contains(part), "{part}: {text}");

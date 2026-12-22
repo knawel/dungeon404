@@ -3,9 +3,9 @@
   "campaign": {
     "id": 1,
     "seed": 404,
-    "ruleset_version": 8,
-    "content_version": "campaign-m4.5",
-    "genesis_hash": "3c46569d976d87ed"
+    "ruleset_version": 9,
+    "content_version": "campaign-m4.6",
+    "genesis_hash": "37dd9cd9971a1a28"
   },
   "entries": [
     {
@@ -34,7 +34,7 @@
           "turn": 1
         }
       ],
-      "state_hash": "a36320eca9ba79cc"
+      "state_hash": "332ae507eaf2c437"
     },
     {
       "revision": 2,
@@ -62,7 +62,7 @@
           "turn": 2
         }
       ],
-      "state_hash": "fc385af7409849cf"
+      "state_hash": "3b56573303a5b1ce"
     },
     {
       "revision": 3,
@@ -86,7 +86,7 @@
           "turn": 3
         }
       ],
-      "state_hash": "3c6070cd55f528d9"
+      "state_hash": "3b61083d0d0a9884"
     },
     {
       "revision": 4,
@@ -114,7 +114,7 @@
           "turn": 4
         }
       ],
-      "state_hash": "cbd2cc016e3bd180"
+      "state_hash": "102b8b447c15c4eb"
     },
     {
       "revision": 5,
@@ -142,7 +142,7 @@
           "turn": 5
         }
       ],
-      "state_hash": "e819ec35d31adbe3"
+      "state_hash": "ba0ccf6f35b6d20a"
     },
     {
       "revision": 6,
@@ -170,7 +170,7 @@
           "turn": 6
         }
       ],
-      "state_hash": "8140f9f4002bb932"
+      "state_hash": "6973355beedb7641"
     },
     {
       "revision": 7,
@@ -198,7 +198,7 @@
           "turn": 7
         }
       ],
-      "state_hash": "565ead074e7162ef"
+      "state_hash": "5dd982305182141e"
     },
     {
       "revision": 8,
@@ -226,7 +226,7 @@
           "turn": 8
         }
       ],
-      "state_hash": "28476d70eb6f5020"
+      "state_hash": "730a10a1e1c93a33"
     },
     {
       "revision": 9,
@@ -254,7 +254,7 @@
           "turn": 9
         }
       ],
-      "state_hash": "729d9f586d3a2475"
+      "state_hash": "ffe179f352e82660"
     },
     {
       "revision": 10,
@@ -282,7 +282,7 @@
           "turn": 10
         }
       ],
-      "state_hash": "f87c0d54d0d1f578"
+      "state_hash": "38d9ddd3d9b94b13"
     },
     {
       "revision": 11,
@@ -306,7 +306,7 @@
           "turn": 11
         }
       ],
-      "state_hash": "f65104b67ad715b4"
+      "state_hash": "302f6e49ac06869f"
     },
     {
       "revision": 12,
@@ -334,7 +334,7 @@
           "turn": 12
         }
       ],
-      "state_hash": "d93b16654b6d88af"
+      "state_hash": "e5b04c37982d0bae"
     },
     {
       "revision": 13,
@@ -362,7 +362,7 @@
           "turn": 13
         }
       ],
-      "state_hash": "b1b491f7e0f583bd"
+      "state_hash": "c1fc33d4bb1ae8e0"
     },
     {
       "revision": 14,
@@ -390,7 +390,7 @@
           "turn": 14
         }
       ],
-      "state_hash": "ce810ec0724535a2"
+      "state_hash": "1f374013e42043a9"
     },
     {
       "revision": 15,
@@ -418,7 +418,7 @@
           "turn": 15
         }
       ],
-      "state_hash": "008c9e730b7748b3"
+      "state_hash": "7335060c88e40e72"
     },
     {
       "revision": 16,
@@ -446,7 +446,7 @@
           "turn": 16
         }
       ],
-      "state_hash": "d61db23c445bc9d4"
+      "state_hash": "cd2272d48f9849cf"
     },
     {
       "revision": 17,
@@ -474,7 +474,7 @@
           "turn": 17
         }
       ],
-      "state_hash": "0554f7cd96faca25"
+      "state_hash": "1e0182cc7f4d0df0"
     },
     {
       "revision": 18,
@@ -502,7 +502,7 @@
           "turn": 18
         }
       ],
-      "state_hash": "45a4de52d3156056"
+      "state_hash": "93ccfe1024ed28ad"
     },
     {
       "revision": 19,
@@ -533,7 +533,7 @@
           "turn": 19
         }
       ],
-      "state_hash": "089399f19c60e4d8"
+      "state_hash": "77e2a26a7c9ddaeb"
     },
     {
       "revision": 20,
@@ -563,7 +563,7 @@
           "line": "My audit ledger has been... misfiled. Probably in the archive. It's just numbers. Boring numbers. Bring it to me, unread, and I'll flag your file as 'promising'. That's a real flag. We have flags."
         }
       ],
-      "state_hash": "4ba50d983889016f"
+      "state_hash": "8a612b0e0ddab626"
     },
     {
       "revision": 21,
@@ -613,7 +613,7 @@
           "with": 3
         }
       ],
-      "state_hash": "9628d0d0148367da"
+      "state_hash": "db3fb8c382247db9"
     },
     {
       "revision": 22,
@@ -641,7 +641,7 @@
           "turn": 20
         }
       ],
-      "state_hash": "f841a2b30e4e28e8"
+      "state_hash": "fb5ead07aba879eb"
     },
     {
       "revision": 23,
@@ -669,7 +669,7 @@
           "turn": 21
         }
       ],
-      "state_hash": "e7060eaeb1ff1009"
+      "state_hash": "39106cd47a364b5c"
     },
     {
       "revision": 24,
@@ -697,7 +697,7 @@
           "turn": 22
         }
       ],
-      "state_hash": "e2652f92b6de946a"
+      "state_hash": "6152cc4a920ca6d1"
     },
     {
       "revision": 25,
@@ -725,7 +725,7 @@
           "turn": 23
         }
       ],
-      "state_hash": "c82a133d49c4d6e5"
+      "state_hash": "6a82dddd0a197e00"
     },
     {
       "revision": 26,
@@ -753,7 +753,7 @@
           "turn": 24
         }
       ],
-      "state_hash": "b6282b2a0cdd369c"
+      "state_hash": "cfe8a6ac70e1032f"
     },
     {
       "revision": 27,
@@ -781,7 +781,7 @@
           "turn": 25
         }
       ],
-      "state_hash": "4d6105325b758d8a"
+      "state_hash": "c01e6f508d51d6a9"
     },
     {
       "revision": 28,
@@ -809,7 +809,7 @@
           "turn": 26
         }
       ],
-      "state_hash": "cf2ac3f11be74e49"
+      "state_hash": "67e8d103b9ab2b54"
     },
     {
       "revision": 29,
@@ -837,7 +837,7 @@
           "turn": 27
         }
       ],
-      "state_hash": "0cc7ad1f8a5eb940"
+      "state_hash": "7bce3982e7035053"
     },
     {
       "revision": 30,
@@ -865,7 +865,7 @@
           "turn": 28
         }
       ],
-      "state_hash": "65f4499060923722"
+      "state_hash": "0ad62db8f94c7029"
     },
     {
       "revision": 31,
@@ -893,7 +893,7 @@
           "turn": 29
         }
       ],
-      "state_hash": "799d282a1717bf9b"
+      "state_hash": "fcc779bf38c7fbca"
     },
     {
       "revision": 32,
@@ -921,7 +921,7 @@
           "turn": 30
         }
       ],
-      "state_hash": "0fdf95c612b8d478"
+      "state_hash": "4a1a5edfe3757bdb"
     },
     {
       "revision": 33,
@@ -957,7 +957,7 @@
           "turn": 31
         }
       ],
-      "state_hash": "9cf6326c4d2c3d45"
+      "state_hash": "fea275f309d39fa8"
     },
     {
       "revision": 34,
@@ -997,7 +997,7 @@
           "turn": 32
         }
       ],
-      "state_hash": "4cec38cac017ad63"
+      "state_hash": "c81a0ce538e8d2d2"
     },
     {
       "revision": 35,
@@ -1038,7 +1038,7 @@
           "turn": 33
         }
       ],
-      "state_hash": "8ce80697db806317"
+      "state_hash": "0553681748b31aee"
     },
     {
       "revision": 36,
@@ -1081,7 +1081,7 @@
           "turn": 34
         }
       ],
-      "state_hash": "e311ec972add8c46"
+      "state_hash": "e717ee10b90fbf1d"
     },
     {
       "revision": 37,
@@ -1124,7 +1124,7 @@
           "turn": 35
         }
       ],
-      "state_hash": "70208541dfe9e1df"
+      "state_hash": "95aeaa55ba47769e"
     },
     {
       "revision": 38,
@@ -1167,7 +1167,7 @@
           "turn": 36
         }
       ],
-      "state_hash": "bab6fa92c03f1194"
+      "state_hash": "83ab2be81441feaf"
     },
     {
       "revision": 39,
@@ -1210,7 +1210,7 @@
           "turn": 37
         }
       ],
-      "state_hash": "a02ad6fdd3588013"
+      "state_hash": "469120e6469a6572"
     },
     {
       "revision": 40,
@@ -1253,7 +1253,7 @@
           "turn": 38
         }
       ],
-      "state_hash": "ed540096eb459c0c"
+      "state_hash": "20f52d94a3d4ee77"
     },
     {
       "revision": 41,
@@ -1297,7 +1297,7 @@
           "turn": 39
         }
       ],
-      "state_hash": "0f38f46acd79aaa7"
+      "state_hash": "71a233363969547e"
     },
     {
       "revision": 42,
@@ -1325,7 +1325,7 @@
           "turn": 40
         }
       ],
-      "state_hash": "c87dba329834a9b7"
+      "state_hash": "0de3dc4990770da6"
     },
     {
       "revision": 43,
@@ -1353,7 +1353,7 @@
           "turn": 41
         }
       ],
-      "state_hash": "e543ad9564941946"
+      "state_hash": "6a34ef4d8a7addad"
     },
     {
       "revision": 44,
@@ -1381,7 +1381,7 @@
           "turn": 42
         }
       ],
-      "state_hash": "28a8921b96f52131"
+      "state_hash": "b9b0376bed258e54"
     },
     {
       "revision": 45,
@@ -1409,7 +1409,7 @@
           "turn": 43
         }
       ],
-      "state_hash": "c79a3e6b0bdb70f8"
+      "state_hash": "a261673a08e1f46b"
     },
     {
       "revision": 46,
@@ -1437,7 +1437,7 @@
           "turn": 44
         }
       ],
-      "state_hash": "c2ec858f75ad5a9b"
+      "state_hash": "7adcf48a03b1767a"
     },
     {
       "revision": 47,
@@ -1465,7 +1465,7 @@
           "turn": 45
         }
       ],
-      "state_hash": "9d72fa6a486efa4a"
+      "state_hash": "b7a96beb70609b81"
     },
     {
       "revision": 48,
@@ -1493,7 +1493,7 @@
           "turn": 46
         }
       ],
-      "state_hash": "90f28b46f7bb8435"
+      "state_hash": "fc1052cef9a59568"
     },
     {
       "revision": 49,
@@ -1517,7 +1517,7 @@
           "turn": 47
         }
       ],
-      "state_hash": "e5627a117b747c6d"
+      "state_hash": "8104005a73481ce8"
     },
     {
       "revision": 50,
@@ -1545,7 +1545,7 @@
           "turn": 48
         }
       ],
-      "state_hash": "0d4122be937ef349"
+      "state_hash": "cacf27e582a10204"
     },
     {
       "revision": 51,
@@ -1573,7 +1573,7 @@
           "turn": 49
         }
       ],
-      "state_hash": "004a4e1f7a01040e"
+      "state_hash": "d976a47e76f094a5"
     },
     {
       "revision": 52,
@@ -1601,7 +1601,7 @@
           "turn": 50
         }
       ],
-      "state_hash": "3b5282b07936add2"
+      "state_hash": "8c3df1e98811a471"
     },
     {
       "revision": 53,
@@ -1625,7 +1625,7 @@
           "turn": 51
         }
       ],
-      "state_hash": "bd5ef0d99ca18056"
+      "state_hash": "c17edc75afbdc5f5"
     },
     {
       "revision": 54,
@@ -1653,7 +1653,7 @@
           "turn": 52
         }
       ],
-      "state_hash": "e671fbe6d1239d28"
+      "state_hash": "808eeed848d6ec83"
     },
     {
       "revision": 55,
@@ -1681,7 +1681,7 @@
           "turn": 53
         }
       ],
-      "state_hash": "18f59b5fc0e2e905"
+      "state_hash": "c57b14842941f058"
     },
     {
       "revision": 56,
@@ -1709,7 +1709,7 @@
           "turn": 54
         }
       ],
-      "state_hash": "1400860bb4ef2270"
+      "state_hash": "283fed251c21a6fb"
     },
     {
       "revision": 57,
@@ -1740,7 +1740,7 @@
           "turn": 55
         }
       ],
-      "state_hash": "3ba586279a724c8e"
+      "state_hash": "150624ce1049a9bd"
     },
     {
       "revision": 58,
@@ -1770,7 +1770,7 @@
           "line": "My maintenance keycard. Lent it to Pike for one inspection and now it's 'in the office'. Without it I can't reach the checkpoint wiring. Fetch it and I'll owe you."
         }
       ],
-      "state_hash": "24cb5b49352f3341"
+      "state_hash": "863ea6e2d5a59a2c"
     },
     {
       "revision": 59,
@@ -1798,7 +1798,7 @@
           "with": 4
         }
       ],
-      "state_hash": "5439d2b78b7c4312"
+      "state_hash": "c1d4ad7388906ce9"
     },
     {
       "revision": 60,
@@ -1826,7 +1826,7 @@
           "turn": 56
         }
       ],
-      "state_hash": "fa83c5278094d7da"
+      "state_hash": "606be67a362a0419"
     },
     {
       "revision": 61,
@@ -1854,7 +1854,7 @@
           "turn": 57
         }
       ],
-      "state_hash": "53d3db68a62a2839"
+      "state_hash": "86b783540939846c"
     },
     {
       "revision": 62,
@@ -1882,7 +1882,7 @@
           "turn": 58
         }
       ],
-      "state_hash": "43ad857821764921"
+      "state_hash": "04aa8cd9bbf70cd4"
     },
     {
       "revision": 63,
@@ -1910,7 +1910,7 @@
           "turn": 59
         }
       ],
-      "state_hash": "23f5d09dd0b094d2"
+      "state_hash": "d555c7d62d9e10e1"
     },
     {
       "revision": 64,
@@ -1938,7 +1938,7 @@
           "turn": 60
         }
       ],
-      "state_hash": "5af4e07c452c4aaa"
+      "state_hash": "0bdb7b61728b3969"
     },
     {
       "revision": 65,
@@ -1966,7 +1966,7 @@
           "turn": 61
         }
       ],
-      "state_hash": "d4de89e5d28aa541"
+      "state_hash": "6e42c4ca63e9a264"
     },
     {
       "revision": 66,
@@ -1994,7 +1994,7 @@
           "turn": 62
         }
       ],
-      "state_hash": "f0b97564faf261a0"
+      "state_hash": "6fd2090548c2df53"
     },
     {
       "revision": 67,
@@ -2022,7 +2022,7 @@
           "turn": 63
         }
       ],
-      "state_hash": "f0961b9a67cdc509"
+      "state_hash": "7012740c5fd0b1a4"
     },
     {
       "revision": 68,
@@ -2050,7 +2050,7 @@
           "turn": 64
         }
       ],
-      "state_hash": "1007b39bae541ffa"
+      "state_hash": "f7e2f698c1d3d8b1"
     },
     {
       "revision": 69,
@@ -2078,7 +2078,7 @@
           "turn": 65
         }
       ],
-      "state_hash": "dcfa874ca591f49b"
+      "state_hash": "b6fa152615dc4f1a"
     },
     {
       "revision": 70,
@@ -2106,7 +2106,7 @@
           "turn": 66
         }
       ],
-      "state_hash": "e79b93192d1f55cb"
+      "state_hash": "f044a48e4261676a"
     },
     {
       "revision": 71,
@@ -2134,7 +2134,7 @@
           "turn": 67
         }
       ],
-      "state_hash": "2b8654919467fc06"
+      "state_hash": "c55ab3923006d44d"
     },
     {
       "revision": 72,
@@ -2162,7 +2162,7 @@
           "turn": 68
         }
       ],
-      "state_hash": "6ee5b4b5c3d211b1"
+      "state_hash": "cfa1769af47df0fc"
     },
     {
       "revision": 73,
@@ -2190,7 +2190,7 @@
           "turn": 69
         }
       ],
-      "state_hash": "d7efa56d991cd31c"
+      "state_hash": "f691e8c5f569cd3f"
     },
     {
       "revision": 74,
@@ -2218,7 +2218,7 @@
           "turn": 70
         }
       ],
-      "state_hash": "1da6d1821eaa42d8"
+      "state_hash": "b73d53d54dfe994b"
     },
     {
       "revision": 75,
@@ -2246,7 +2246,7 @@
           "turn": 71
         }
       ],
-      "state_hash": "10175fa87d6d55ce"
+      "state_hash": "382504fa1aea055d"
     },
     {
       "revision": 76,
@@ -2274,7 +2274,7 @@
           "turn": 72
         }
       ],
-      "state_hash": "d7f918ce180768bd"
+      "state_hash": "e507060d325d5980"
     },
     {
       "revision": 77,
@@ -2302,7 +2302,7 @@
           "turn": 73
         }
       ],
-      "state_hash": "68ac6d220f8bce7a"
+      "state_hash": "947ca53d778315c1"
     },
     {
       "revision": 78,
@@ -2330,7 +2330,7 @@
           "turn": 74
         }
       ],
-      "state_hash": "26682841e38b989f"
+      "state_hash": "ced7d87ca60903ee"
     },
     {
       "revision": 79,
@@ -2358,7 +2358,7 @@
           "turn": 75
         }
       ],
-      "state_hash": "c3d51df34f1a9f64"
+      "state_hash": "b85b3371b40ab40f"
     },
     {
       "revision": 80,
@@ -2386,7 +2386,7 @@
           "turn": 76
         }
       ],
-      "state_hash": "e6c09e95f516f6c2"
+      "state_hash": "2f811af6a0b6d351"
     },
     {
       "revision": 81,
@@ -2414,7 +2414,7 @@
           "turn": 77
         }
       ],
-      "state_hash": "8e9ed14c63b87687"
+      "state_hash": "46fccbca2877c266"
     },
     {
       "revision": 82,
@@ -2442,7 +2442,7 @@
           "turn": 78
         }
       ],
-      "state_hash": "067bac048a2d3f64"
+      "state_hash": "a071778df67e7517"
     },
     {
       "revision": 83,
@@ -2470,7 +2470,7 @@
           "turn": 79
         }
       ],
-      "state_hash": "2ca7b9077e30fe71"
+      "state_hash": "400af647c1aa2554"
     },
     {
       "revision": 84,
@@ -2498,7 +2498,7 @@
           "turn": 80
         }
       ],
-      "state_hash": "496085207427b7ed"
+      "state_hash": "736c5dfb42c56c28"
     },
     {
       "revision": 85,
@@ -2526,7 +2526,7 @@
           "turn": 81
         }
       ],
-      "state_hash": "3da3eeb61ce74ba4"
+      "state_hash": "f18de687a921170f"
     },
     {
       "revision": 86,
@@ -2557,7 +2557,7 @@
           "turn": 82
         }
       ],
-      "state_hash": "c582f23ecb8d74c1"
+      "state_hash": "6a9b0730a6223454"
     },
     {
       "revision": 87,
@@ -2596,7 +2596,7 @@
           "with": 5
         }
       ],
-      "state_hash": "aad3d5654cea168a"
+      "state_hash": "cff95e23376af629"
     },
     {
       "revision": 88,
@@ -2624,7 +2624,7 @@
           "turn": 83
         }
       ],
-      "state_hash": "084a3f51b2961135"
+      "state_hash": "efb8e6367bec3500"
     },
     {
       "revision": 89,
@@ -2652,7 +2652,7 @@
           "turn": 84
         }
       ],
-      "state_hash": "6be9e812ffa58422"
+      "state_hash": "6b1b637406edff79"
     },
     {
       "revision": 90,
@@ -2680,7 +2680,7 @@
           "turn": 85
         }
       ],
-      "state_hash": "674a8fb8740824fa"
+      "state_hash": "b4a46584af3f3d21"
     },
     {
       "revision": 91,
@@ -2708,7 +2708,7 @@
           "turn": 86
         }
       ],
-      "state_hash": "8e74a138581dc439"
+      "state_hash": "549a43dc074bd01c"
     },
     {
       "revision": 92,
@@ -2736,7 +2736,7 @@
           "turn": 87
         }
       ],
-      "state_hash": "f6f26ce5af24adb8"
+      "state_hash": "23f98b43f486e1eb"
     },
     {
       "revision": 93,
@@ -2764,7 +2764,7 @@
           "turn": 88
         }
       ],
-      "state_hash": "fee09ab53e128fb7"
+      "state_hash": "d3f0306c1e7ba12e"
     },
     {
       "revision": 94,
@@ -2792,7 +2792,7 @@
           "turn": 89
         }
       ],
-      "state_hash": "5799f55f88a42a2e"
+      "state_hash": "2041c6d3ca032985"
     },
     {
       "revision": 95,
@@ -2820,7 +2820,7 @@
           "turn": 90
         }
       ],
-      "state_hash": "5a546cccf250f558"
+      "state_hash": "89e162a485917ef3"
     },
     {
       "revision": 96,
@@ -2848,7 +2848,7 @@
           "turn": 91
         }
       ],
-      "state_hash": "b076419b63fb6a65"
+      "state_hash": "f63badcb005c1268"
     },
     {
       "revision": 97,
@@ -2876,7 +2876,7 @@
           "turn": 92
         }
       ],
-      "state_hash": "346eb47179512c14"
+      "state_hash": "ac29985534de2527"
     },
     {
       "revision": 98,
@@ -2904,7 +2904,7 @@
           "turn": 93
         }
       ],
-      "state_hash": "66788663c10779d3"
+      "state_hash": "1ae1dbe2351e283a"
     },
     {
       "revision": 99,
@@ -2932,7 +2932,7 @@
           "turn": 94
         }
       ],
-      "state_hash": "56e2f43fcb5b791a"
+      "state_hash": "d1e78e40e0a593c1"
     },
     {
       "revision": 100,
@@ -2960,7 +2960,7 @@
           "turn": 95
         }
       ],
-      "state_hash": "90ce349d53003f81"
+      "state_hash": "7a4be0bd1bad1b6c"
     },
     {
       "revision": 101,
@@ -2988,7 +2988,7 @@
           "turn": 96
         }
       ],
-      "state_hash": "b94f219e7b6890c8"
+      "state_hash": "a0918144bc4e4ef3"
     },
     {
       "revision": 102,
@@ -3016,7 +3016,7 @@
           "turn": 97
         }
       ],
-      "state_hash": "8bd73a4b0161465a"
+      "state_hash": "3ac33f5f12c488d9"
     },
     {
       "revision": 103,
@@ -3044,7 +3044,7 @@
           "turn": 98
         }
       ],
-      "state_hash": "9c252df20b48aa99"
+      "state_hash": "38285ddc705e82e4"
     },
     {
       "revision": 104,
@@ -3072,7 +3072,7 @@
           "turn": 99
         }
       ],
-      "state_hash": "2d4180fcb6bebf78"
+      "state_hash": "5eb1076ddc4143f3"
     },
     {
       "revision": 105,
@@ -3103,7 +3103,7 @@
           "turn": 100
         }
       ],
-      "state_hash": "c0f628d55853a5f5"
+      "state_hash": "e3863c357ff80d18"
     },
     {
       "revision": 106,
@@ -3141,7 +3141,7 @@
           "with": 6
         }
       ],
-      "state_hash": "85153d6701220ffc"
+      "state_hash": "dcea3573faf3cb1f"
     },
     {
       "revision": 107,
@@ -3169,7 +3169,7 @@
           "turn": 101
         }
       ],
-      "state_hash": "a5ccb8c95e3c5b67"
+      "state_hash": "ab02977e1da10c56"
     },
     {
       "revision": 108,
@@ -3197,7 +3197,7 @@
           "turn": 102
         }
       ],
-      "state_hash": "e20fa7c9cc1c0f86"
+      "state_hash": "c18ea91c134fe435"
     },
     {
       "revision": 109,
@@ -3225,7 +3225,7 @@
           "turn": 103
         }
       ],
-      "state_hash": "2ba0e6c85bdb9d8e"
+      "state_hash": "38aa05af569eaa55"
     },
     {
       "revision": 110,
@@ -3253,7 +3253,7 @@
           "turn": 104
         }
       ],
-      "state_hash": "9125d53c7ffdd8c4"
+      "state_hash": "a6c70f40c9b9c427"
     },
     {
       "revision": 111,
@@ -3281,7 +3281,7 @@
           "turn": 105
         }
       ],
-      "state_hash": "263a53151e889219"
+      "state_hash": "e02f5b8e811bb3cc"
     },
     {
       "revision": 112,
@@ -3309,7 +3309,7 @@
           "turn": 106
         }
       ],
-      "state_hash": "3cc3f345635182ca"
+      "state_hash": "6014e1ac15540239"
     },
     {
       "revision": 113,
@@ -3337,7 +3337,7 @@
           "turn": 107
         }
       ],
-      "state_hash": "ecbcd74c419c1e6f"
+      "state_hash": "52956462d0e1926e"
     },
     {
       "revision": 114,
@@ -3365,7 +3365,7 @@
           "turn": 108
         }
       ],
-      "state_hash": "3f3f4201a406ab58"
+      "state_hash": "3e87998896cce8cb"
     },
     {
       "revision": 115,
@@ -3393,7 +3393,7 @@
           "turn": 109
         }
       ],
-      "state_hash": "ed2b6bb4d591758b"
+      "state_hash": "9da2b79d60887822"
     },
     {
       "revision": 116,
@@ -3421,7 +3421,7 @@
           "turn": 110
         }
       ],
-      "state_hash": "741110e84f4017e1"
+      "state_hash": "ee1e3283dfe57a2c"
     },
     {
       "revision": 117,
@@ -3449,7 +3449,7 @@
           "turn": 111
         }
       ],
-      "state_hash": "aa6f495280e2d9da"
+      "state_hash": "c7bbbbe83705d1e1"
     },
     {
       "revision": 118,
@@ -3477,7 +3477,7 @@
           "turn": 112
         }
       ],
-      "state_hash": "e406f6d364748db7"
+      "state_hash": "8cfd564bb04760ae"
     },
     {
       "revision": 119,
@@ -3505,7 +3505,7 @@
           "turn": 113
         }
       ],
-      "state_hash": "c2c7ca7c3e58cc10"
+      "state_hash": "1ede1f4bcda23f7b"
     },
     {
       "revision": 120,
@@ -3533,7 +3533,7 @@
           "turn": 114
         }
       ],
-      "state_hash": "dc6b7e54f24a233e"
+      "state_hash": "a1f0e03cec3a8905"
     },
     {
       "revision": 121,
@@ -3561,7 +3561,7 @@
           "turn": 115
         }
       ],
-      "state_hash": "ff4479bf566984bd"
+      "state_hash": "f67be02677a0f478"
     },
     {
       "revision": 122,
@@ -3589,7 +3589,7 @@
           "turn": 116
         }
       ],
-      "state_hash": "dc567b7b4f9d39fc"
+      "state_hash": "f43a943de9502a1f"
     },
     {
       "revision": 123,
@@ -3620,7 +3620,7 @@
           "turn": 117
         }
       ],
-      "state_hash": "4531a8e4068af005"
+      "state_hash": "98bac231bb8ad8c8"
     },
     {
       "revision": 124,
@@ -3650,7 +3650,7 @@
           "line": "Simple! You say 'Glimmer Cola' once per floor with feeling, and Glimmer sends care packages. Standard contract. The small print is merely shy."
         }
       ],
-      "state_hash": "91465e963cca2cdb"
+      "state_hash": "51db8948e18477ca"
     },
     {
       "revision": 125,
@@ -3717,7 +3717,7 @@
           "with": 7
         }
       ],
-      "state_hash": "6be99c31dbea1419"
+      "state_hash": "0ace8858738ba134"
     },
     {
       "revision": 126,
@@ -3745,7 +3745,7 @@
           "turn": 118
         }
       ],
-      "state_hash": "1afeb58f0a9b0b48"
+      "state_hash": "eda7a767d9ae51fb"
     },
     {
       "revision": 127,
@@ -3773,7 +3773,7 @@
           "turn": 119
         }
       ],
-      "state_hash": "4125ff359d9ed30f"
+      "state_hash": "f16833c089616c76"
     },
     {
       "revision": 128,
@@ -3801,7 +3801,7 @@
           "turn": 120
         }
       ],
-      "state_hash": "a5fdd1aeeaeda13f"
+      "state_hash": "e050861a3c1c9a16"
     },
     {
       "revision": 129,
@@ -3829,7 +3829,7 @@
           "turn": 121
         }
       ],
-      "state_hash": "5e97a466d6ccab7e"
+      "state_hash": "079861289369980d"
     },
     {
       "revision": 130,
@@ -3857,7 +3857,7 @@
           "turn": 122
         }
       ],
-      "state_hash": "3a143da19a3f74be"
+      "state_hash": "b14d113ca229723d"
     },
     {
       "revision": 131,
@@ -3885,7 +3885,7 @@
           "turn": 123
         }
       ],
-      "state_hash": "9b95990e00510977"
+      "state_hash": "c17006067b34904e"
     },
     {
       "revision": 132,
@@ -3913,7 +3913,7 @@
           "turn": 124
         }
       ],
-      "state_hash": "dafd01cf4532269c"
+      "state_hash": "41c5b9c186148f6f"
     },
     {
       "revision": 133,
@@ -3941,7 +3941,7 @@
           "turn": 125
         }
       ],
-      "state_hash": "84018b79d5d1be5d"
+      "state_hash": "caa8b80ba95a2210"
     },
     {
       "revision": 134,
@@ -3969,7 +3969,7 @@
           "turn": 126
         }
       ],
-      "state_hash": "f6363d4cfafb3eb0"
+      "state_hash": "cdbab933f503d6a3"
     },
     {
       "revision": 135,
@@ -3997,7 +3997,7 @@
           "turn": 127
         }
       ],
-      "state_hash": "d77b2f080944bf8e"
+      "state_hash": "e0867be513f7df2d"
     },
     {
       "revision": 136,
@@ -4025,7 +4025,7 @@
           "turn": 128
         }
       ],
-      "state_hash": "abb71e94ba1ed8df"
+      "state_hash": "6658cf3a105b6dde"
     },
     {
       "revision": 137,
@@ -4053,7 +4053,7 @@
           "turn": 129
         }
       ],
-      "state_hash": "a19a199427d10f0c"
+      "state_hash": "aac45965af434ef7"
     },
     {
       "revision": 138,
@@ -4081,7 +4081,7 @@
           "turn": 130
         }
       ],
-      "state_hash": "b32fa737832f8e5e"
+      "state_hash": "ad92ae92c563420d"
     },
     {
       "revision": 139,
@@ -4105,7 +4105,7 @@
           "turn": 131
         }
       ],
-      "state_hash": "4ddbd4ad7aff59e1"
+      "state_hash": "320c32b3c406edfc"
     },
     {
       "revision": 140,
@@ -4130,7 +4130,7 @@
           "turn": 132
         }
       ],
-      "state_hash": "0bf1c33516e90f5f"
+      "state_hash": "c15b2bd828236b16"
     },
     {
       "revision": 141,
@@ -4158,7 +4158,7 @@
           "turn": 133
         }
       ],
-      "state_hash": "3e95623fc93abf06"
+      "state_hash": "3d6ed88baa9352b5"
     },
     {
       "revision": 142,
@@ -4182,7 +4182,7 @@
           "turn": 134
         }
       ],
-      "state_hash": "972f31e1822887ce"
+      "state_hash": "7cbc1a604708c925"
     },
     {
       "revision": 143,
@@ -4210,7 +4210,7 @@
           "turn": 135
         }
       ],
-      "state_hash": "b248e7452de8a16f"
+      "state_hash": "e2fe0cbef0f4267e"
     },
     {
       "revision": 144,
@@ -4238,7 +4238,7 @@
           "turn": 136
         }
       ],
-      "state_hash": "b2fc1a904a3ecdc0"
+      "state_hash": "be5a8274c8a93c6b"
     },
     {
       "revision": 145,
@@ -4266,7 +4266,7 @@
           "turn": 137
         }
       ],
-      "state_hash": "367e19abb5c086fa"
+      "state_hash": "d289502889749b89"
     },
     {
       "revision": 146,
@@ -4294,7 +4294,7 @@
           "turn": 138
         }
       ],
-      "state_hash": "b2fc8f51883a754b"
+      "state_hash": "32ad3ebd43bc9f6a"
     },
     {
       "revision": 147,
@@ -4322,7 +4322,7 @@
           "turn": 139
         }
       ],
-      "state_hash": "9a967e0608d412d4"
+      "state_hash": "e960b31c271c09f7"
     },
     {
       "revision": 148,
@@ -4350,7 +4350,7 @@
           "turn": 140
         }
       ],
-      "state_hash": "9d73ef17f9eb000c"
+      "state_hash": "1bf861bfaaedf317"
     },
     {
       "revision": 149,
@@ -4378,7 +4378,7 @@
           "turn": 141
         }
       ],
-      "state_hash": "527c159c6bfa9657"
+      "state_hash": "384bb9580d7b5ce6"
     },
     {
       "revision": 150,
@@ -4406,7 +4406,7 @@
           "turn": 142
         }
       ],
-      "state_hash": "d98592d5dbf5e000"
+      "state_hash": "4551a0050bf6236b"
     },
     {
       "revision": 151,
@@ -4434,7 +4434,7 @@
           "turn": 143
         }
       ],
-      "state_hash": "e17fc3503fe328cf"
+      "state_hash": "c6de547844ce98d6"
     },
     {
       "revision": 152,
@@ -4462,7 +4462,7 @@
           "turn": 144
         }
       ],
-      "state_hash": "e119425b95994cde"
+      "state_hash": "306fb8211c4d8325"
     },
     {
       "revision": 153,
@@ -4490,7 +4490,7 @@
           "turn": 145
         }
       ],
-      "state_hash": "7374ccc01f83b5f5"
+      "state_hash": "cfa2535f1344da68"
     },
     {
       "revision": 154,
@@ -4518,7 +4518,7 @@
           "turn": 146
         }
       ],
-      "state_hash": "481919f2ccdc42cc"
+      "state_hash": "92dbcb5b4d5b23f7"
     },
     {
       "revision": 155,
@@ -4546,7 +4546,7 @@
           "turn": 147
         }
       ],
-      "state_hash": "56d1a631ed6b3573"
+      "state_hash": "145d950d93baa38a"
     },
     {
       "revision": 156,
@@ -4577,7 +4577,7 @@
           "turn": 148
         }
       ],
-      "state_hash": "eb0d09920d5beaad"
+      "state_hash": "006665e07c250d80"
     },
     {
       "revision": 157,
@@ -4656,7 +4656,7 @@
           "with": 3
         }
       ],
-      "state_hash": "0fc39c3f0d561081"
+      "state_hash": "578ef9cf1ebd4e64"
     },
     {
       "revision": 158,
@@ -4684,7 +4684,7 @@
           "turn": 149
         }
       ],
-      "state_hash": "d0343ceec1584a00"
+      "state_hash": "abbda7efe3ef49db"
     },
     {
       "revision": 159,
@@ -4712,7 +4712,7 @@
           "turn": 150
         }
       ],
-      "state_hash": "82280ed6a12438d2"
+      "state_hash": "e1a4243e841be069"
     },
     {
       "revision": 160,
@@ -4740,7 +4740,7 @@
           "turn": 151
         }
       ],
-      "state_hash": "8c6425a50de1103a"
+      "state_hash": "c43f3fb69a96e791"
     },
     {
       "revision": 161,
@@ -4764,7 +4764,7 @@
           "turn": 152
         }
       ],
-      "state_hash": "8820fff04991d382"
+      "state_hash": "e59fc43c0b4dcfd9"
     },
     {
       "revision": 162,
@@ -4792,7 +4792,7 @@
           "turn": 153
         }
       ],
-      "state_hash": "cf8c8eec8ba7aa1d"
+      "state_hash": "2845d09ebce4fb18"
     },
     {
       "revision": 163,
@@ -4820,7 +4820,7 @@
           "turn": 154
         }
       ],
-      "state_hash": "1fd45b19da5fe138"
+      "state_hash": "ff83d8f35207e003"
     },
     {
       "revision": 164,
@@ -4848,7 +4848,7 @@
           "turn": 155
         }
       ],
-      "state_hash": "ae6ad95a26ed7ba6"
+      "state_hash": "0420e84f603a5e05"
     },
     {
       "revision": 165,
@@ -4876,7 +4876,7 @@
           "turn": 156
         }
       ],
-      "state_hash": "ca40192a2529b7e5"
+      "state_hash": "41af56fe51f6c028"
     },
     {
       "revision": 166,
@@ -4904,7 +4904,7 @@
           "turn": 157
         }
       ],
-      "state_hash": "242d1d6b130f1eb8"
+      "state_hash": "5326bd8ab20f698b"
     },
     {
       "revision": 167,
@@ -4932,7 +4932,7 @@
           "turn": 158
         }
       ],
-      "state_hash": "42f436bf3a5085ef"
+      "state_hash": "524da784e50faf66"
     },
     {
       "revision": 168,
@@ -4960,7 +4960,7 @@
           "turn": 159
         }
       ],
-      "state_hash": "ebbece7d6596e3ba"
+      "state_hash": "73629cd921bfcf69"
     },
     {
       "revision": 169,
@@ -4988,7 +4988,7 @@
           "turn": 160
         }
       ],
-      "state_hash": "c9c00fb131e4a229"
+      "state_hash": "d9647d14822b0784"
     },
     {
       "revision": 170,
@@ -5016,7 +5016,7 @@
           "turn": 161
         }
       ],
-      "state_hash": "44c23f560440fd5b"
+      "state_hash": "8f52a6538b82645a"
     },
     {
       "revision": 171,
@@ -5044,7 +5044,7 @@
           "turn": 162
         }
       ],
-      "state_hash": "40efac1c09a3fbd2"
+      "state_hash": "39ce5de16c043519"
     },
     {
       "revision": 172,
@@ -5072,7 +5072,7 @@
           "turn": 163
         }
       ],
-      "state_hash": "c1281ff6d7d0b767"
+      "state_hash": "d8f9068df3d615ae"
     },
     {
       "revision": 173,
@@ -5100,7 +5100,7 @@
           "turn": 164
         }
       ],
-      "state_hash": "25dbc189fd19caf0"
+      "state_hash": "24c2771624ca4143"
     },
     {
       "revision": 174,
@@ -5128,7 +5128,7 @@
           "turn": 165
         }
       ],
-      "state_hash": "e0f397e76bb0e2a9"
+      "state_hash": "da94b338ab7a759c"
     },
     {
       "revision": 175,
@@ -5156,7 +5156,7 @@
           "turn": 166
         }
       ],
-      "state_hash": "32a58ebe81be990a"
+      "state_hash": "274406736997ea09"
     },
     {
       "revision": 176,
@@ -5184,7 +5184,7 @@
           "turn": 167
         }
       ],
-      "state_hash": "6e14e4676e9eab33"
+      "state_hash": "0b8bb45dd053cdea"
     },
     {
       "revision": 177,
@@ -5212,7 +5212,7 @@
           "turn": 168
         }
       ],
-      "state_hash": "caef3070c3f99c3c"
+      "state_hash": "270d71abb352d9ff"
     },
     {
       "revision": 178,
@@ -5240,7 +5240,7 @@
           "turn": 169
         }
       ],
-      "state_hash": "a1ab3b712e5b8a55"
+      "state_hash": "b3f1c32047ee1ca8"
     },
     {
       "revision": 179,
@@ -5268,7 +5268,7 @@
           "turn": 170
         }
       ],
-      "state_hash": "971f0a8014cf72b1"
+      "state_hash": "8555c3d86a3e962c"
     },
     {
       "revision": 180,
@@ -5296,7 +5296,7 @@
           "turn": 171
         }
       ],
-      "state_hash": "0de7592a7bc4ac83"
+      "state_hash": "c952d7a74a5ee942"
     },
     {
       "revision": 181,
@@ -5324,7 +5324,7 @@
           "turn": 172
         }
       ],
-      "state_hash": "9ea0592977272ac4"
+      "state_hash": "53e6ba5a4d027577"
     },
     {
       "revision": 182,
@@ -5352,7 +5352,7 @@
           "turn": 173
         }
       ],
-      "state_hash": "b46faf3520a431e2"
+      "state_hash": "b06f5be950566211"
     },
     {
       "revision": 183,
@@ -5380,7 +5380,7 @@
           "turn": 174
         }
       ],
-      "state_hash": "3e727cf8f9b35381"
+      "state_hash": "f7b4dc37b61b7a2c"
     },
     {
       "revision": 184,
@@ -5408,7 +5408,7 @@
           "turn": 175
         }
       ],
-      "state_hash": "89ba13ff783fbe96"
+      "state_hash": "f740c7dfb6071ab5"
     },
     {
       "revision": 185,
@@ -5439,7 +5439,7 @@
           "turn": 176
         }
       ],
-      "state_hash": "67f84292af5354eb"
+      "state_hash": "42415a635dbaa05a"
     },
     {
       "revision": 186,
@@ -5505,7 +5505,7 @@
           "line": "Much obliged. Free advice: that Supervisor Unit at the checkpoint is a filing cabinet with opinions. Hits hard, turns slow. Go in healed or don't go in."
         }
       ],
-      "state_hash": "253a2fa73f05dfce"
+      "state_hash": "644b04081b589e0d"
     },
     {
       "revision": 187,
@@ -5521,7 +5521,7 @@
           "with": 4
         }
       ],
-      "state_hash": "8d4c36def652eb08"
+      "state_hash": "9d7dea3d9db80e2b"
     },
     {
       "revision": 188,
@@ -5549,7 +5549,7 @@
           "turn": 177
         }
       ],
-      "state_hash": "e5486ff9d5ad4505"
+      "state_hash": "a8ba5e45b7cf1960"
     },
     {
       "revision": 189,
@@ -5577,7 +5577,7 @@
           "turn": 178
         }
       ],
-      "state_hash": "13910cb9d13e5474"
+      "state_hash": "6654c434c9a7b757"
     },
     {
       "revision": 190,
@@ -5605,7 +5605,7 @@
           "turn": 179
         }
       ],
-      "state_hash": "003a1cdb68b37d99"
+      "state_hash": "3956364421c1032c"
     },
     {
       "revision": 191,
@@ -5633,7 +5633,7 @@
           "turn": 180
         }
       ],
-      "state_hash": "8af28d3ae2e7ecc3"
+      "state_hash": "d91fb0ce74496592"
     },
     {
       "revision": 192,
@@ -5661,7 +5661,7 @@
           "turn": 181
         }
       ],
-      "state_hash": "4b6df72e93c99978"
+      "state_hash": "4e412057bb7ade8b"
     },
     {
       "revision": 193,
@@ -5689,7 +5689,7 @@
           "turn": 182
         }
       ],
-      "state_hash": "2d54fea12f585899"
+      "state_hash": "5c4c4302a0d07bcc"
     },
     {
       "revision": 194,
@@ -5717,7 +5717,7 @@
           "turn": 183
         }
       ],
-      "state_hash": "964881bda48c08f6"
+      "state_hash": "82cba1ee5b470b55"
     },
     {
       "revision": 195,
@@ -5745,7 +5745,7 @@
           "turn": 184
         }
       ],
-      "state_hash": "0b863a9f4c03d795"
+      "state_hash": "e127196859ef68f8"
     },
     {
       "revision": 196,
@@ -5773,7 +5773,7 @@
           "turn": 185
         }
       ],
-      "state_hash": "96c5a584cc68ab30"
+      "state_hash": "96cd71fbc822fccb"
     },
     {
       "revision": 197,
@@ -5801,7 +5801,7 @@
           "turn": 186
         }
       ],
-      "state_hash": "a684d52d5822049f"
+      "state_hash": "d874aecd8ec18836"
     },
     {
       "revision": 198,
@@ -5829,7 +5829,7 @@
           "turn": 187
         }
       ],
-      "state_hash": "01f9e5ce20e42882"
+      "state_hash": "0d6433f69ca41011"
     },
     {
       "revision": 199,
@@ -5857,7 +5857,7 @@
           "turn": 188
         }
       ],
-      "state_hash": "b6a461ab2ab917d1"
+      "state_hash": "e65cc91a2d8ee194"
     },
     {
       "revision": 200,
@@ -5885,7 +5885,7 @@
           "turn": 189
         }
       ],
-      "state_hash": "49a08b5c0d2a1886"
+      "state_hash": "770d4e442e2b6c5d"
     },
     {
       "revision": 201,
@@ -5913,7 +5913,7 @@
           "turn": 190
         }
       ],
-      "state_hash": "5f12195d224b94cc"
+      "state_hash": "d024cc0704c60607"
     },
     {
       "revision": 202,
@@ -5941,7 +5941,7 @@
           "turn": 191
         }
       ],
-      "state_hash": "4654968a286bde25"
+      "state_hash": "f7f25fe4e5d6d9c0"
     },
     {
       "revision": 203,
@@ -5969,7 +5969,7 @@
           "turn": 192
         }
       ],
-      "state_hash": "e4d664eb0de1a905"
+      "state_hash": "c39209320b2e5778"
     },
     {
       "revision": 204,
@@ -5997,7 +5997,7 @@
           "turn": 193
         }
       ],
-      "state_hash": "1e507f9e379b557e"
+      "state_hash": "5a09fcaa09e33215"
     },
     {
       "revision": 205,
@@ -6025,7 +6025,7 @@
           "turn": 194
         }
       ],
-      "state_hash": "fb89fabcdc3578ff"
+      "state_hash": "20a1616ae08932e6"
     },
     {
       "revision": 206,
@@ -6053,7 +6053,7 @@
           "turn": 195
         }
       ],
-      "state_hash": "0719588aac0f8f98"
+      "state_hash": "ab1e4348d29067ab"
     },
     {
       "revision": 207,
@@ -6081,7 +6081,7 @@
           "turn": 196
         }
       ],
-      "state_hash": "6e27e5f65f483fb1"
+      "state_hash": "cd1ebc78a4cf0014"
     },
     {
       "revision": 208,
@@ -6109,7 +6109,7 @@
           "turn": 197
         }
       ],
-      "state_hash": "ad9c14189b9106c9"
+      "state_hash": "4194ef91b555465c"
     },
     {
       "revision": 209,
@@ -6137,7 +6137,7 @@
           "turn": 198
         }
       ],
-      "state_hash": "c8b83d24d89fd3e0"
+      "state_hash": "d38507fa95b6aaab"
     },
     {
       "revision": 210,
@@ -6165,7 +6165,7 @@
           "turn": 199
         }
       ],
-      "state_hash": "7d4f9cf992b7af34"
+      "state_hash": "9c2d5de03866c667"
     },
     {
       "revision": 211,
@@ -6193,7 +6193,7 @@
           "turn": 200
         }
       ],
-      "state_hash": "06c722cfa5439803"
+      "state_hash": "5f387c3a5bd47aba"
     },
     {
       "revision": 212,
@@ -6221,7 +6221,7 @@
           "turn": 201
         }
       ],
-      "state_hash": "bab56e0c43547af4"
+      "state_hash": "3aa67d5f6a8887ff"
     },
     {
       "revision": 213,
@@ -6249,7 +6249,7 @@
           "turn": 202
         }
       ],
-      "state_hash": "a3649ca1c5ce3b25"
+      "state_hash": "b42a341cddeb3180"
     },
     {
       "revision": 214,
@@ -6280,7 +6280,7 @@
           "turn": 203
         }
       ],
-      "state_hash": "fde474a8079296eb"
+      "state_hash": "586adef4ac6350da"
     },
     {
       "revision": 215,
@@ -6310,7 +6310,7 @@
           "line": "Form 9-T. Officer Pike's ninth transfer request. The other eight are in a drawer marked PENDING FOREVER. Give me one reason to stamp this one."
         }
       ],
-      "state_hash": "fbd2a10232c658bd"
+      "state_hash": "e3ce8598623316e8"
     },
     {
       "revision": 216,
@@ -6371,7 +6371,7 @@
           "with": 3
         }
       ],
-      "state_hash": "873270b5b5310980"
+      "state_hash": "a4abe7c0e5939a3b"
     },
     {
       "revision": 217,
@@ -6399,7 +6399,7 @@
           "turn": 204
         }
       ],
-      "state_hash": "d8a82dd6ade83d8f"
+      "state_hash": "6eed716ce972ed3e"
     },
     {
       "revision": 218,
@@ -6427,7 +6427,7 @@
           "turn": 205
         }
       ],
-      "state_hash": "fdb4be767b57e18e"
+      "state_hash": "83190ca63c5a94fd"
     },
     {
       "revision": 219,
@@ -6455,7 +6455,7 @@
           "turn": 206
         }
       ],
-      "state_hash": "8c939ba2b2db6e45"
+      "state_hash": "68687fbf0d71c518"
     },
     {
       "revision": 220,
@@ -6483,7 +6483,7 @@
           "turn": 207
         }
       ],
-      "state_hash": "72245be8c0961ae9"
+      "state_hash": "53cc745f012f71ac"
     },
     {
       "revision": 221,
@@ -6511,7 +6511,7 @@
           "turn": 208
         }
       ],
-      "state_hash": "f3693dd257ba5ca4"
+      "state_hash": "d94258c0ed3355b7"
     },
     {
       "revision": 222,
@@ -6539,7 +6539,7 @@
           "turn": 209
         }
       ],
-      "state_hash": "c89a32cf57f7f120"
+      "state_hash": "c6fcb97d17dc9d83"
     },
     {
       "revision": 223,
@@ -6567,7 +6567,7 @@
           "turn": 210
         }
       ],
-      "state_hash": "fc826e4be5d9fd8a"
+      "state_hash": "d03bcbbb6e68ef09"
     },
     {
       "revision": 224,
@@ -6595,7 +6595,7 @@
           "turn": 211
         }
       ],
-      "state_hash": "917a5956e9c85ff3"
+      "state_hash": "c4823c705aea66fa"
     },
     {
       "revision": 225,
@@ -6623,7 +6623,7 @@
           "turn": 212
         }
       ],
-      "state_hash": "957eaa20fe5f6e9c"
+      "state_hash": "da726851506b82b7"
     },
     {
       "revision": 226,
@@ -6651,7 +6651,7 @@
           "turn": 213
         }
       ],
-      "state_hash": "73280337ddb1d905"
+      "state_hash": "511dd02d68d7c120"
     },
     {
       "revision": 227,
@@ -6679,7 +6679,7 @@
           "turn": 214
         }
       ],
-      "state_hash": "17a4e5f17be5a23b"
+      "state_hash": "3684696fbdac09a2"
     },
     {
       "revision": 228,
@@ -6707,7 +6707,7 @@
           "turn": 215
         }
       ],
-      "state_hash": "33d21e20f2366678"
+      "state_hash": "da571490738fa0e3"
     },
     {
       "revision": 229,
@@ -6735,7 +6735,7 @@
           "turn": 216
         }
       ],
-      "state_hash": "abd0bc92cabaccf9"
+      "state_hash": "1c19478c41d23154"
     },
     {
       "revision": 230,
@@ -6763,7 +6763,7 @@
           "turn": 217
         }
       ],
-      "state_hash": "40cf2c643f4b1fdd"
+      "state_hash": "4fc9e08657a19eb0"
     },
     {
       "revision": 231,
@@ -6791,7 +6791,7 @@
           "turn": 218
         }
       ],
-      "state_hash": "35ee6fd3053679d6"
+      "state_hash": "c257fdddea80b53d"
     },
     {
       "revision": 232,
@@ -6819,7 +6819,7 @@
           "turn": 219
         }
       ],
-      "state_hash": "8ca458c4ededaa2b"
+      "state_hash": "1065231451d081aa"
     },
     {
       "revision": 233,
@@ -6847,7 +6847,7 @@
           "turn": 220
         }
       ],
-      "state_hash": "e4b48e7a0e8c7da5"
+      "state_hash": "e1d82490a1aef548"
     },
     {
       "revision": 234,
@@ -6875,7 +6875,7 @@
           "turn": 221
         }
       ],
-      "state_hash": "186af0554222f928"
+      "state_hash": "05c48bc8acbb197b"
     },
     {
       "revision": 235,
@@ -6903,7 +6903,7 @@
           "turn": 222
         }
       ],
-      "state_hash": "0cb360009ae1f597"
+      "state_hash": "af3783c9f2af7046"
     },
     {
       "revision": 236,
@@ -6931,7 +6931,7 @@
           "turn": 223
         }
       ],
-      "state_hash": "0c3020367a4f30da"
+      "state_hash": "f9c10382c32470f1"
     },
     {
       "revision": 237,
@@ -6959,7 +6959,7 @@
           "turn": 224
         }
       ],
-      "state_hash": "78a910e6357782f1"
+      "state_hash": "9c1939aa9117a444"
     },
     {
       "revision": 238,
@@ -6987,7 +6987,7 @@
           "turn": 225
         }
       ],
-      "state_hash": "a972b38d9c65eecc"
+      "state_hash": "4d26fdfe2167ae97"
     },
     {
       "revision": 239,
@@ -7015,7 +7015,7 @@
           "turn": 226
         }
       ],
-      "state_hash": "6610b3ee6db885c3"
+      "state_hash": "b60eb9c27836adca"
     },
     {
       "revision": 240,
@@ -7043,7 +7043,7 @@
           "turn": 227
         }
       ],
-      "state_hash": "f1af426c1476b464"
+      "state_hash": "189823e3a35292ef"
     },
     {
       "revision": 241,
@@ -7071,7 +7071,7 @@
           "turn": 228
         }
       ],
-      "state_hash": "419d7bfd8307d907"
+      "state_hash": "2e8e580ee410afde"
     },
     {
       "revision": 242,
@@ -7099,7 +7099,7 @@
           "turn": 229
         }
       ],
-      "state_hash": "0f8e37f213b5a946"
+      "state_hash": "d04f6e0324cf1f55"
     },
     {
       "revision": 243,
@@ -7127,7 +7127,7 @@
           "turn": 230
         }
       ],
-      "state_hash": "daffde7c7b7b1e18"
+      "state_hash": "4433bd5748cab0b3"
     },
     {
       "revision": 244,
@@ -7155,7 +7155,7 @@
           "turn": 231
         }
       ],
-      "state_hash": "f476a5a787dbd4dd"
+      "state_hash": "f1928744049f5800"
     },
     {
       "revision": 245,
@@ -7183,7 +7183,7 @@
           "turn": 232
         }
       ],
-      "state_hash": "424a3683ae45bbdc"
+      "state_hash": "4986b8db73b9670f"
     },
     {
       "revision": 246,
@@ -7207,7 +7207,7 @@
           "turn": 233
         }
       ],
-      "state_hash": "51a510363998de98"
+      "state_hash": "87bdc348b1a4c2ab"
     },
     {
       "revision": 247,
@@ -7235,7 +7235,7 @@
           "turn": 234
         }
       ],
-      "state_hash": "94f16efd3c267e3c"
+      "state_hash": "e3543241d16bcdef"
     },
     {
       "revision": 248,
@@ -7263,7 +7263,7 @@
           "turn": 235
         }
       ],
-      "state_hash": "f60bd463dd1698a9"
+      "state_hash": "e5be0382f593a93c"
     },
     {
       "revision": 249,
@@ -7287,7 +7287,7 @@
           "turn": 236
         }
       ],
-      "state_hash": "7d9db0f9bfd24bd1"
+      "state_hash": "e8630916bf4e665c"
     },
     {
       "revision": 250,
@@ -7315,7 +7315,7 @@
           "turn": 237
         }
       ],
-      "state_hash": "5f9f915277f156d9"
+      "state_hash": "b4152b7c8eb857f4"
     },
     {
       "revision": 251,
@@ -7343,7 +7343,7 @@
           "turn": 238
         }
       ],
-      "state_hash": "9447d85805c864a0"
+      "state_hash": "820fd37c5708df33"
     },
     {
       "revision": 252,
@@ -7371,7 +7371,7 @@
           "turn": 239
         }
       ],
-      "state_hash": "07cb6e30b08699a7"
+      "state_hash": "c1601375581996fe"
     },
     {
       "revision": 253,
@@ -7399,7 +7399,7 @@
           "turn": 240
         }
       ],
-      "state_hash": "c5d87f1ed84200c1"
+      "state_hash": "9f92a540eedbd574"
     },
     {
       "revision": 254,
@@ -7427,7 +7427,7 @@
           "turn": 241
         }
       ],
-      "state_hash": "77e047717e5cb54a"
+      "state_hash": "7495d22a7ec1a631"
     },
     {
       "revision": 255,
@@ -7455,7 +7455,7 @@
           "turn": 242
         }
       ],
-      "state_hash": "66f54962b6b5fe7b"
+      "state_hash": "d24ce4f1a7544eea"
     },
     {
       "revision": 256,
@@ -7483,7 +7483,7 @@
           "turn": 243
         }
       ],
-      "state_hash": "a30a714ce1c70094"
+      "state_hash": "9673064361f77d0f"
     },
     {
       "revision": 257,
@@ -7511,7 +7511,7 @@
           "turn": 244
         }
       ],
-      "state_hash": "6037809a77542225"
+      "state_hash": "d7593c1551642b58"
     },
     {
       "revision": 258,
@@ -7535,7 +7535,7 @@
           "turn": 245
         }
       ],
-      "state_hash": "25c08b7399a3a121"
+      "state_hash": "2a01849ffe03937c"
     },
     {
       "revision": 259,
@@ -7563,7 +7563,7 @@
           "turn": 246
         }
       ],
-      "state_hash": "e3526fb056d24d0b"
+      "state_hash": "950fa49fe825048a"
     },
     {
       "revision": 260,
@@ -7591,7 +7591,7 @@
           "turn": 247
         }
       ],
-      "state_hash": "3c469fa7c003d9ab"
+      "state_hash": "5a0e51b687639dea"
     },
     {
       "revision": 261,
@@ -7619,7 +7619,7 @@
           "turn": 248
         }
       ],
-      "state_hash": "bf51163409d94658"
+      "state_hash": "0bc2f14ede7eca3b"
     },
     {
       "revision": 262,
@@ -7647,7 +7647,7 @@
           "turn": 249
         }
       ],
-      "state_hash": "d183823136c26b69"
+      "state_hash": "822e49768727fa7c"
     },
     {
       "revision": 263,
@@ -7675,7 +7675,7 @@
           "turn": 250
         }
       ],
-      "state_hash": "7b0ba08dc2b4eff3"
+      "state_hash": "2020e50a9a062312"
     },
     {
       "revision": 264,
@@ -7699,7 +7699,7 @@
           "turn": 251
         }
       ],
-      "state_hash": "f8cd6dd09095d943"
+      "state_hash": "0e25117c01a82c72"
     },
     {
       "revision": 265,
@@ -7720,7 +7720,7 @@
           "turn": 252
         }
       ],
-      "state_hash": "4b287d93a4352e64"
+      "state_hash": "c87b5081b8a28787"
     },
     {
       "revision": 266,
@@ -7748,7 +7748,7 @@
           "turn": 253
         }
       ],
-      "state_hash": "bc4b356dc4752f73"
+      "state_hash": "a580740e782bc30a"
     },
     {
       "revision": 267,
@@ -7776,7 +7776,7 @@
           "turn": 254
         }
       ],
-      "state_hash": "9ed2059c62c2db6a"
+      "state_hash": "95bddf010cd07501"
     },
     {
       "revision": 268,
@@ -7800,7 +7800,7 @@
           "turn": 255
         }
       ],
-      "state_hash": "fbf99d11f2386c96"
+      "state_hash": "8b956d25bf8ca215"
     },
     {
       "revision": 269,
@@ -7821,7 +7821,7 @@
           "turn": 256
         }
       ],
-      "state_hash": "f0b8187edafc2319"
+      "state_hash": "e9a442a3366a48b4"
     },
     {
       "revision": 270,
@@ -7849,7 +7849,7 @@
           "turn": 257
         }
       ],
-      "state_hash": "6f70a633efb5c721"
+      "state_hash": "12cb3d5854dc9a2c"
     },
     {
       "revision": 271,
@@ -7877,7 +7877,7 @@
           "turn": 258
         }
       ],
-      "state_hash": "6fab3c46ee66afd4"
+      "state_hash": "2dbececf3f6022df"
     },
     {
       "revision": 272,
@@ -7905,7 +7905,7 @@
           "turn": 259
         }
       ],
-      "state_hash": "ee16c67edc19e45a"
+      "state_hash": "73732281791557c9"
     },
     {
       "revision": 273,
@@ -7933,7 +7933,7 @@
           "turn": 260
         }
       ],
-      "state_hash": "5a0a76e9114eb6b4"
+      "state_hash": "486479ab6c0053af"
     },
     {
       "revision": 274,
@@ -7961,7 +7961,7 @@
           "turn": 261
         }
       ],
-      "state_hash": "bd9e3168768ace67"
+      "state_hash": "64b028c3d973f876"
     },
     {
       "revision": 275,
@@ -7989,7 +7989,7 @@
           "turn": 262
         }
       ],
-      "state_hash": "7099b86a2c82b1b2"
+      "state_hash": "c56bc956c257b231"
     },
     {
       "revision": 276,
@@ -8017,7 +8017,7 @@
           "turn": 263
         }
       ],
-      "state_hash": "d955f93be239e335"
+      "state_hash": "bfe8698168336120"
     },
     {
       "revision": 277,
@@ -8045,7 +8045,7 @@
           "turn": 264
         }
       ],
-      "state_hash": "3c7ced7decb168c0"
+      "state_hash": "d6dcaa4845effbdb"
     },
     {
       "revision": 278,
@@ -8073,7 +8073,7 @@
           "turn": 265
         }
       ],
-      "state_hash": "9ee9e16a3ab02593"
+      "state_hash": "b7f125846c6de842"
     },
     {
       "revision": 279,
@@ -8101,7 +8101,7 @@
           "turn": 266
         }
       ],
-      "state_hash": "b520c89a7e3d067e"
+      "state_hash": "2f35facbe7d71fdd"
     },
     {
       "revision": 280,
@@ -8129,7 +8129,7 @@
           "turn": 267
         }
       ],
-      "state_hash": "308c4ea2ce0d5c1c"
+      "state_hash": "73787e02f6cde847"
     },
     {
       "revision": 281,
@@ -8157,7 +8157,7 @@
           "turn": 268
         }
       ],
-      "state_hash": "cd9c68d4f58b4675"
+      "state_hash": "9a710f490f0fff88"
     },
     {
       "revision": 282,
@@ -8185,7 +8185,7 @@
           "turn": 269
         }
       ],
-      "state_hash": "a1e8e072ce3af359"
+      "state_hash": "d036195e226bd184"
     },
     {
       "revision": 283,
@@ -8213,7 +8213,7 @@
           "turn": 270
         }
       ],
-      "state_hash": "81f806cb7b9478ed"
+      "state_hash": "24080959043d6488"
     },
     {
       "revision": 284,
@@ -8241,7 +8241,7 @@
           "turn": 271
         }
       ],
-      "state_hash": "5053ce180f0b5eae"
+      "state_hash": "f99ab8f9b6c3552d"
     },
     {
       "revision": 285,
@@ -8269,7 +8269,7 @@
           "turn": 272
         }
       ],
-      "state_hash": "96429d38e268cbb3"
+      "state_hash": "40f7b2c1e6306492"
     },
     {
       "revision": 286,
@@ -8297,7 +8297,7 @@
           "turn": 273
         }
       ],
-      "state_hash": "1458a3a0f50ea28e"
+      "state_hash": "09d3aa68bbd3698d"
     },
     {
       "revision": 287,
@@ -8325,7 +8325,7 @@
           "turn": 274
         }
       ],
-      "state_hash": "ad58d83a8ef0ee81"
+      "state_hash": "31f814b052cb8654"
     },
     {
       "revision": 288,
@@ -8353,7 +8353,7 @@
           "turn": 275
         }
       ],
-      "state_hash": "3600eec1fc01b9a7"
+      "state_hash": "78be3007fab4cdf6"
     },
     {
       "revision": 289,
@@ -8381,7 +8381,7 @@
           "turn": 276
         }
       ],
-      "state_hash": "01163fb52078da24"
+      "state_hash": "dbd69661214226bf"
     },
     {
       "revision": 290,
@@ -8409,7 +8409,7 @@
           "turn": 277
         }
       ],
-      "state_hash": "f4d30863a4bafe94"
+      "state_hash": "fbe21cd2b91e4b47"
     },
     {
       "revision": 291,
@@ -8437,7 +8437,7 @@
           "turn": 278
         }
       ],
-      "state_hash": "d43e30619fb2280f"
+      "state_hash": "66e50a0d2dac17ae"
     },
     {
       "revision": 292,
@@ -8465,7 +8465,7 @@
           "turn": 279
         }
       ],
-      "state_hash": "1401b6f45485ff8e"
+      "state_hash": "524d7cf56f975735"
     },
     {
       "revision": 293,
@@ -8493,7 +8493,7 @@
           "turn": 280
         }
       ],
-      "state_hash": "e2abdabc23684af2"
+      "state_hash": "11fcccd743586f31"
     },
     {
       "revision": 294,
@@ -8521,7 +8521,7 @@
           "turn": 281
         }
       ],
-      "state_hash": "dc8e3f6f39ce1df1"
+      "state_hash": "82c99b76f583477c"
     },
     {
       "revision": 295,
@@ -8549,7 +8549,7 @@
           "turn": 282
         }
       ],
-      "state_hash": "da9b07613b0755cc"
+      "state_hash": "4bdfbe4d737d444f"
     },
     {
       "revision": 296,
@@ -8577,7 +8577,7 @@
           "turn": 283
         }
       ],
-      "state_hash": "22391f94ad36f18b"
+      "state_hash": "431396fa6a86481a"
     },
     {
       "revision": 297,
@@ -8605,7 +8605,7 @@
           "turn": 284
         }
       ],
-      "state_hash": "a5cc9726ac76918e"
+      "state_hash": "366ef793f42eb6bd"
     },
     {
       "revision": 298,
@@ -8633,7 +8633,7 @@
           "turn": 285
         }
       ],
-      "state_hash": "8a6a2d6d23b86dfd"
+      "state_hash": "9e6ff87ea5336318"
     },
     {
       "revision": 299,
@@ -8661,7 +8661,7 @@
           "turn": 286
         }
       ],
-      "state_hash": "44a22fe1284d07c8"
+      "state_hash": "1bd17c76b747280b"
     },
     {
       "revision": 300,
@@ -8689,7 +8689,7 @@
           "turn": 287
         }
       ],
-      "state_hash": "34e9fbdae094d21f"
+      "state_hash": "b8aad8ca9844b42e"
     },
     {
       "revision": 301,
@@ -8717,7 +8717,7 @@
           "turn": 288
         }
       ],
-      "state_hash": "adf3109f676c6381"
+      "state_hash": "28861d3e8c0ccbb4"
     },
     {
       "revision": 302,
@@ -8745,7 +8745,7 @@
           "turn": 289
         }
       ],
-      "state_hash": "ba98aac5eecdb658"
+      "state_hash": "52d3e7ef88654efb"
     },
     {
       "revision": 303,
@@ -8773,7 +8773,7 @@
           "turn": 290
         }
       ],
-      "state_hash": "f07e4f8c256c518a"
+      "state_hash": "be2aec30cc9e2d89"
     },
     {
       "revision": 304,
@@ -8801,7 +8801,7 @@
           "turn": 291
         }
       ],
-      "state_hash": "b1eaf2699d3204b7"
+      "state_hash": "1b1f4a8336c996b6"
     },
     {
       "revision": 305,
@@ -8829,7 +8829,7 @@
           "turn": 292
         }
       ],
-      "state_hash": "16c0dca726af2950"
+      "state_hash": "a70cb4922e0e2eb3"
     },
     {
       "revision": 306,
@@ -8857,7 +8857,7 @@
           "turn": 293
         }
       ],
-      "state_hash": "6573172c738168b0"
+      "state_hash": "b6c40eb53d249ddb"
     },
     {
       "revision": 307,
@@ -8885,7 +8885,7 @@
           "turn": 294
         }
       ],
-      "state_hash": "4acad4de4e16c881"
+      "state_hash": "12a83b31233b2f64"
     },
     {
       "revision": 308,
@@ -8909,7 +8909,7 @@
           "turn": 295
         }
       ],
-      "state_hash": "ed717d80f9d1caae"
+      "state_hash": "edc38681d79d0285"
     },
     {
       "revision": 309,
@@ -8937,7 +8937,7 @@
           "turn": 296
         }
       ],
-      "state_hash": "69d16a7642f493d5"
+      "state_hash": "92316a252a334250"
     },
     {
       "revision": 310,
@@ -8965,7 +8965,7 @@
           "turn": 297
         }
       ],
-      "state_hash": "32c39a0caf8cda14"
+      "state_hash": "42d2dfc7d3848ba7"
     },
     {
       "revision": 311,
@@ -8993,7 +8993,7 @@
           "turn": 298
         }
       ],
-      "state_hash": "07b822100d5c1c19"
+      "state_hash": "49527d7f218401dc"
     },
     {
       "revision": 312,
@@ -9021,7 +9021,7 @@
           "turn": 299
         }
       ],
-      "state_hash": "00e319c61477290a"
+      "state_hash": "85791d6744ed1e41"
     },
     {
       "revision": 313,
@@ -9049,7 +9049,7 @@
           "turn": 300
         }
       ],
-      "state_hash": "23e4074bd04f332f"
+      "state_hash": "df93d7edebd70676"
     },
     {
       "revision": 314,
@@ -9077,7 +9077,7 @@
           "turn": 301
         }
       ],
-      "state_hash": "9e420725d2ea05a4"
+      "state_hash": "ae35bb0477250fdf"
     },
     {
       "revision": 315,
@@ -9105,7 +9105,7 @@
           "turn": 302
         }
       ],
-      "state_hash": "c3220995eb0f1b8a"
+      "state_hash": "f35e05ded3ff3131"
     },
     {
       "revision": 316,
@@ -9133,7 +9133,7 @@
           "turn": 303
         }
       ],
-      "state_hash": "ef7c76c1fd0207bb"
+      "state_hash": "22f4dca8ac125c7a"
     },
     {
       "revision": 317,
@@ -9161,7 +9161,7 @@
           "turn": 304
         }
       ],
-      "state_hash": "623a1dff1bb09bec"
+      "state_hash": "986329eeae928617"
     },
     {
       "revision": 318,
@@ -9189,7 +9189,7 @@
           "turn": 305
         }
       ],
-      "state_hash": "5a519b3b974950a7"
+      "state_hash": "1a73dbfd2ef4ca8e"
     },
     {
       "revision": 319,
@@ -9217,7 +9217,7 @@
           "turn": 306
         }
       ],
-      "state_hash": "648e4596985d89ae"
+      "state_hash": "3a28ab97ce2ffd7d"
     },
     {
       "revision": 320,
@@ -9245,7 +9245,7 @@
           "turn": 307
         }
       ],
-      "state_hash": "73df2608acbb51e0"
+      "state_hash": "6e58c532a0ddad33"
     },
     {
       "revision": 321,
@@ -9273,7 +9273,7 @@
           "turn": 308
         }
       ],
-      "state_hash": "129cfa9c8d8ca18d"
+      "state_hash": "5bfe0319f2a17fe0"
     },
     {
       "revision": 322,
@@ -9301,7 +9301,7 @@
           "turn": 309
         }
       ],
-      "state_hash": "5434387cae5947ae"
+      "state_hash": "8d11e641bac42b8d"
     },
     {
       "revision": 323,
@@ -9329,7 +9329,7 @@
           "turn": 310
         }
       ],
-      "state_hash": "6bf7128d33f6c5c6"
+      "state_hash": "a421d938df62e095"
     },
     {
       "revision": 324,
@@ -9357,7 +9357,7 @@
           "turn": 311
         }
       ],
-      "state_hash": "18e0d48d64afc10d"
+      "state_hash": "ed7827bac7e9c8c0"
     },
     {
       "revision": 325,
@@ -9385,7 +9385,7 @@
           "turn": 312
         }
       ],
-      "state_hash": "841980e71f252474"
+      "state_hash": "2c8b4f0f468a7e37"
     },
     {
       "revision": 326,
@@ -9413,7 +9413,7 @@
           "turn": 313
         }
       ],
-      "state_hash": "a1eb21dcdc3ff0b3"
+      "state_hash": "a50f5356587a689a"
     },
     {
       "revision": 327,
@@ -9441,7 +9441,7 @@
           "turn": 314
         }
       ],
-      "state_hash": "15e8e06ef6cb5ada"
+      "state_hash": "7eb48f5612a0ff51"
     },
     {
       "revision": 328,
@@ -9469,7 +9469,7 @@
           "turn": 315
         }
       ],
-      "state_hash": "a154ffb20eec6ec0"
+      "state_hash": "a6b4ca76f35914bb"
     },
     {
       "revision": 329,
@@ -9497,7 +9497,7 @@
           "turn": 316
         }
       ],
-      "state_hash": "f0368b6b4db929b9"
+      "state_hash": "c08cdf7d0cde0154"
     },
     {
       "revision": 330,
@@ -9525,7 +9525,7 @@
           "turn": 317
         }
       ],
-      "state_hash": "80bf6cd416169457"
+      "state_hash": "803b4edfeceac90e"
     },
     {
       "revision": 331,
@@ -9553,7 +9553,7 @@
           "turn": 318
         }
       ],
-      "state_hash": "a8174921b6b8009e"
+      "state_hash": "1ea373e163a49215"
     },
     {
       "revision": 332,
@@ -9581,7 +9581,7 @@
           "turn": 319
         }
       ],
-      "state_hash": "3cee5400cc8f6583"
+      "state_hash": "3d0faea0f9ea9c02"
     },
     {
       "revision": 333,
@@ -9605,7 +9605,7 @@
           "turn": 320
         }
       ],
-      "state_hash": "95f27fd9f6f6254c"
+      "state_hash": "9c8ce159ef2e2c67"
     },
     {
       "revision": 334,
@@ -9633,7 +9633,7 @@
           "turn": 321
         }
       ],
-      "state_hash": "68ceaaec7be46dfb"
+      "state_hash": "ca6cdc239f31fc22"
     },
     {
       "revision": 335,
@@ -9661,7 +9661,7 @@
           "turn": 322
         }
       ],
-      "state_hash": "013f16c0b054b216"
+      "state_hash": "c3206364939e6f35"
     },
     {
       "revision": 336,
@@ -9689,7 +9689,7 @@
           "turn": 323
         }
       ],
-      "state_hash": "7602652748c17d15"
+      "state_hash": "b22db2b530f86548"
     },
     {
       "revision": 337,
@@ -9717,7 +9717,7 @@
           "turn": 324
         }
       ],
-      "state_hash": "1736c522bdae308d"
+      "state_hash": "8ea9d9b41c54f358"
     },
     {
       "revision": 338,
@@ -9745,7 +9745,7 @@
           "turn": 325
         }
       ],
-      "state_hash": "2350f709dead0dd6"
+      "state_hash": "05dff4e3a88fa8a5"
     },
     {
       "revision": 339,
@@ -9773,7 +9773,7 @@
           "turn": 326
         }
       ],
-      "state_hash": "6046de8a7c671b9f"
+      "state_hash": "c8634e5d4a1b1b96"
     },
     {
       "revision": 340,
@@ -9801,7 +9801,7 @@
           "turn": 327
         }
       ],
-      "state_hash": "b69ff70311e000b3"
+      "state_hash": "a04c35f3bfe9379a"
     },
     {
       "revision": 341,
@@ -9829,7 +9829,7 @@
           "turn": 328
         }
       ],
-      "state_hash": "f0e5fdfa105f0af8"
+      "state_hash": "afd6d4d482c117cb"
     },
     {
       "revision": 342,
@@ -9857,7 +9857,7 @@
           "turn": 329
         }
       ],
-      "state_hash": "411f80e882524379"
+      "state_hash": "c3f0584358912654"
     },
     {
       "revision": 343,
@@ -9885,7 +9885,7 @@
           "turn": 330
         }
       ],
-      "state_hash": "d463ccbc0aba0f29"
+      "state_hash": "dd1827a7d57cfc24"
     },
     {
       "revision": 344,
@@ -9913,7 +9913,7 @@
           "turn": 331
         }
       ],
-      "state_hash": "10bf008e148d3a20"
+      "state_hash": "b08adca9ffc0a563"
     },
     {
       "revision": 345,
@@ -9941,7 +9941,7 @@
           "turn": 332
         }
       ],
-      "state_hash": "a30027915a1ddb97"
+      "state_hash": "adb520c2f97f6486"
     },
     {
       "revision": 346,
@@ -9969,7 +9969,7 @@
           "turn": 333
         }
       ],
-      "state_hash": "85b787aa753bc00e"
+      "state_hash": "173acca7dc5e1d7d"
     },
     {
       "revision": 347,
@@ -9993,7 +9993,7 @@
           "turn": 334
         }
       ],
-      "state_hash": "f21819322741a0f2"
+      "state_hash": "e22da5bf909e4809"
     },
     {
       "revision": 348,
@@ -10021,7 +10021,7 @@
           "turn": 335
         }
       ],
-      "state_hash": "8d6e76009f6ca81b"
+      "state_hash": "40ffd7352bb14932"
     },
     {
       "revision": 349,
@@ -10049,7 +10049,7 @@
           "turn": 336
         }
       ],
-      "state_hash": "d384a98958734cc8"
+      "state_hash": "01f423dea3c7ef1b"
     },
     {
       "revision": 350,
@@ -10077,7 +10077,7 @@
           "turn": 337
         }
       ],
-      "state_hash": "a76bfd8dba7ad244"
+      "state_hash": "9348edf561e1199f"
     },
     {
       "revision": 351,
@@ -10105,7 +10105,7 @@
           "turn": 338
         }
       ],
-      "state_hash": "ee36b643620c5326"
+      "state_hash": "6099803f7cea023d"
     },
     {
       "revision": 352,
@@ -10133,7 +10133,7 @@
           "turn": 339
         }
       ],
-      "state_hash": "e2181b4562dc2fcf"
+      "state_hash": "0cdca8495aaad7fe"
     },
     {
       "revision": 353,
@@ -10157,7 +10157,7 @@
           "turn": 340
         }
       ],
-      "state_hash": "e747792381578828"
+      "state_hash": "ddec096bbc4479db"
     },
     {
       "revision": 354,
@@ -10185,7 +10185,7 @@
           "turn": 341
         }
       ],
-      "state_hash": "c8ecf8c96904b017"
+      "state_hash": "a5f304ba98af2576"
     },
     {
       "revision": 355,
@@ -10213,7 +10213,7 @@
           "turn": 342
         }
       ],
-      "state_hash": "73eefd06e137eebe"
+      "state_hash": "e8f96c745b6e26b5"
     },
     {
       "revision": 356,
@@ -10241,7 +10241,7 @@
           "turn": 343
         }
       ],
-      "state_hash": "3542086e86aca23d"
+      "state_hash": "c74c5302c92d5e78"
     },
     {
       "revision": 357,
@@ -10269,7 +10269,7 @@
           "turn": 344
         }
       ],
-      "state_hash": "62cfb04703e898ce"
+      "state_hash": "00c6dfe88e2276d5"
     },
     {
       "revision": 358,
@@ -10297,7 +10297,7 @@
           "turn": 345
         }
       ],
-      "state_hash": "b344ff836fc44d97"
+      "state_hash": "2fc72795a9300abe"
     },
     {
       "revision": 359,
@@ -10325,7 +10325,7 @@
           "turn": 346
         }
       ],
-      "state_hash": "1c27d815b6fdea76"
+      "state_hash": "0e0b524885d71a15"
     },
     {
       "revision": 360,
@@ -10349,7 +10349,7 @@
           "turn": 347
         }
       ],
-      "state_hash": "6532dfd240c50395"
+      "state_hash": "5950b501066f01e8"
     },
     {
       "revision": 361,
@@ -10377,7 +10377,7 @@
           "turn": 348
         }
       ],
-      "state_hash": "1a4da2e7bd549142"
+      "state_hash": "f88e159ecff97b51"
     },
     {
       "revision": 362,
@@ -10405,7 +10405,7 @@
           "turn": 349
         }
       ],
-      "state_hash": "ef537619d5336987"
+      "state_hash": "e8656096d25b4296"
     },
     {
       "revision": 363,
@@ -10433,7 +10433,7 @@
           "turn": 350
         }
       ],
-      "state_hash": "68e5e388fe77455b"
+      "state_hash": "f745054720ca3a72"
     },
     {
       "revision": 364,
@@ -10461,7 +10461,7 @@
           "turn": 351
         }
       ],
-      "state_hash": "7b2a43725fe5e302"
+      "state_hash": "6fc0fb9174358a81"
     },
     {
       "revision": 365,
@@ -10489,7 +10489,7 @@
           "turn": 352
         }
       ],
-      "state_hash": "1b0856b744860979"
+      "state_hash": "d6d5d44bbe76d2dc"
     },
     {
       "revision": 366,
@@ -10517,7 +10517,7 @@
           "turn": 353
         }
       ],
-      "state_hash": "34b7f91e74869800"
+      "state_hash": "b2be15b90ddc04eb"
     },
     {
       "revision": 367,
@@ -10545,7 +10545,7 @@
           "turn": 354
         }
       ],
-      "state_hash": "b305fd8f26339dd7"
+      "state_hash": "05683969fbdd94d6"
     },
     {
       "revision": 368,
@@ -10573,7 +10573,7 @@
           "turn": 355
         }
       ],
-      "state_hash": "bd5c1fe6f66d5117"
+      "state_hash": "2d4e50e5728bd0e6"
     },
     {
       "revision": 369,
@@ -10601,7 +10601,7 @@
           "turn": 356
         }
       ],
-      "state_hash": "cbdf036b2bd08ba8"
+      "state_hash": "2f261295771c9dab"
     },
     {
       "revision": 370,
@@ -10629,7 +10629,7 @@
           "turn": 357
         }
       ],
-      "state_hash": "497c5d8073bf824e"
+      "state_hash": "2d50d301c6db4945"
     },
     {
       "revision": 371,
@@ -10657,7 +10657,7 @@
           "turn": 358
         }
       ],
-      "state_hash": "ea047af3cf37b66d"
+      "state_hash": "9e412223db506cf0"
     },
     {
       "revision": 372,
@@ -10685,7 +10685,7 @@
           "turn": 359
         }
       ],
-      "state_hash": "1be11b6cdf7a3c94"
+      "state_hash": "1099767af4645eff"
     },
     {
       "revision": 373,
@@ -10713,7 +10713,7 @@
           "turn": 360
         }
       ],
-      "state_hash": "25d43fd9695cb8be"
+      "state_hash": "ea0a7238f1bc21b5"
     },
     {
       "revision": 374,
@@ -10741,7 +10741,7 @@
           "turn": 361
         }
       ],
-      "state_hash": "b9aed75d2d9431f4"
+      "state_hash": "eb3ebd5af2248437"
     },
     {
       "revision": 375,
@@ -10769,7 +10769,7 @@
           "turn": 362
         }
       ],
-      "state_hash": "8fe4c42ac0aa7d95"
+      "state_hash": "d0eb60991b6fd818"
     },
     {
       "revision": 376,
@@ -10797,7 +10797,7 @@
           "turn": 363
         }
       ],
-      "state_hash": "bbb2a6c26579b6f6"
+      "state_hash": "17965a34ff28dc55"
     },
     {
       "revision": 377,
@@ -10825,7 +10825,7 @@
           "turn": 364
         }
       ],
-      "state_hash": "71b466db98f23383"
+      "state_hash": "f9c9f09b43611802"
     },
     {
       "revision": 378,
@@ -10853,7 +10853,7 @@
           "turn": 365
         }
       ],
-      "state_hash": "7940ec25b99858b2"
+      "state_hash": "475224c9d8b03ee1"
     },
     {
       "revision": 379,
@@ -10881,7 +10881,7 @@
           "turn": 366
         }
       ],
-      "state_hash": "e103248591fc4791"
+      "state_hash": "c3b96ba88edfbffc"
     },
     {
       "revision": 380,
@@ -10909,7 +10909,7 @@
           "turn": 367
         }
       ],
-      "state_hash": "279779966de84a7d"
+      "state_hash": "20af855f0c6bd598"
     },
     {
       "revision": 381,
@@ -10937,7 +10937,7 @@
           "turn": 368
         }
       ],
-      "state_hash": "f160f02e3affcaae"
+      "state_hash": "270e66751979a10d"
     },
     {
       "revision": 382,
@@ -10965,7 +10965,7 @@
           "turn": 369
         }
       ],
-      "state_hash": "83fc94f9effc96cb"
+      "state_hash": "e72e76f408418d8a"
     },
     {
       "revision": 383,
@@ -10993,7 +10993,7 @@
           "turn": 370
         }
       ],
-      "state_hash": "a54eff956241fe11"
+      "state_hash": "0031cda0971802e4"
     },
     {
       "revision": 384,
@@ -11021,7 +11021,7 @@
           "turn": 371
         }
       ],
-      "state_hash": "fa015ab6fccf41c2"
+      "state_hash": "b0ad119c8f41a619"
     },
     {
       "revision": 385,
@@ -11049,7 +11049,7 @@
           "turn": 372
         }
       ],
-      "state_hash": "268bff5df8007b7b"
+      "state_hash": "a05e54d7089b370a"
     },
     {
       "revision": 386,
@@ -11085,7 +11085,7 @@
           "turn": 373
         }
       ],
-      "state_hash": "0e297a6db030bc3a"
+      "state_hash": "3413bd497e4183c9"
     },
     {
       "revision": 387,
@@ -11125,7 +11125,7 @@
           "turn": 374
         }
       ],
-      "state_hash": "7f4e6bda6af62406"
+      "state_hash": "12e96b467bde429d"
     },
     {
       "revision": 388,
@@ -11165,7 +11165,7 @@
           "turn": 375
         }
       ],
-      "state_hash": "b85f5f5baed4ea35"
+      "state_hash": "c0c85db2e7e67a80"
     },
     {
       "revision": 389,
@@ -11232,7 +11232,7 @@
           "turn": 376
         }
       ],
-      "state_hash": "ec16a6cd0cccfbcf"
+      "state_hash": "b62c84eb78542b14"
     },
     {
       "revision": 390,
@@ -11282,7 +11282,7 @@
           "turn": 377
         }
       ],
-      "state_hash": "489738966fc72f6a"
+      "state_hash": "8b0cfacbee2271d5"
     },
     {
       "revision": 391,
@@ -11325,7 +11325,7 @@
           "turn": 378
         }
       ],
-      "state_hash": "9e2a34bdd23aa3d5"
+      "state_hash": "7e00ac2076caad50"
     },
     {
       "revision": 392,
@@ -11368,7 +11368,7 @@
           "turn": 379
         }
       ],
-      "state_hash": "99e65bcb89f8f38f"
+      "state_hash": "393c67deee78fc66"
     },
     {
       "revision": 393,
@@ -11411,7 +11411,7 @@
           "turn": 380
         }
       ],
-      "state_hash": "a90c26562db26ca3"
+      "state_hash": "440d1bad25540c5b"
     },
     {
       "revision": 394,
@@ -11454,7 +11454,7 @@
           "turn": 381
         }
       ],
-      "state_hash": "e521df26a6dec8fc"
+      "state_hash": "1ba14b6afdd25218"
     },
     {
       "revision": 395,
@@ -11523,7 +11523,7 @@
           "turn": 382
         }
       ],
-      "state_hash": "a57321950eeff537"
+      "state_hash": "8c42b76c7e685f3f"
     },
     {
       "revision": 396,
@@ -11573,7 +11573,7 @@
           "turn": 383
         }
       ],
-      "state_hash": "ae14e76d1d1ecae0"
+      "state_hash": "d4e718c80018a574"
     },
     {
       "revision": 397,
@@ -11616,7 +11616,7 @@
           "turn": 384
         }
       ],
-      "state_hash": "019558152475bbde"
+      "state_hash": "f1d814ac64565584"
     },
     {
       "revision": 398,
@@ -11651,7 +11651,7 @@
           "turn": 385
         }
       ],
-      "state_hash": "941fa57071bbb446"
+      "state_hash": "fa866912eb5bbc18"
     },
     {
       "revision": 399,
@@ -11694,7 +11694,7 @@
           "turn": 386
         }
       ],
-      "state_hash": "0d4ba27c1b1e0544"
+      "state_hash": "7a5756c2ec0f3fb2"
     },
     {
       "revision": 400,
@@ -11737,7 +11737,7 @@
           "turn": 387
         }
       ],
-      "state_hash": "a87e89a8950fcaec"
+      "state_hash": "f734edcdd11bc2ca"
     },
     {
       "revision": 401,
@@ -11781,7 +11781,7 @@
           "turn": 388
         }
       ],
-      "state_hash": "97d9c1fb77c8f29e"
+      "state_hash": "36e3c56567ba52c8"
     },
     {
       "revision": 402,
@@ -11809,7 +11809,7 @@
           "turn": 389
         }
       ],
-      "state_hash": "ef98e18a364fcb1f"
+      "state_hash": "fdc5bc16edfe970d"
     },
     {
       "revision": 403,
@@ -11837,7 +11837,7 @@
           "turn": 390
         }
       ],
-      "state_hash": "ff031a34f255990d"
+      "state_hash": "d9b113c033852eef"
     },
     {
       "revision": 404,
@@ -11892,7 +11892,7 @@
           "turn": 391
         }
       ],
-      "state_hash": "7407011acb5364a8"
+      "state_hash": "8b1969f36851f0a6"
     },
     {
       "revision": 405,
@@ -11905,7 +11905,9 @@
             "clerk_disposition": "friendly",
             "clerk_presence": "present",
             "competitor_disposition": "wary",
-            "mascot_modifier": "armored"
+            "loot_table": "medical",
+            "mascot_modifier": "armored",
+            "sponsor_care": "first_aid_kit"
           },
           "source": {
             "kind": "fallback"
@@ -11941,7 +11943,9 @@
             "clerk_disposition": "friendly",
             "clerk_presence": "present",
             "competitor_disposition": "wary",
-            "mascot_modifier": "armored"
+            "loot_table": "medical",
+            "mascot_modifier": "armored",
+            "sponsor_care": "first_aid_kit"
           },
           "source": {
             "kind": "fallback"
@@ -12246,7 +12250,7 @@
           "item": null
         }
       ],
-      "state_hash": "d20cdeb84b1fd7fd"
+      "state_hash": "cce1a7b17a59a5f6"
     },
     {
       "revision": 406,
@@ -12260,20 +12264,44 @@
         {
           "type": "loot_box_opened",
           "roll": 91,
+          "item": null
+        },
+        {
+          "type": "credits_gained",
+          "amount": 10,
+          "total": 105
+        }
+      ],
+      "state_hash": "6d8b6323941d0a91"
+    },
+    {
+      "revision": 407,
+      "command": {
+        "origin": "player",
+        "command": {
+          "type": "buy",
+          "offer": 3
+        }
+      },
+      "events": [
+        {
+          "type": "item_bought",
+          "offer": 3,
           "item": {
             "id": 20,
-            "template": "first_aid_kit",
+            "template": "autographed_bat",
             "location": {
               "kind": "player"
             },
             "inscription": null
-          }
+          },
+          "price": 45
         }
       ],
-      "state_hash": "85ac54f0fc8af47a"
+      "state_hash": "1babb9274f820001"
     },
     {
-      "revision": 407,
+      "revision": 408,
       "command": {
         "origin": "player",
         "command": {
@@ -12287,32 +12315,6 @@
           "offer": 2,
           "item": {
             "id": 21,
-            "template": "autographed_bat",
-            "location": {
-              "kind": "player"
-            },
-            "inscription": null
-          },
-          "price": 45
-        }
-      ],
-      "state_hash": "43faafe56980e3f4"
-    },
-    {
-      "revision": 408,
-      "command": {
-        "origin": "player",
-        "command": {
-          "type": "buy",
-          "offer": 3
-        }
-      },
-      "events": [
-        {
-          "type": "item_bought",
-          "offer": 3,
-          "item": {
-            "id": 22,
             "template": "stunt_pads",
             "location": {
               "kind": "player"
@@ -12322,15 +12324,41 @@
           "price": 30
         }
       ],
-      "state_hash": "f3673a5f7026b308"
+      "state_hash": "5469f63fa8f1506c"
     },
     {
       "revision": 409,
       "command": {
         "origin": "player",
         "command": {
+          "type": "buy",
+          "offer": 0
+        }
+      },
+      "events": [
+        {
+          "type": "item_bought",
+          "offer": 0,
+          "item": {
+            "id": 22,
+            "template": "first_aid_kit",
+            "location": {
+              "kind": "player"
+            },
+            "inscription": null
+          },
+          "price": 15
+        }
+      ],
+      "state_hash": "9db0a6635ce5fd06"
+    },
+    {
+      "revision": 410,
+      "command": {
+        "origin": "player",
+        "command": {
           "type": "equip",
-          "item": 21
+          "item": 20
         }
       },
       "events": [
@@ -12340,38 +12368,38 @@
         },
         {
           "type": "item_equipped",
-          "item": 21
+          "item": 20
         },
         {
           "type": "turn_advanced",
           "turn": 392
         }
       ],
-      "state_hash": "db10eb2bf7e82eaf"
+      "state_hash": "128ad8ad1dbab4ca"
     },
     {
-      "revision": 410,
+      "revision": 411,
       "command": {
         "origin": "player",
         "command": {
           "type": "equip",
-          "item": 22
+          "item": 21
         }
       },
       "events": [
         {
           "type": "item_equipped",
-          "item": 22
+          "item": 21
         },
         {
           "type": "turn_advanced",
           "turn": 393
         }
       ],
-      "state_hash": "11a88f32b173bbd1"
+      "state_hash": "d11602be5dc06615"
     },
     {
-      "revision": 411,
+      "revision": 412,
       "command": {
         "origin": "player",
         "command": {
@@ -12396,10 +12424,10 @@
           "turn": 394
         }
       ],
-      "state_hash": "3f74b6d88a050932"
+      "state_hash": "34c63670c1e03156"
     },
     {
-      "revision": 412,
+      "revision": 413,
       "command": {
         "origin": "player",
         "command": {
@@ -12424,10 +12452,10 @@
           "turn": 395
         }
       ],
-      "state_hash": "f7867052198dd22f"
+      "state_hash": "250325524383838f"
     },
     {
-      "revision": 413,
+      "revision": 414,
       "command": {
         "origin": "player",
         "command": {
@@ -12452,10 +12480,10 @@
           "turn": 396
         }
       ],
-      "state_hash": "4b51c1012011b016"
+      "state_hash": "a62736409d55b78a"
     },
     {
-      "revision": 414,
+      "revision": 415,
       "command": {
         "origin": "player",
         "command": {
@@ -12476,10 +12504,10 @@
           "turn": 397
         }
       ],
-      "state_hash": "f2eeaccccf9a64da"
+      "state_hash": "a4438b3996859e78"
     },
     {
-      "revision": 415,
+      "revision": 416,
       "command": {
         "origin": "player",
         "command": {
@@ -12504,10 +12532,10 @@
           "turn": 398
         }
       ],
-      "state_hash": "ddc3a24a42874d9d"
+      "state_hash": "f03f305e16b496bf"
     },
     {
-      "revision": 416,
+      "revision": 417,
       "command": {
         "origin": "player",
         "command": {
@@ -12532,10 +12560,10 @@
           "turn": 399
         }
       ],
-      "state_hash": "7cf95313bc2cbbe0"
+      "state_hash": "367a0dbc5c30c742"
     },
     {
-      "revision": 417,
+      "revision": 418,
       "command": {
         "origin": "player",
         "command": {
@@ -12556,10 +12584,10 @@
           "turn": 400
         }
       ],
-      "state_hash": "9fd9ae7ecd24a7b2"
+      "state_hash": "b85923ea004f5956"
     },
     {
-      "revision": 418,
+      "revision": 419,
       "command": {
         "origin": "player",
         "command": {
@@ -12584,10 +12612,10 @@
           "turn": 401
         }
       ],
-      "state_hash": "88d38fcd5432b520"
+      "state_hash": "23ff8f50b09dfdd4"
     },
     {
-      "revision": 419,
+      "revision": 420,
       "command": {
         "origin": "player",
         "command": {
@@ -12612,10 +12640,10 @@
           "turn": 402
         }
       ],
-      "state_hash": "da2123c845ba89cd"
+      "state_hash": "13bf52ac51ea721e"
     },
     {
-      "revision": 420,
+      "revision": 421,
       "command": {
         "origin": "player",
         "command": {
@@ -12640,10 +12668,10 @@
           "turn": 403
         }
       ],
-      "state_hash": "2a3367c6125b45c7"
+      "state_hash": "2c1e157499cb838d"
     },
     {
-      "revision": 421,
+      "revision": 422,
       "command": {
         "origin": "player",
         "command": {
@@ -12668,10 +12696,10 @@
           "turn": 404
         }
       ],
-      "state_hash": "b40cb5879f464bf6"
+      "state_hash": "aac47bd6deb698b4"
     },
     {
-      "revision": 422,
+      "revision": 423,
       "command": {
         "origin": "player",
         "command": {
@@ -12696,10 +12724,10 @@
           "turn": 405
         }
       ],
-      "state_hash": "3e3136e78db213d6"
+      "state_hash": "6edd02ae4908588c"
     },
     {
-      "revision": 423,
+      "revision": 424,
       "command": {
         "origin": "player",
         "command": {
@@ -12724,10 +12752,10 @@
           "turn": 406
         }
       ],
-      "state_hash": "9550a28b41e0cb69"
+      "state_hash": "3dd8edca3a0f8747"
     },
     {
-      "revision": 424,
+      "revision": 425,
       "command": {
         "origin": "player",
         "command": {
@@ -12752,10 +12780,10 @@
           "turn": 407
         }
       ],
-      "state_hash": "092d6ede8503f808"
+      "state_hash": "dc2e2d85208ae5b6"
     },
     {
-      "revision": 425,
+      "revision": 426,
       "command": {
         "origin": "player",
         "command": {
@@ -12780,10 +12808,10 @@
           "turn": 408
         }
       ],
-      "state_hash": "231a30b3db4f2f83"
+      "state_hash": "b062ce508ac68eb1"
     },
     {
-      "revision": 426,
+      "revision": 427,
       "command": {
         "origin": "player",
         "command": {
@@ -12804,10 +12832,10 @@
           "turn": 409
         }
       ],
-      "state_hash": "b6d6631b4c46e3cf"
+      "state_hash": "5523481aa586e1ab"
     },
     {
-      "revision": 427,
+      "revision": 428,
       "command": {
         "origin": "player",
         "command": {
@@ -12832,10 +12860,10 @@
           "turn": 410
         }
       ],
-      "state_hash": "e49b01d59d09ff1d"
+      "state_hash": "d245ec00a7365ab3"
     },
     {
-      "revision": 428,
+      "revision": 429,
       "command": {
         "origin": "player",
         "command": {
@@ -12860,10 +12888,10 @@
           "turn": 411
         }
       ],
-      "state_hash": "824ea86ec7da0e8a"
+      "state_hash": "a25b4048d3341974"
     },
     {
-      "revision": 429,
+      "revision": 430,
       "command": {
         "origin": "player",
         "command": {
@@ -12888,10 +12916,10 @@
           "turn": 412
         }
       ],
-      "state_hash": "add506201e72fe47"
+      "state_hash": "59bf69dfb9a00156"
     },
     {
-      "revision": 430,
+      "revision": 431,
       "command": {
         "origin": "player",
         "command": {
@@ -12916,10 +12944,10 @@
           "turn": 413
         }
       ],
-      "state_hash": "4c1e4d99167e3b8d"
+      "state_hash": "3f4d80f7758334bd"
     },
     {
-      "revision": 431,
+      "revision": 432,
       "command": {
         "origin": "player",
         "command": {
@@ -12944,10 +12972,10 @@
           "turn": 414
         }
       ],
-      "state_hash": "856c602815f94cf0"
+      "state_hash": "614fb3e9bf0894c4"
     },
     {
-      "revision": 432,
+      "revision": 433,
       "command": {
         "origin": "player",
         "command": {
@@ -12972,10 +13000,10 @@
           "turn": 415
         }
       ],
-      "state_hash": "de6ccb84e2892c7b"
+      "state_hash": "be8adc84355bc073"
     },
     {
-      "revision": 433,
+      "revision": 434,
       "command": {
         "origin": "player",
         "command": {
@@ -13000,10 +13028,10 @@
           "turn": 416
         }
       ],
-      "state_hash": "de93c1edcedc27b7"
+      "state_hash": "bd0bd3d243b63355"
     },
     {
-      "revision": 434,
+      "revision": 435,
       "command": {
         "origin": "player",
         "command": {
@@ -13028,10 +13056,10 @@
           "turn": 417
         }
       ],
-      "state_hash": "b0a55916dc92a3e4"
+      "state_hash": "67e92eb1a888038a"
     },
     {
-      "revision": 435,
+      "revision": 436,
       "command": {
         "origin": "player",
         "command": {
@@ -13056,10 +13084,10 @@
           "turn": 418
         }
       ],
-      "state_hash": "a7e5ac31e3478f71"
+      "state_hash": "273c79cb318960eb"
     },
     {
-      "revision": 436,
+      "revision": 437,
       "command": {
         "origin": "player",
         "command": {
@@ -13084,10 +13112,10 @@
           "turn": 419
         }
       ],
-      "state_hash": "4496a944715475d2"
+      "state_hash": "ec2b8effd204008c"
     },
     {
-      "revision": 437,
+      "revision": 438,
       "command": {
         "origin": "player",
         "command": {
@@ -13108,10 +13136,10 @@
           "turn": 420
         }
       ],
-      "state_hash": "f6b259d5f76d2647"
+      "state_hash": "9157d375c3ecafe9"
     },
     {
-      "revision": 438,
+      "revision": 439,
       "command": {
         "origin": "player",
         "command": {
@@ -13136,10 +13164,10 @@
           "turn": 421
         }
       ],
-      "state_hash": "f96ec0de468133b6"
+      "state_hash": "98cbbf0228552e0c"
     },
     {
-      "revision": 439,
+      "revision": 440,
       "command": {
         "origin": "player",
         "command": {
@@ -13164,10 +13192,10 @@
           "turn": 422
         }
       ],
-      "state_hash": "c16002916fdcf5b0"
+      "state_hash": "2fd75e82be578d81"
     },
     {
-      "revision": 440,
+      "revision": 441,
       "command": {
         "origin": "player",
         "command": {
@@ -13192,10 +13220,10 @@
           "turn": 423
         }
       ],
-      "state_hash": "16e6a4ba8b092e30"
+      "state_hash": "0860b40be2da09b0"
     },
     {
-      "revision": 441,
+      "revision": 442,
       "command": {
         "origin": "player",
         "command": {
@@ -13220,10 +13248,10 @@
           "turn": 424
         }
       ],
-      "state_hash": "d8761fbb6fc0ed4f"
+      "state_hash": "c5d0b64de7a0f5cb"
     },
     {
-      "revision": 442,
+      "revision": 443,
       "command": {
         "origin": "player",
         "command": {
@@ -13248,10 +13276,10 @@
           "turn": 425
         }
       ],
-      "state_hash": "850df51fae21dfaa"
+      "state_hash": "2db3900dd00e4592"
     },
     {
-      "revision": 443,
+      "revision": 444,
       "command": {
         "origin": "player",
         "command": {
@@ -13276,10 +13304,10 @@
           "turn": 426
         }
       ],
-      "state_hash": "a459a5ae154f0491"
+      "state_hash": "26625510bcd67b2d"
     },
     {
-      "revision": 444,
+      "revision": 445,
       "command": {
         "origin": "player",
         "command": {
@@ -13304,10 +13332,10 @@
           "turn": 427
         }
       ],
-      "state_hash": "e339258a0d0748d4"
+      "state_hash": "7c1dd7f7e510e5a4"
     },
     {
-      "revision": 445,
+      "revision": 446,
       "command": {
         "origin": "player",
         "command": {
@@ -13335,10 +13363,10 @@
           "turn": 428
         }
       ],
-      "state_hash": "068e423604cddfea"
+      "state_hash": "02d648fcab02a0c2"
     },
     {
-      "revision": 446,
+      "revision": 447,
       "command": {
         "origin": "player",
         "command": {
@@ -13388,10 +13416,10 @@
           "with": 3
         }
       ],
-      "state_hash": "881d7da8dc226835"
+      "state_hash": "b83e7ead2dad2063"
     },
     {
-      "revision": 447,
+      "revision": 448,
       "command": {
         "origin": "player",
         "command": {
@@ -13416,10 +13444,10 @@
           "turn": 429
         }
       ],
-      "state_hash": "c6fd9f30f097edcc"
+      "state_hash": "8e23c39988356bf2"
     },
     {
-      "revision": 448,
+      "revision": 449,
       "command": {
         "origin": "player",
         "command": {
@@ -13444,10 +13472,10 @@
           "turn": 430
         }
       ],
-      "state_hash": "b055ed887f6b931a"
+      "state_hash": "513aa097d16decb2"
     },
     {
-      "revision": 449,
+      "revision": 450,
       "command": {
         "origin": "player",
         "command": {
@@ -13472,10 +13500,10 @@
           "turn": 431
         }
       ],
-      "state_hash": "90ced3802ecd2deb"
+      "state_hash": "33c296a62a8bdcd2"
     },
     {
-      "revision": 450,
+      "revision": 451,
       "command": {
         "origin": "player",
         "command": {
@@ -13500,10 +13528,10 @@
           "turn": 432
         }
       ],
-      "state_hash": "f504f3687a1d429f"
+      "state_hash": "bf89bed6ac144b99"
     },
     {
-      "revision": 451,
+      "revision": 452,
       "command": {
         "origin": "player",
         "command": {
@@ -13528,10 +13556,10 @@
           "turn": 433
         }
       ],
-      "state_hash": "260f17f238ca9050"
+      "state_hash": "d8e7dd26c5d7c1da"
     },
     {
-      "revision": 452,
+      "revision": 453,
       "command": {
         "origin": "player",
         "command": {
@@ -13556,10 +13584,10 @@
           "turn": 434
         }
       ],
-      "state_hash": "644de81a13aff6ac"
+      "state_hash": "bcc8239278f389fe"
     },
     {
-      "revision": 453,
+      "revision": 454,
       "command": {
         "origin": "player",
         "command": {
@@ -13584,10 +13612,10 @@
           "turn": 435
         }
       ],
-      "state_hash": "d6d85a547b0fa89f"
+      "state_hash": "b5f1f3e190d65d8d"
     },
     {
-      "revision": 454,
+      "revision": 455,
       "command": {
         "origin": "player",
         "command": {
@@ -13612,10 +13640,10 @@
           "turn": 436
         }
       ],
-      "state_hash": "6baee0f1337494ee"
+      "state_hash": "9f000d39a7496f04"
     },
     {
-      "revision": 455,
+      "revision": 456,
       "command": {
         "origin": "player",
         "command": {
@@ -13640,10 +13668,10 @@
           "turn": 437
         }
       ],
-      "state_hash": "f353c78ec0147171"
+      "state_hash": "f01bfd8020fe6443"
     },
     {
-      "revision": 456,
+      "revision": 457,
       "command": {
         "origin": "player",
         "command": {
@@ -13668,10 +13696,10 @@
           "turn": 438
         }
       ],
-      "state_hash": "9a8517e415111ff4"
+      "state_hash": "82980cc9b9080be2"
     },
     {
-      "revision": 457,
+      "revision": 458,
       "command": {
         "origin": "player",
         "command": {
@@ -13696,10 +13724,10 @@
           "turn": 439
         }
       ],
-      "state_hash": "d306cdf6b0ab1f6e"
+      "state_hash": "59a4e4ed7b12f57e"
     },
     {
-      "revision": 458,
+      "revision": 459,
       "command": {
         "origin": "player",
         "command": {
@@ -13724,10 +13752,10 @@
           "turn": 440
         }
       ],
-      "state_hash": "8ab2e9098a9fe846"
+      "state_hash": "9f13bf3af0b78864"
     },
     {
-      "revision": 459,
+      "revision": 460,
       "command": {
         "origin": "player",
         "command": {
@@ -13752,10 +13780,10 @@
           "turn": 441
         }
       ],
-      "state_hash": "c8c9934ec3aa7e6d"
+      "state_hash": "ec0d66dd63362dfe"
     },
     {
-      "revision": 460,
+      "revision": 461,
       "command": {
         "origin": "player",
         "command": {
@@ -13780,10 +13808,10 @@
           "turn": 442
         }
       ],
-      "state_hash": "9506bb5b7c84dcd7"
+      "state_hash": "19ddc65985bd96f3"
     },
     {
-      "revision": 461,
+      "revision": 462,
       "command": {
         "origin": "player",
         "command": {
@@ -13808,10 +13836,10 @@
           "turn": 443
         }
       ],
-      "state_hash": "4c80dc01b20c9e2c"
+      "state_hash": "33899afdb3cdc030"
     },
     {
-      "revision": 462,
+      "revision": 463,
       "command": {
         "origin": "player",
         "command": {
@@ -13836,10 +13864,10 @@
           "turn": 444
         }
       ],
-      "state_hash": "38fd0dbcefa8e751"
+      "state_hash": "3eb90e277f9a9dcd"
     },
     {
-      "revision": 463,
+      "revision": 464,
       "command": {
         "origin": "player",
         "command": {
@@ -13864,10 +13892,10 @@
           "turn": 445
         }
       ],
-      "state_hash": "9c8ccb53972f652e"
+      "state_hash": "6dfc9fac4047a56a"
     },
     {
-      "revision": 464,
+      "revision": 465,
       "command": {
         "origin": "player",
         "command": {
@@ -13892,10 +13920,10 @@
           "turn": 446
         }
       ],
-      "state_hash": "efbe867621c7098d"
+      "state_hash": "742b699583c7b575"
     },
     {
-      "revision": 465,
+      "revision": 466,
       "command": {
         "origin": "player",
         "command": {
@@ -13920,10 +13948,10 @@
           "turn": 447
         }
       ],
-      "state_hash": "554d679b31aeba68"
+      "state_hash": "149fc161d185dbc0"
     },
     {
-      "revision": 466,
+      "revision": 467,
       "command": {
         "origin": "player",
         "command": {
@@ -13948,10 +13976,10 @@
           "turn": 448
         }
       ],
-      "state_hash": "166cbc0621d917f1"
+      "state_hash": "7c0f02b756299b09"
     },
     {
-      "revision": 467,
+      "revision": 468,
       "command": {
         "origin": "player",
         "command": {
@@ -13976,10 +14004,10 @@
           "turn": 449
         }
       ],
-      "state_hash": "d8dd83d500806bde"
+      "state_hash": "f0e300a475bd491e"
     },
     {
-      "revision": 468,
+      "revision": 469,
       "command": {
         "origin": "player",
         "command": {
@@ -14004,10 +14032,10 @@
           "turn": 450
         }
       ],
-      "state_hash": "ceedcd7d844530b0"
+      "state_hash": "ff8a241901bb918e"
     },
     {
-      "revision": 469,
+      "revision": 470,
       "command": {
         "origin": "player",
         "command": {
@@ -14032,10 +14060,10 @@
           "turn": 451
         }
       ],
-      "state_hash": "ff33fcd17417f1e2"
+      "state_hash": "93114615f6bad239"
     },
     {
-      "revision": 470,
+      "revision": 471,
       "command": {
         "origin": "player",
         "command": {
@@ -14060,10 +14088,10 @@
           "turn": 452
         }
       ],
-      "state_hash": "e8d1b7a447da11f6"
+      "state_hash": "dd184f0ece8218ea"
     },
     {
-      "revision": 471,
+      "revision": 472,
       "command": {
         "origin": "player",
         "command": {
@@ -14088,10 +14116,10 @@
           "turn": 453
         }
       ],
-      "state_hash": "cf1c0786654750f2"
+      "state_hash": "9cb94a5137dd8996"
     },
     {
-      "revision": 472,
+      "revision": 473,
       "command": {
         "origin": "player",
         "command": {
@@ -14116,10 +14144,10 @@
           "turn": 454
         }
       ],
-      "state_hash": "07b88a5961bf110d"
+      "state_hash": "f502dc00055d92fd"
     },
     {
-      "revision": 473,
+      "revision": 474,
       "command": {
         "origin": "player",
         "command": {
@@ -14144,10 +14172,10 @@
           "turn": 455
         }
       ],
-      "state_hash": "06d940a0472e0428"
+      "state_hash": "f1ebcd4df3a50f90"
     },
     {
-      "revision": 474,
+      "revision": 475,
       "command": {
         "origin": "player",
         "command": {
@@ -14172,10 +14200,10 @@
           "turn": 456
         }
       ],
-      "state_hash": "34fcebd4c0f2a603"
+      "state_hash": "cbc8e67e1e6c4ec7"
     },
     {
-      "revision": 475,
+      "revision": 476,
       "command": {
         "origin": "player",
         "command": {
@@ -14200,10 +14228,10 @@
           "turn": 457
         }
       ],
-      "state_hash": "9c9aae2f92b93e9e"
+      "state_hash": "5f953e32d5b50822"
     },
     {
-      "revision": 476,
+      "revision": 477,
       "command": {
         "origin": "player",
         "command": {
@@ -14228,10 +14256,10 @@
           "turn": 458
         }
       ],
-      "state_hash": "bee4d0cf61cef981"
+      "state_hash": "8a334c6e8bfad949"
     },
     {
-      "revision": 477,
+      "revision": 478,
       "command": {
         "origin": "player",
         "command": {
@@ -14256,10 +14284,10 @@
           "turn": 459
         }
       ],
-      "state_hash": "b8a534ec371918e4"
+      "state_hash": "0d83ec0ca7b6a93c"
     },
     {
-      "revision": 478,
+      "revision": 479,
       "command": {
         "origin": "player",
         "command": {
@@ -14284,10 +14312,10 @@
           "turn": 460
         }
       ],
-      "state_hash": "7a9a43f98e28021e"
+      "state_hash": "1a14a7605875c980"
     },
     {
-      "revision": 479,
+      "revision": 480,
       "command": {
         "origin": "player",
         "command": {
@@ -14312,10 +14340,10 @@
           "turn": 461
         }
       ],
-      "state_hash": "6349d785a62d0ba3"
+      "state_hash": "e7ccba9f5fc31ecc"
     },
     {
-      "revision": 480,
+      "revision": 481,
       "command": {
         "origin": "player",
         "command": {
@@ -14340,10 +14368,10 @@
           "turn": 462
         }
       ],
-      "state_hash": "c969eb593b2443eb"
+      "state_hash": "4b2f684f853a1bdf"
     },
     {
-      "revision": 481,
+      "revision": 482,
       "command": {
         "origin": "player",
         "command": {
@@ -14368,10 +14396,10 @@
           "turn": 463
         }
       ],
-      "state_hash": "bfb63a89a18b5aae"
+      "state_hash": "ecf431c55a12f182"
     },
     {
-      "revision": 482,
+      "revision": 483,
       "command": {
         "origin": "player",
         "command": {
@@ -14399,10 +14427,10 @@
           "turn": 464
         }
       ],
-      "state_hash": "5974c2c6be0b3b87"
+      "state_hash": "1250e0b4506f85d9"
     },
     {
-      "revision": 483,
+      "revision": 484,
       "command": {
         "origin": "player",
         "command": {
@@ -14437,10 +14465,10 @@
           "with": 5
         }
       ],
-      "state_hash": "6cf53b186e707f7f"
+      "state_hash": "15dbeffc19fa20ab"
     },
     {
-      "revision": 484,
+      "revision": 485,
       "command": {
         "origin": "player",
         "command": {
@@ -14465,10 +14493,10 @@
           "turn": 465
         }
       ],
-      "state_hash": "afc8cf41b6255b9a"
+      "state_hash": "ee8edbc789403ac2"
     },
     {
-      "revision": 485,
+      "revision": 486,
       "command": {
         "origin": "player",
         "command": {
@@ -14493,10 +14521,10 @@
           "turn": 466
         }
       ],
-      "state_hash": "54ed92e3fd26a655"
+      "state_hash": "8519b552a194a085"
     },
     {
-      "revision": 486,
+      "revision": 487,
       "command": {
         "origin": "player",
         "command": {
@@ -14521,10 +14549,10 @@
           "turn": 467
         }
       ],
-      "state_hash": "6d54fdd463efee58"
+      "state_hash": "fef554e70f41d64c"
     },
     {
-      "revision": 487,
+      "revision": 488,
       "command": {
         "origin": "player",
         "command": {
@@ -14549,10 +14577,10 @@
           "turn": 468
         }
       ],
-      "state_hash": "aee010a374e06c1b"
+      "state_hash": "509fb17798cd06af"
     },
     {
-      "revision": 488,
+      "revision": 489,
       "command": {
         "origin": "player",
         "command": {
@@ -14577,10 +14605,10 @@
           "turn": 469
         }
       ],
-      "state_hash": "8d430942921460de"
+      "state_hash": "ee79ba603bfda3d6"
     },
     {
-      "revision": 489,
+      "revision": 490,
       "command": {
         "origin": "player",
         "command": {
@@ -14605,10 +14633,10 @@
           "turn": 470
         }
       ],
-      "state_hash": "04555590d13dde40"
+      "state_hash": "cf7633c43825fb5b"
     },
     {
-      "revision": 490,
+      "revision": 491,
       "command": {
         "origin": "player",
         "command": {
@@ -14633,10 +14661,10 @@
           "turn": 471
         }
       ],
-      "state_hash": "679ae283aad7c8aa"
+      "state_hash": "38570a52a9efa322"
     },
     {
-      "revision": 491,
+      "revision": 492,
       "command": {
         "origin": "player",
         "command": {
@@ -14661,10 +14689,10 @@
           "turn": 472
         }
       ],
-      "state_hash": "2a5c4848e9bae7e9"
+      "state_hash": "6dc703e04fbb4ce9"
     },
     {
-      "revision": 492,
+      "revision": 493,
       "command": {
         "origin": "player",
         "command": {
@@ -14689,10 +14717,10 @@
           "turn": 473
         }
       ],
-      "state_hash": "6af381c1d81dd68c"
+      "state_hash": "0240b939355d99d8"
     },
     {
-      "revision": 493,
+      "revision": 494,
       "command": {
         "origin": "player",
         "command": {
@@ -14717,10 +14745,10 @@
           "turn": 474
         }
       ],
-      "state_hash": "5afa19abf34c82c3"
+      "state_hash": "27c00290ccbec85f"
     },
     {
-      "revision": 494,
+      "revision": 495,
       "command": {
         "origin": "player",
         "command": {
@@ -14745,10 +14773,10 @@
           "turn": 475
         }
       ],
-      "state_hash": "607ae53ad9033267"
+      "state_hash": "b9b21abae6220353"
     },
     {
-      "revision": 495,
+      "revision": 496,
       "command": {
         "origin": "player",
         "command": {
@@ -14773,10 +14801,10 @@
           "turn": 476
         }
       ],
-      "state_hash": "db85c4222cf4f6b8"
+      "state_hash": "89f12be0b1cb8d98"
     },
     {
-      "revision": 496,
+      "revision": 497,
       "command": {
         "origin": "player",
         "command": {
@@ -14801,10 +14829,10 @@
           "turn": 477
         }
       ],
-      "state_hash": "85e3dac11c15c899"
+      "state_hash": "6cde7c24e39eaabd"
     },
     {
-      "revision": 497,
+      "revision": 498,
       "command": {
         "origin": "player",
         "command": {
@@ -14829,10 +14857,10 @@
           "turn": 478
         }
       ],
-      "state_hash": "720130d97814a3b4"
+      "state_hash": "725405e9e5d21238"
     },
     {
-      "revision": 498,
+      "revision": 499,
       "command": {
         "origin": "player",
         "command": {
@@ -14857,10 +14885,10 @@
           "turn": 479
         }
       ],
-      "state_hash": "712f431b04975ea3"
+      "state_hash": "d00fafcb2b7c04a3"
     },
     {
-      "revision": 499,
+      "revision": 500,
       "command": {
         "origin": "player",
         "command": {
@@ -14885,10 +14913,10 @@
           "turn": 480
         }
       ],
-      "state_hash": "a6850d54a120b503"
+      "state_hash": "4d26595d5aae5379"
     },
     {
-      "revision": 500,
+      "revision": 501,
       "command": {
         "origin": "player",
         "command": {
@@ -14916,10 +14944,10 @@
           "turn": 481
         }
       ],
-      "state_hash": "4bb2e5512db436fd"
+      "state_hash": "e3b48da5b4ee0ebf"
     },
     {
-      "revision": 501,
+      "revision": 502,
       "command": {
         "origin": "player",
         "command": {
@@ -14939,7 +14967,7 @@
           "type": "item_received",
           "item": {
             "id": 24,
-            "template": "ration_bar",
+            "template": "first_aid_kit",
             "location": {
               "kind": "player"
             },
@@ -14974,10 +15002,10 @@
           "with": 7
         }
       ],
-      "state_hash": "24307246d428befe"
+      "state_hash": "037de21828f4dbff"
     },
     {
-      "revision": 502,
+      "revision": 503,
       "command": {
         "origin": "player",
         "command": {
@@ -15002,10 +15030,10 @@
           "turn": 482
         }
       ],
-      "state_hash": "3b3002cfaa2d4a7f"
+      "state_hash": "af450e2045de9228"
     },
     {
-      "revision": 503,
+      "revision": 504,
       "command": {
         "origin": "player",
         "command": {
@@ -15030,10 +15058,10 @@
           "turn": 483
         }
       ],
-      "state_hash": "61b3a5eff343c1fe"
+      "state_hash": "2e0aafedd96c00d3"
     },
     {
-      "revision": 504,
+      "revision": 505,
       "command": {
         "origin": "player",
         "command": {
@@ -15058,10 +15086,10 @@
           "turn": 484
         }
       ],
-      "state_hash": "044296eec79b86dd"
+      "state_hash": "b66c2cdaeaba754e"
     },
     {
-      "revision": 505,
+      "revision": 506,
       "command": {
         "origin": "player",
         "command": {
@@ -15089,10 +15117,10 @@
           "turn": 485
         }
       ],
-      "state_hash": "e969c139f03eda94"
+      "state_hash": "80662a2b2881ae79"
     },
     {
-      "revision": 506,
+      "revision": 507,
       "command": {
         "origin": "player",
         "command": {
@@ -15119,10 +15147,10 @@
           "line": "Tiny crisis. Our flagship demo unit wandered into the Prize Vault, and the live showcase starts whenever I say so, which is soon. Fetch it and I'll make you a featured contestant."
         }
       ],
-      "state_hash": "ce9c6d69db37b338"
+      "state_hash": "31a01717608c93f9"
     },
     {
-      "revision": 507,
+      "revision": 508,
       "command": {
         "origin": "player",
         "command": {
@@ -15162,10 +15190,10 @@
           "with": 10
         }
       ],
-      "state_hash": "6b0df3fb487c937c"
+      "state_hash": "38dc86ae60749029"
     },
     {
-      "revision": 508,
+      "revision": 509,
       "command": {
         "origin": "player",
         "command": {
@@ -15190,10 +15218,10 @@
           "turn": 486
         }
       ],
-      "state_hash": "6344ec0a345e6841"
+      "state_hash": "804e211ccd833df6"
     },
     {
-      "revision": 509,
+      "revision": 510,
       "command": {
         "origin": "player",
         "command": {
@@ -15218,10 +15246,10 @@
           "turn": 487
         }
       ],
-      "state_hash": "f7117f02e0b1975c"
+      "state_hash": "88acda605cda6e60"
     },
     {
-      "revision": 510,
+      "revision": 511,
       "command": {
         "origin": "player",
         "command": {
@@ -15246,10 +15274,10 @@
           "turn": 488
         }
       ],
-      "state_hash": "611cedb44827144a"
+      "state_hash": "9ce467e549166391"
     },
     {
-      "revision": 511,
+      "revision": 512,
       "command": {
         "origin": "player",
         "command": {
@@ -15274,10 +15302,10 @@
           "turn": 489
         }
       ],
-      "state_hash": "f0792d3539df1e73"
+      "state_hash": "0c2f961d1bb410ba"
     },
     {
-      "revision": 512,
+      "revision": 513,
       "command": {
         "origin": "player",
         "command": {
@@ -15302,10 +15330,10 @@
           "turn": 490
         }
       ],
-      "state_hash": "d3b30bc56b761e8f"
+      "state_hash": "bba60618673ad26c"
     },
     {
-      "revision": 513,
+      "revision": 514,
       "command": {
         "origin": "player",
         "command": {
@@ -15330,10 +15358,10 @@
           "turn": 491
         }
       ],
-      "state_hash": "ef6579602242facd"
+      "state_hash": "a3c49028f5fb0326"
     },
     {
-      "revision": 514,
+      "revision": 515,
       "command": {
         "origin": "player",
         "command": {
@@ -15358,10 +15386,10 @@
           "turn": 492
         }
       ],
-      "state_hash": "282f532a0f83f5b6"
+      "state_hash": "f5a6fdc741328323"
     },
     {
-      "revision": 515,
+      "revision": 516,
       "command": {
         "origin": "player",
         "command": {
@@ -15386,10 +15414,10 @@
           "turn": 493
         }
       ],
-      "state_hash": "358873f587155d5b"
+      "state_hash": "2872183bd3f86e60"
     },
     {
-      "revision": 516,
+      "revision": 517,
       "command": {
         "origin": "player",
         "command": {
@@ -15414,10 +15442,10 @@
           "turn": 494
         }
       ],
-      "state_hash": "aaf1cc61dc3637cc"
+      "state_hash": "4b818c91a0f7d465"
     },
     {
-      "revision": 517,
+      "revision": 518,
       "command": {
         "origin": "player",
         "command": {
@@ -15442,10 +15470,10 @@
           "turn": 495
         }
       ],
-      "state_hash": "2a3c104eaeae8191"
+      "state_hash": "49027807d79cd3c2"
     },
     {
-      "revision": 518,
+      "revision": 519,
       "command": {
         "origin": "player",
         "command": {
@@ -15470,10 +15498,10 @@
           "turn": 496
         }
       ],
-      "state_hash": "510a799b265cf07a"
+      "state_hash": "bf09b99b88b9f27f"
     },
     {
-      "revision": 519,
+      "revision": 520,
       "command": {
         "origin": "player",
         "command": {
@@ -15498,10 +15526,10 @@
           "turn": 497
         }
       ],
-      "state_hash": "80f8109784fe4e4f"
+      "state_hash": "d1e96aae2f0b90f5"
     },
     {
-      "revision": 520,
+      "revision": 521,
       "command": {
         "origin": "player",
         "command": {
@@ -15526,10 +15554,10 @@
           "turn": 498
         }
       ],
-      "state_hash": "8a1f40a77f4ed2b1"
+      "state_hash": "28c72e04a98bce24"
     },
     {
-      "revision": 521,
+      "revision": 522,
       "command": {
         "origin": "player",
         "command": {
@@ -15554,10 +15582,10 @@
           "turn": 499
         }
       ],
-      "state_hash": "4d4ab5255b8ca568"
+      "state_hash": "bb4264ffc30b496f"
     },
     {
-      "revision": 522,
+      "revision": 523,
       "command": {
         "origin": "player",
         "command": {
@@ -15582,10 +15610,10 @@
           "turn": 500
         }
       ],
-      "state_hash": "9ad0a49ec33f23df"
+      "state_hash": "cfff3c6573f07126"
     },
     {
-      "revision": 523,
+      "revision": 524,
       "command": {
         "origin": "player",
         "command": {
@@ -15610,10 +15638,10 @@
           "turn": 501
         }
       ],
-      "state_hash": "8001d18ba375a3a9"
+      "state_hash": "aa8ab9512ee6d242"
     },
     {
-      "revision": 524,
+      "revision": 525,
       "command": {
         "origin": "player",
         "command": {
@@ -15638,10 +15666,10 @@
           "turn": 502
         }
       ],
-      "state_hash": "574aa7e732c5976e"
+      "state_hash": "68805a08360ea84f"
     },
     {
-      "revision": 525,
+      "revision": 526,
       "command": {
         "origin": "player",
         "command": {
@@ -15666,10 +15694,10 @@
           "turn": 503
         }
       ],
-      "state_hash": "a9da4cd810e0711b"
+      "state_hash": "3ee6a046a2d7c8fc"
     },
     {
-      "revision": 526,
+      "revision": 527,
       "command": {
         "origin": "player",
         "command": {
@@ -15694,10 +15722,10 @@
           "turn": 504
         }
       ],
-      "state_hash": "0990e5b18e5f5128"
+      "state_hash": "27ee0374f2e72639"
     },
     {
-      "revision": 527,
+      "revision": 528,
       "command": {
         "origin": "player",
         "command": {
@@ -15722,10 +15750,10 @@
           "turn": 505
         }
       ],
-      "state_hash": "f32472424f7a5d3d"
+      "state_hash": "369dd4fccb07f44e"
     },
     {
-      "revision": 528,
+      "revision": 529,
       "command": {
         "origin": "player",
         "command": {
@@ -15750,10 +15778,10 @@
           "turn": 506
         }
       ],
-      "state_hash": "86793542bd4e7f35"
+      "state_hash": "1f8ec5939f0dd7ee"
     },
     {
-      "revision": 529,
+      "revision": 530,
       "command": {
         "origin": "player",
         "command": {
@@ -15778,10 +15806,10 @@
           "turn": 507
         }
       ],
-      "state_hash": "aa992d1639e9cf44"
+      "state_hash": "727a13d9ab13870c"
     },
     {
-      "revision": 530,
+      "revision": 531,
       "command": {
         "origin": "player",
         "command": {
@@ -15806,10 +15834,10 @@
           "turn": 508
         }
       ],
-      "state_hash": "58293d4dc5e19a06"
+      "state_hash": "754a2d6a31f32585"
     },
     {
-      "revision": 531,
+      "revision": 532,
       "command": {
         "origin": "player",
         "command": {
@@ -15834,10 +15862,10 @@
           "turn": 509
         }
       ],
-      "state_hash": "7fb9e63c5527d987"
+      "state_hash": "b237e88929937e4a"
     },
     {
-      "revision": 532,
+      "revision": 533,
       "command": {
         "origin": "player",
         "command": {
@@ -15862,10 +15890,10 @@
           "turn": 510
         }
       ],
-      "state_hash": "9c14a0566c247edd"
+      "state_hash": "38469ebdde32efc6"
     },
     {
-      "revision": 533,
+      "revision": 534,
       "command": {
         "origin": "player",
         "command": {
@@ -15890,10 +15918,10 @@
           "turn": 511
         }
       ],
-      "state_hash": "d1be300505ea30cb"
+      "state_hash": "11f0804c92bc7b02"
     },
     {
-      "revision": 534,
+      "revision": 535,
       "command": {
         "origin": "player",
         "command": {
@@ -15918,10 +15946,10 @@
           "turn": 512
         }
       ],
-      "state_hash": "6abe5b51fd1783b2"
+      "state_hash": "c5f416fe6cf197e5"
     },
     {
-      "revision": 535,
+      "revision": 536,
       "command": {
         "origin": "player",
         "command": {
@@ -15949,10 +15977,10 @@
           "turn": 513
         }
       ],
-      "state_hash": "b70cf3a2862229e5"
+      "state_hash": "4e5b86a3c267dc70"
     },
     {
-      "revision": 536,
+      "revision": 537,
       "command": {
         "origin": "player",
         "command": {
@@ -15996,10 +16024,10 @@
           "line": "Everything here is suspicious. I had one real thing: an employee-of-the-month prize voucher. Someone lifted it in the Sponsor Lounge. Find it?"
         }
       ],
-      "state_hash": "53bf730f065ed012"
+      "state_hash": "5fe0ff92487f8357"
     },
     {
-      "revision": 537,
+      "revision": 538,
       "command": {
         "origin": "player",
         "command": {
@@ -16034,10 +16062,10 @@
           "with": 11
         }
       ],
-      "state_hash": "fb560e0c715de53d"
+      "state_hash": "c881bb0797665826"
     },
     {
-      "revision": 538,
+      "revision": 539,
       "command": {
         "origin": "player",
         "command": {
@@ -16059,10 +16087,10 @@
           "turn": 514
         }
       ],
-      "state_hash": "779c841cf6271467"
+      "state_hash": "a5c2f68ff1db3398"
     },
     {
-      "revision": 539,
+      "revision": 540,
       "command": {
         "origin": "player",
         "command": {
@@ -16087,10 +16115,10 @@
           "turn": 515
         }
       ],
-      "state_hash": "8257527c745d9fa8"
+      "state_hash": "5741c20b894ce5a0"
     },
     {
-      "revision": 540,
+      "revision": 541,
       "command": {
         "origin": "player",
         "command": {
@@ -16115,10 +16143,10 @@
           "turn": 516
         }
       ],
-      "state_hash": "82d2d8d691a271df"
+      "state_hash": "c7d84a8e235aa5f4"
     },
     {
-      "revision": 541,
+      "revision": 542,
       "command": {
         "origin": "player",
         "command": {
@@ -16143,10 +16171,10 @@
           "turn": 517
         }
       ],
-      "state_hash": "5481334c4d5adeea"
+      "state_hash": "2eca78af52e91e1f"
     },
     {
-      "revision": 542,
+      "revision": 543,
       "command": {
         "origin": "player",
         "command": {
@@ -16171,10 +16199,10 @@
           "turn": 518
         }
       ],
-      "state_hash": "1e610893ec32dc95"
+      "state_hash": "55934f31ba0f51e6"
     },
     {
-      "revision": 543,
+      "revision": 544,
       "command": {
         "origin": "player",
         "command": {
@@ -16199,10 +16227,10 @@
           "turn": 519
         }
       ],
-      "state_hash": "b54008668a7ef5a0"
+      "state_hash": "aba01e6bf796f011"
     },
     {
-      "revision": 544,
+      "revision": 545,
       "command": {
         "origin": "player",
         "command": {
@@ -16227,10 +16255,10 @@
           "turn": 520
         }
       ],
-      "state_hash": "433ddb0d345531cc"
+      "state_hash": "d72870cad0c81b6b"
     },
     {
-      "revision": 545,
+      "revision": 546,
       "command": {
         "origin": "player",
         "command": {
@@ -16255,10 +16283,10 @@
           "turn": 521
         }
       ],
-      "state_hash": "eb94bceea531d89d"
+      "state_hash": "8bfc2941a3e22278"
     },
     {
-      "revision": 546,
+      "revision": 547,
       "command": {
         "origin": "player",
         "command": {
@@ -16279,10 +16307,10 @@
           "turn": 522
         }
       ],
-      "state_hash": "edba9765006cd9f0"
+      "state_hash": "20cbb6fd4bd74643"
     },
     {
-      "revision": 547,
+      "revision": 548,
       "command": {
         "origin": "player",
         "command": {
@@ -16304,10 +16332,10 @@
           "turn": 523
         }
       ],
-      "state_hash": "cd98b54ccd48024c"
+      "state_hash": "f04ca6211eaa9ed1"
     },
     {
-      "revision": 548,
+      "revision": 549,
       "command": {
         "origin": "player",
         "command": {
@@ -16329,10 +16357,10 @@
           "turn": 524
         }
       ],
-      "state_hash": "3d3f48c4a9f3b572"
+      "state_hash": "2711c6713f41043b"
     },
     {
-      "revision": 549,
+      "revision": 550,
       "command": {
         "origin": "player",
         "command": {
@@ -16357,10 +16385,10 @@
           "turn": 525
         }
       ],
-      "state_hash": "37d7a94c6d34f617"
+      "state_hash": "a61fe959e7e55b33"
     },
     {
-      "revision": 550,
+      "revision": 551,
       "command": {
         "origin": "player",
         "command": {
@@ -16385,10 +16413,10 @@
           "turn": 526
         }
       ],
-      "state_hash": "eadc33907a5eeca7"
+      "state_hash": "d8cf3f6e8b3cf5da"
     },
     {
-      "revision": 551,
+      "revision": 552,
       "command": {
         "origin": "player",
         "command": {
@@ -16409,10 +16437,10 @@
           "turn": 527
         }
       ],
-      "state_hash": "16a4957bc8181795"
+      "state_hash": "6da89332995099c2"
     },
     {
-      "revision": 552,
+      "revision": 553,
       "command": {
         "origin": "player",
         "command": {
@@ -16437,10 +16465,10 @@
           "turn": 528
         }
       ],
-      "state_hash": "b71cf4f7ae75111e"
+      "state_hash": "dd596ae9c11e9d2b"
     },
     {
-      "revision": 553,
+      "revision": 554,
       "command": {
         "origin": "player",
         "command": {
@@ -16465,10 +16493,10 @@
           "turn": 529
         }
       ],
-      "state_hash": "7c761725265c4c63"
+      "state_hash": "e2af9e47482a259c"
     },
     {
-      "revision": 554,
+      "revision": 555,
       "command": {
         "origin": "player",
         "command": {
@@ -16493,10 +16521,10 @@
           "turn": 530
         }
       ],
-      "state_hash": "6be4e53c4a7977a9"
+      "state_hash": "4e709fd17d5e9018"
     },
     {
-      "revision": 555,
+      "revision": 556,
       "command": {
         "origin": "player",
         "command": {
@@ -16529,10 +16557,10 @@
           "turn": 531
         }
       ],
-      "state_hash": "8026a3409085daec"
+      "state_hash": "da806b64adfccfe7"
     },
     {
-      "revision": 556,
+      "revision": 557,
       "command": {
         "origin": "player",
         "command": {
@@ -16569,10 +16597,10 @@
           "turn": 532
         }
       ],
-      "state_hash": "77364e4881abbeb4"
+      "state_hash": "13077e8f35909f01"
     },
     {
-      "revision": 557,
+      "revision": 558,
       "command": {
         "origin": "player",
         "command": {
@@ -16609,10 +16637,10 @@
           "turn": 533
         }
       ],
-      "state_hash": "355e6b9f69ac0988"
+      "state_hash": "ec381c8f63d9021f"
     },
     {
-      "revision": 558,
+      "revision": 559,
       "command": {
         "origin": "player",
         "command": {
@@ -16676,10 +16704,10 @@
           "turn": 534
         }
       ],
-      "state_hash": "80cfcb95cc8b0dc8"
+      "state_hash": "0dfa436f27e6f9d2"
     },
     {
-      "revision": 559,
+      "revision": 560,
       "command": {
         "origin": "player",
         "command": {
@@ -16713,7 +16741,7 @@
         {
           "type": "credits_gained",
           "amount": 5,
-          "total": 25
+          "total": 20
         },
         {
           "type": "status_ticked",
@@ -16735,10 +16763,10 @@
           "turn": 535
         }
       ],
-      "state_hash": "a2a6700decff761d"
+      "state_hash": "48ce38e3dc3dc487"
     },
     {
-      "revision": 560,
+      "revision": 561,
       "command": {
         "origin": "player",
         "command": {
@@ -16763,10 +16791,10 @@
           "turn": 536
         }
       ],
-      "state_hash": "75630f663677ef93"
+      "state_hash": "da010a89e46a51aa"
     },
     {
-      "revision": 561,
+      "revision": 562,
       "command": {
         "origin": "player",
         "command": {
@@ -16791,10 +16819,10 @@
           "turn": 537
         }
       ],
-      "state_hash": "4397f1bb18580248"
+      "state_hash": "e17fe9a86ad72e59"
     },
     {
-      "revision": 562,
+      "revision": 563,
       "command": {
         "origin": "player",
         "command": {
@@ -16815,10 +16843,10 @@
           "turn": 538
         }
       ],
-      "state_hash": "645629d7b16507ac"
+      "state_hash": "4332ddfad1739979"
     },
     {
-      "revision": 563,
+      "revision": 564,
       "command": {
         "origin": "player",
         "command": {
@@ -16843,10 +16871,10 @@
           "turn": 539
         }
       ],
-      "state_hash": "c781bed067141fcd"
+      "state_hash": "35236054d4cfec14"
     },
     {
-      "revision": 564,
+      "revision": 565,
       "command": {
         "origin": "player",
         "command": {
@@ -16871,10 +16899,10 @@
           "turn": 540
         }
       ],
-      "state_hash": "9545366ca9f2c911"
+      "state_hash": "6da5133841674636"
     },
     {
-      "revision": 565,
+      "revision": 566,
       "command": {
         "origin": "player",
         "command": {
@@ -16899,10 +16927,10 @@
           "turn": 541
         }
       ],
-      "state_hash": "6b0a3a3b08bf04cd"
+      "state_hash": "4379df4e55d800a8"
     },
     {
-      "revision": 566,
+      "revision": 567,
       "command": {
         "origin": "player",
         "command": {
@@ -16927,10 +16955,10 @@
           "turn": 542
         }
       ],
-      "state_hash": "cd1c876fa532a366"
+      "state_hash": "5fdc104af94ff63b"
     },
     {
-      "revision": 567,
+      "revision": 568,
       "command": {
         "origin": "player",
         "command": {
@@ -16955,10 +16983,10 @@
           "turn": 543
         }
       ],
-      "state_hash": "f28cfbd28d74552b"
+      "state_hash": "dc05f87519911016"
     },
     {
-      "revision": 568,
+      "revision": 569,
       "command": {
         "origin": "player",
         "command": {
@@ -16983,10 +17011,10 @@
           "turn": 544
         }
       ],
-      "state_hash": "cdf0c8be10a8199c"
+      "state_hash": "60ed4acb8b08e7d9"
     },
     {
-      "revision": 569,
+      "revision": 570,
       "command": {
         "origin": "player",
         "command": {
@@ -17011,10 +17039,10 @@
           "turn": 545
         }
       ],
-      "state_hash": "0af8905347333131"
+      "state_hash": "eadb308855ee3b21"
     },
     {
-      "revision": 570,
+      "revision": 571,
       "command": {
         "origin": "player",
         "command": {
@@ -17039,10 +17067,10 @@
           "turn": 546
         }
       ],
-      "state_hash": "a90b151624ba93f5"
+      "state_hash": "4a51a0cb7c0ede6e"
     },
     {
-      "revision": 571,
+      "revision": 572,
       "command": {
         "origin": "player",
         "command": {
@@ -17067,10 +17095,10 @@
           "turn": 547
         }
       ],
-      "state_hash": "a48b66eb5d1ef994"
+      "state_hash": "b89a9eae0e005217"
     },
     {
-      "revision": 572,
+      "revision": 573,
       "command": {
         "origin": "player",
         "command": {
@@ -17095,10 +17123,10 @@
           "turn": 548
         }
       ],
-      "state_hash": "055f4ab71eea7873"
+      "state_hash": "cdec69968231319c"
     },
     {
-      "revision": 573,
+      "revision": 574,
       "command": {
         "origin": "player",
         "command": {
@@ -17123,10 +17151,10 @@
           "turn": 549
         }
       ],
-      "state_hash": "9e2da9461e2fe44a"
+      "state_hash": "575202606d301d45"
     },
     {
-      "revision": 574,
+      "revision": 575,
       "command": {
         "origin": "player",
         "command": {
@@ -17151,10 +17179,10 @@
           "turn": 550
         }
       ],
-      "state_hash": "8a33786a0f45b7e0"
+      "state_hash": "66180d69f0473749"
     },
     {
-      "revision": 575,
+      "revision": 576,
       "command": {
         "origin": "player",
         "command": {
@@ -17179,10 +17207,10 @@
           "turn": 551
         }
       ],
-      "state_hash": "37063fff6d0e2d89"
+      "state_hash": "f1487f77f91b95c0"
     },
     {
-      "revision": 576,
+      "revision": 577,
       "command": {
         "origin": "player",
         "command": {
@@ -17207,10 +17235,10 @@
           "turn": 552
         }
       ],
-      "state_hash": "105a3fa642c6b27d"
+      "state_hash": "512a7d50b4de54e0"
     },
     {
-      "revision": 577,
+      "revision": 578,
       "command": {
         "origin": "player",
         "command": {
@@ -17235,10 +17263,10 @@
           "turn": 553
         }
       ],
-      "state_hash": "7d8901f83a7a209a"
+      "state_hash": "9667c8470d3dc1df"
     },
     {
-      "revision": 578,
+      "revision": 579,
       "command": {
         "origin": "player",
         "command": {
@@ -17263,10 +17291,10 @@
           "turn": 554
         }
       ],
-      "state_hash": "79d6fd4d3bc3ed77"
+      "state_hash": "1c137b47964938b6"
     },
     {
-      "revision": 579,
+      "revision": 580,
       "command": {
         "origin": "player",
         "command": {
@@ -17291,10 +17319,10 @@
           "turn": 555
         }
       ],
-      "state_hash": "3dfc2912169769ec"
+      "state_hash": "0fcd97f7064dacd4"
     },
     {
-      "revision": 580,
+      "revision": 581,
       "command": {
         "origin": "player",
         "command": {
@@ -17319,10 +17347,10 @@
           "turn": 556
         }
       ],
-      "state_hash": "83b5e78a08aaeb32"
+      "state_hash": "0bccb7f0859507d1"
     },
     {
-      "revision": 581,
+      "revision": 582,
       "command": {
         "origin": "player",
         "command": {
@@ -17347,10 +17375,10 @@
           "turn": 557
         }
       ],
-      "state_hash": "c539127b5b60aae8"
+      "state_hash": "e06f672a9f4c69bd"
     },
     {
-      "revision": 582,
+      "revision": 583,
       "command": {
         "origin": "player",
         "command": {
@@ -17375,10 +17403,10 @@
           "turn": 558
         }
       ],
-      "state_hash": "b15615ff454f294d"
+      "state_hash": "cd85514466b4b498"
     },
     {
-      "revision": 583,
+      "revision": 584,
       "command": {
         "origin": "player",
         "command": {
@@ -17403,10 +17431,10 @@
           "turn": 559
         }
       ],
-      "state_hash": "e8e52a85e600a41e"
+      "state_hash": "4b18a92c5475d8e3"
     },
     {
-      "revision": 584,
+      "revision": 585,
       "command": {
         "origin": "player",
         "command": {
@@ -17431,10 +17459,10 @@
           "turn": 560
         }
       ],
-      "state_hash": "0efb9f6350f95442"
+      "state_hash": "2523d43047946ff1"
     },
     {
-      "revision": 585,
+      "revision": 586,
       "command": {
         "origin": "player",
         "command": {
@@ -17459,10 +17487,10 @@
           "turn": 561
         }
       ],
-      "state_hash": "3c6687b0577dcb9d"
+      "state_hash": "37cb1be42d3fc52e"
     },
     {
-      "revision": 586,
+      "revision": 587,
       "command": {
         "origin": "player",
         "command": {
@@ -17487,10 +17515,10 @@
           "turn": 562
         }
       ],
-      "state_hash": "040750c8aaeb49b4"
+      "state_hash": "f190704ef01cca73"
     },
     {
-      "revision": 587,
+      "revision": 588,
       "command": {
         "origin": "player",
         "command": {
@@ -17515,10 +17543,10 @@
           "turn": 563
         }
       ],
-      "state_hash": "e1fe2b43a1f0fcb7"
+      "state_hash": "b23aae70a132bec8"
     },
     {
-      "revision": 588,
+      "revision": 589,
       "command": {
         "origin": "player",
         "command": {
@@ -17543,10 +17571,10 @@
           "turn": 564
         }
       ],
-      "state_hash": "60170524c5bb9868"
+      "state_hash": "e7ddad54f3aa848b"
     },
     {
-      "revision": 589,
+      "revision": 590,
       "command": {
         "origin": "player",
         "command": {
@@ -17571,10 +17599,10 @@
           "turn": 565
         }
       ],
-      "state_hash": "34787581812658d5"
+      "state_hash": "d1835e5c45881d25"
     },
     {
-      "revision": 590,
+      "revision": 591,
       "command": {
         "origin": "player",
         "command": {
@@ -17599,10 +17627,10 @@
           "turn": 566
         }
       ],
-      "state_hash": "fac2c1060f73f937"
+      "state_hash": "2450e17de6f7fe5a"
     },
     {
-      "revision": 591,
+      "revision": 592,
       "command": {
         "origin": "player",
         "command": {
@@ -17627,10 +17655,10 @@
           "turn": 567
         }
       ],
-      "state_hash": "44866a1bf20097a2"
+      "state_hash": "55b37e6edf7c318b"
     },
     {
-      "revision": 592,
+      "revision": 593,
       "command": {
         "origin": "player",
         "command": {
@@ -17655,10 +17683,10 @@
           "turn": 568
         }
       ],
-      "state_hash": "1d5ee9533746eaa0"
+      "state_hash": "1297b69e3c8d049d"
     },
     {
-      "revision": 593,
+      "revision": 594,
       "command": {
         "origin": "player",
         "command": {
@@ -17683,10 +17711,10 @@
           "turn": 569
         }
       ],
-      "state_hash": "93224c5cb9659369"
+      "state_hash": "226b4b6e8a610644"
     },
     {
-      "revision": 594,
+      "revision": 595,
       "command": {
         "origin": "player",
         "command": {
@@ -17711,10 +17739,10 @@
           "turn": 570
         }
       ],
-      "state_hash": "7d03f14fd6998d8f"
+      "state_hash": "4c0e8202e39b8398"
     },
     {
-      "revision": 595,
+      "revision": 596,
       "command": {
         "origin": "player",
         "command": {
@@ -17739,10 +17767,10 @@
           "turn": 571
         }
       ],
-      "state_hash": "370a064f2b50162a"
+      "state_hash": "f5231b839bb6aa45"
     },
     {
-      "revision": 596,
+      "revision": 597,
       "command": {
         "origin": "player",
         "command": {
@@ -17767,10 +17795,10 @@
           "turn": 572
         }
       ],
-      "state_hash": "a8ee63a5d9bc0ea9"
+      "state_hash": "8503f0416b20795e"
     },
     {
-      "revision": 597,
+      "revision": 598,
       "command": {
         "origin": "player",
         "command": {
@@ -17798,10 +17826,10 @@
           "turn": 573
         }
       ],
-      "state_hash": "4cbbbf53e829af2a"
+      "state_hash": "e0ecc471058506e7"
     },
     {
-      "revision": 598,
+      "revision": 599,
       "command": {
         "origin": "player",
         "command": {
@@ -17853,10 +17881,10 @@
           "with": 10
         }
       ],
-      "state_hash": "5b320c109f2928cb"
+      "state_hash": "7106c437fa83c446"
     },
     {
-      "revision": 599,
+      "revision": 600,
       "command": {
         "origin": "player",
         "command": {
@@ -17888,17 +17916,17 @@
         {
           "type": "credits_gained",
           "amount": 20,
-          "total": 45
+          "total": 40
         },
         {
           "type": "turn_advanced",
           "turn": 574
         }
       ],
-      "state_hash": "6f454f594a8b98e7"
+      "state_hash": "dda4f4545f463a22"
     },
     {
-      "revision": 600,
+      "revision": 601,
       "command": {
         "origin": "player",
         "command": {
@@ -17923,10 +17951,10 @@
           "turn": 575
         }
       ],
-      "state_hash": "95b8af275c5f7ec8"
+      "state_hash": "9804e577b80d6167"
     },
     {
-      "revision": 601,
+      "revision": 602,
       "command": {
         "origin": "player",
         "command": {
@@ -17951,10 +17979,10 @@
           "turn": 576
         }
       ],
-      "state_hash": "59613169fe447a0f"
+      "state_hash": "15f5df4bc3e7f690"
     },
     {
-      "revision": 602,
+      "revision": 603,
       "command": {
         "origin": "player",
         "command": {
@@ -17979,10 +18007,10 @@
           "turn": 577
         }
       ],
-      "state_hash": "e33aaa488f7e9986"
+      "state_hash": "98add5a8557204ad"
     },
     {
-      "revision": 603,
+      "revision": 604,
       "command": {
         "origin": "player",
         "command": {
@@ -18007,10 +18035,10 @@
           "turn": 578
         }
       ],
-      "state_hash": "f5dfd1dceffb5fcf"
+      "state_hash": "0325d363258ccf88"
     },
     {
-      "revision": 604,
+      "revision": 605,
       "command": {
         "origin": "player",
         "command": {
@@ -18035,10 +18063,10 @@
           "turn": 579
         }
       ],
-      "state_hash": "6d18d952f02e48bc"
+      "state_hash": "dce1c476931829c7"
     },
     {
-      "revision": 605,
+      "revision": 606,
       "command": {
         "origin": "player",
         "command": {
@@ -18063,10 +18091,10 @@
           "turn": 580
         }
       ],
-      "state_hash": "44e4a0b69b356376"
+      "state_hash": "1e1ca4acfb5e586b"
     },
     {
-      "revision": 606,
+      "revision": 607,
       "command": {
         "origin": "player",
         "command": {
@@ -18091,10 +18119,10 @@
           "turn": 581
         }
       ],
-      "state_hash": "9aa5a07b48043809"
+      "state_hash": "d1a3302b3c85b078"
     },
     {
-      "revision": 607,
+      "revision": 608,
       "command": {
         "origin": "player",
         "command": {
@@ -18115,10 +18143,10 @@
           "turn": 582
         }
       ],
-      "state_hash": "317388a253612ac0"
+      "state_hash": "225e2dfbd6fc7bcb"
     },
     {
-      "revision": 608,
+      "revision": 609,
       "command": {
         "origin": "player",
         "command": {
@@ -18143,10 +18171,10 @@
           "turn": 583
         }
       ],
-      "state_hash": "5552ef0d62aab643"
+      "state_hash": "9380e37b9787986c"
     },
     {
-      "revision": 609,
+      "revision": 610,
       "command": {
         "origin": "player",
         "command": {
@@ -18171,10 +18199,10 @@
           "turn": 584
         }
       ],
-      "state_hash": "63fa6274c78de3d6"
+      "state_hash": "1419027c145ef04e"
     },
     {
-      "revision": 610,
+      "revision": 611,
       "command": {
         "origin": "player",
         "command": {
@@ -18199,10 +18227,10 @@
           "turn": 585
         }
       ],
-      "state_hash": "810c069cd260abe3"
+      "state_hash": "164bd0e7bb3402ee"
     },
     {
-      "revision": 611,
+      "revision": 612,
       "command": {
         "origin": "player",
         "command": {
@@ -18227,10 +18255,10 @@
           "turn": 586
         }
       ],
-      "state_hash": "ae3c580b41f761a2"
+      "state_hash": "6959494e6debdbb3"
     },
     {
-      "revision": 612,
+      "revision": 613,
       "command": {
         "origin": "player",
         "command": {
@@ -18255,10 +18283,10 @@
           "turn": 587
         }
       ],
-      "state_hash": "ac8c8ecb75024db5"
+      "state_hash": "69e53bf360db2c60"
     },
     {
-      "revision": 613,
+      "revision": 614,
       "command": {
         "origin": "player",
         "command": {
@@ -18283,10 +18311,10 @@
           "turn": 588
         }
       ],
-      "state_hash": "dd163f3b00b671e4"
+      "state_hash": "075294b75bc8f8ad"
     },
     {
-      "revision": 614,
+      "revision": 615,
       "command": {
         "origin": "player",
         "command": {
@@ -18311,10 +18339,10 @@
           "turn": 589
         }
       ],
-      "state_hash": "05ee39ded479c967"
+      "state_hash": "f62b37dab2a2cf0a"
     },
     {
-      "revision": 615,
+      "revision": 616,
       "command": {
         "origin": "player",
         "command": {
@@ -18339,10 +18367,10 @@
           "turn": 590
         }
       ],
-      "state_hash": "73753ae75c02ad5b"
+      "state_hash": "112277fc858379b0"
     },
     {
-      "revision": 616,
+      "revision": 617,
       "command": {
         "origin": "player",
         "command": {
@@ -18367,10 +18395,10 @@
           "turn": 591
         }
       ],
-      "state_hash": "b9aa40b023df7538"
+      "state_hash": "affeff6eb97d4f0b"
     },
     {
-      "revision": 617,
+      "revision": 618,
       "command": {
         "origin": "player",
         "command": {
@@ -18395,10 +18423,10 @@
           "turn": 592
         }
       ],
-      "state_hash": "92c60e2486512265"
+      "state_hash": "1f858ab5bfa67b52"
     },
     {
-      "revision": 618,
+      "revision": 619,
       "command": {
         "origin": "player",
         "command": {
@@ -18423,10 +18451,10 @@
           "turn": 593
         }
       ],
-      "state_hash": "1af56b0e48aa190a"
+      "state_hash": "4fb6cbf662b5c125"
     },
     {
-      "revision": 619,
+      "revision": 620,
       "command": {
         "origin": "player",
         "command": {
@@ -18451,10 +18479,10 @@
           "turn": 594
         }
       ],
-      "state_hash": "e01d3649a0bd8a0f"
+      "state_hash": "24299d0b94f2b667"
     },
     {
-      "revision": 620,
+      "revision": 621,
       "command": {
         "origin": "player",
         "command": {
@@ -18479,10 +18507,10 @@
           "turn": 595
         }
       ],
-      "state_hash": "b205ee490d455092"
+      "state_hash": "591c63389b303b69"
     },
     {
-      "revision": 621,
+      "revision": 622,
       "command": {
         "origin": "player",
         "command": {
@@ -18507,10 +18535,10 @@
           "turn": 596
         }
       ],
-      "state_hash": "147d251247cfe34b"
+      "state_hash": "64d4753f5b6e308c"
     },
     {
-      "revision": 622,
+      "revision": 623,
       "command": {
         "origin": "player",
         "command": {
@@ -18535,10 +18563,10 @@
           "turn": 597
         }
       ],
-      "state_hash": "31b1adf337ba0618"
+      "state_hash": "f6db4e4a78bb9bb7"
     },
     {
-      "revision": 623,
+      "revision": 624,
       "command": {
         "origin": "player",
         "command": {
@@ -18563,10 +18591,10 @@
           "turn": 598
         }
       ],
-      "state_hash": "322650662afcb7f5"
+      "state_hash": "ec8508f89ac2d88a"
     },
     {
-      "revision": 624,
+      "revision": 625,
       "command": {
         "origin": "player",
         "command": {
@@ -18591,10 +18619,10 @@
           "turn": 599
         }
       ],
-      "state_hash": "2059b09485041832"
+      "state_hash": "5b274be2c78707e5"
     },
     {
-      "revision": 625,
+      "revision": 626,
       "command": {
         "origin": "player",
         "command": {
@@ -18619,10 +18647,10 @@
           "turn": 600
         }
       ],
-      "state_hash": "126af038ebec3530"
+      "state_hash": "ed86384f5bc1d6f3"
     },
     {
-      "revision": 626,
+      "revision": 627,
       "command": {
         "origin": "player",
         "command": {
@@ -18647,10 +18675,10 @@
           "turn": 601
         }
       ],
-      "state_hash": "84ac4eb87ef25f47"
+      "state_hash": "cd023ba8f1941548"
     },
     {
-      "revision": 627,
+      "revision": 628,
       "command": {
         "origin": "player",
         "command": {
@@ -18675,10 +18703,10 @@
           "turn": 602
         }
       ],
-      "state_hash": "baf2719951920d0e"
+      "state_hash": "1cd8f3484d772da9"
     },
     {
-      "revision": 628,
+      "revision": 629,
       "command": {
         "origin": "player",
         "command": {
@@ -18703,10 +18731,10 @@
           "turn": 603
         }
       ],
-      "state_hash": "0663370b339b0d4d"
+      "state_hash": "342beef553cdb0fe"
     },
     {
-      "revision": 629,
+      "revision": 630,
       "command": {
         "origin": "player",
         "command": {
@@ -18731,10 +18759,10 @@
           "turn": 604
         }
       ],
-      "state_hash": "9e3da9c0b4c716e2"
+      "state_hash": "ad49972a4c9096b2"
     },
     {
-      "revision": 630,
+      "revision": 631,
       "command": {
         "origin": "player",
         "command": {
@@ -18759,10 +18787,10 @@
           "turn": 605
         }
       ],
-      "state_hash": "b63f12d6be4b41f3"
+      "state_hash": "57b50f77dbecfa48"
     },
     {
-      "revision": 631,
+      "revision": 632,
       "command": {
         "origin": "player",
         "command": {
@@ -18787,10 +18815,10 @@
           "turn": 606
         }
       ],
-      "state_hash": "9830014e895a8868"
+      "state_hash": "d0931cafe46c349b"
     },
     {
-      "revision": 632,
+      "revision": 633,
       "command": {
         "origin": "player",
         "command": {
@@ -18818,10 +18846,10 @@
           "turn": 607
         }
       ],
-      "state_hash": "e32647adae6c907b"
+      "state_hash": "b608ec266e843554"
     },
     {
-      "revision": 633,
+      "revision": 634,
       "command": {
         "origin": "player",
         "command": {
@@ -18859,7 +18887,7 @@
         {
           "type": "credits_gained",
           "amount": 10,
-          "total": 55
+          "total": 50
         },
         {
           "type": "relationship_changed",
@@ -18893,10 +18921,10 @@
           "with": 11
         }
       ],
-      "state_hash": "5d3f320b7051e8b5"
+      "state_hash": "3a497f627577abfa"
     },
     {
-      "revision": 634,
+      "revision": 635,
       "command": {
         "origin": "player",
         "command": {
@@ -18921,10 +18949,10 @@
           "turn": 608
         }
       ],
-      "state_hash": "7584294dc3b806b4"
+      "state_hash": "3183fbc6b76cc2c3"
     },
     {
-      "revision": 635,
+      "revision": 636,
       "command": {
         "origin": "player",
         "command": {
@@ -18949,10 +18977,10 @@
           "turn": 609
         }
       ],
-      "state_hash": "34020b5692997047"
+      "state_hash": "eeda31d7663ef184"
     },
     {
-      "revision": 636,
+      "revision": 637,
       "command": {
         "origin": "player",
         "command": {
@@ -18977,10 +19005,10 @@
           "turn": 610
         }
       ],
-      "state_hash": "0e379971e442af81"
+      "state_hash": "65ddaac042251cf8"
     },
     {
-      "revision": 637,
+      "revision": 638,
       "command": {
         "origin": "player",
         "command": {
@@ -19005,10 +19033,10 @@
           "turn": 611
         }
       ],
-      "state_hash": "9d6d0aee628fbc9c"
+      "state_hash": "ede35726190b1765"
     },
     {
-      "revision": 638,
+      "revision": 639,
       "command": {
         "origin": "player",
         "command": {
@@ -19033,10 +19061,10 @@
           "turn": 612
         }
       ],
-      "state_hash": "45a72bb462008e3e"
+      "state_hash": "a207ccee294fd9d5"
     },
     {
-      "revision": 639,
+      "revision": 640,
       "command": {
         "origin": "player",
         "command": {
@@ -19061,10 +19089,10 @@
           "turn": 613
         }
       ],
-      "state_hash": "5b102216005eadff"
+      "state_hash": "2b1fa717bdba2509"
     },
     {
-      "revision": 640,
+      "revision": 641,
       "command": {
         "origin": "player",
         "command": {
@@ -19089,10 +19117,10 @@
           "turn": 614
         }
       ],
-      "state_hash": "106c4ca04924985a"
+      "state_hash": "99b475b32a873823"
     },
     {
-      "revision": 641,
+      "revision": 642,
       "command": {
         "origin": "player",
         "command": {
@@ -19117,10 +19145,10 @@
           "turn": 615
         }
       ],
-      "state_hash": "aad68422abb4729f"
+      "state_hash": "6f29e05aae1b433a"
     },
     {
-      "revision": 642,
+      "revision": 643,
       "command": {
         "origin": "player",
         "command": {
@@ -19145,10 +19173,10 @@
           "turn": 616
         }
       ],
-      "state_hash": "1017ee30941cf2c4"
+      "state_hash": "fb99cc24d1a71309"
     },
     {
-      "revision": 643,
+      "revision": 644,
       "command": {
         "origin": "player",
         "command": {
@@ -19173,10 +19201,10 @@
           "turn": 617
         }
       ],
-      "state_hash": "ea49111360f07d09"
+      "state_hash": "60bbc4edf50ffce8"
     },
     {
-      "revision": 644,
+      "revision": 645,
       "command": {
         "origin": "player",
         "command": {
@@ -19201,10 +19229,10 @@
           "turn": 618
         }
       ],
-      "state_hash": "dabff70d0bacf3b2"
+      "state_hash": "f070ff5863aed737"
     },
     {
-      "revision": 645,
+      "revision": 646,
       "command": {
         "origin": "player",
         "command": {
@@ -19229,10 +19257,10 @@
           "turn": 619
         }
       ],
-      "state_hash": "d0f0c38989dad330"
+      "state_hash": "0be3f69ed0017ba3"
     },
     {
-      "revision": 646,
+      "revision": 647,
       "command": {
         "origin": "player",
         "command": {
@@ -19257,10 +19285,10 @@
           "turn": 620
         }
       ],
-      "state_hash": "5e23942005e3d5f4"
+      "state_hash": "d5228bcb424b0791"
     },
     {
-      "revision": 647,
+      "revision": 648,
       "command": {
         "origin": "player",
         "command": {
@@ -19285,10 +19313,10 @@
           "turn": 621
         }
       ],
-      "state_hash": "db1546a91efe8069"
+      "state_hash": "6241635da972da08"
     },
     {
-      "revision": 648,
+      "revision": 649,
       "command": {
         "origin": "player",
         "command": {
@@ -19313,10 +19341,10 @@
           "turn": 622
         }
       ],
-      "state_hash": "60c769b5ea7afdda"
+      "state_hash": "6676023ac7eee69f"
     },
     {
-      "revision": 649,
+      "revision": 650,
       "command": {
         "origin": "player",
         "command": {
@@ -19341,10 +19369,10 @@
           "turn": 623
         }
       ],
-      "state_hash": "281c0aba75dbb397"
+      "state_hash": "7df73ddc200dbccb"
     },
     {
-      "revision": 650,
+      "revision": 651,
       "command": {
         "origin": "player",
         "command": {
@@ -19369,10 +19397,10 @@
           "turn": 624
         }
       ],
-      "state_hash": "77beb6539a31401f"
+      "state_hash": "251d3de4e1201a7c"
     },
     {
-      "revision": 651,
+      "revision": 652,
       "command": {
         "origin": "player",
         "command": {
@@ -19397,10 +19425,10 @@
           "turn": 625
         }
       ],
-      "state_hash": "29aa52a80ed1b71a"
+      "state_hash": "2c1bdad14e40b5e5"
     },
     {
-      "revision": 652,
+      "revision": 653,
       "command": {
         "origin": "player",
         "command": {
@@ -19425,10 +19453,10 @@
           "turn": 626
         }
       ],
-      "state_hash": "de904cff7010a0e3"
+      "state_hash": "b31577339ea5770c"
     },
     {
-      "revision": 653,
+      "revision": 654,
       "command": {
         "origin": "player",
         "command": {
@@ -19453,10 +19481,10 @@
           "turn": 627
         }
       ],
-      "state_hash": "2477c91ef31355e0"
+      "state_hash": "1964db016174e5df"
     },
     {
-      "revision": 654,
+      "revision": 655,
       "command": {
         "origin": "player",
         "command": {
@@ -19481,10 +19509,10 @@
           "turn": 628
         }
       ],
-      "state_hash": "9cc5fdafd634160d"
+      "state_hash": "c569147daafbaca6"
     },
     {
-      "revision": 655,
+      "revision": 656,
       "command": {
         "origin": "player",
         "command": {
@@ -19509,10 +19537,10 @@
           "turn": 629
         }
       ],
-      "state_hash": "8ba62bb953a15b22"
+      "state_hash": "5ff357e1fde4f4b9"
     },
     {
-      "revision": 656,
+      "revision": 657,
       "command": {
         "origin": "player",
         "command": {
@@ -19537,10 +19565,10 @@
           "turn": 630
         }
       ],
-      "state_hash": "cebbdd31125b0d37"
+      "state_hash": "02286384489a0c96"
     },
     {
-      "revision": 657,
+      "revision": 658,
       "command": {
         "origin": "player",
         "command": {
@@ -19565,10 +19593,10 @@
           "turn": 631
         }
       ],
-      "state_hash": "29803a2d7ff2d874"
+      "state_hash": "72d8cb64df519e05"
     },
     {
-      "revision": 658,
+      "revision": 659,
       "command": {
         "origin": "player",
         "command": {
@@ -19593,10 +19621,10 @@
           "turn": 632
         }
       ],
-      "state_hash": "0edc279222d21865"
+      "state_hash": "8c59a709141a0d20"
     },
     {
-      "revision": 659,
+      "revision": 660,
       "command": {
         "origin": "player",
         "command": {
@@ -19621,10 +19649,10 @@
           "turn": 633
         }
       ],
-      "state_hash": "ca0f8876f188e142"
+      "state_hash": "c65ea7ef0c1af79a"
     },
     {
-      "revision": 660,
+      "revision": 661,
       "command": {
         "origin": "player",
         "command": {
@@ -19649,10 +19677,10 @@
           "turn": 634
         }
       ],
-      "state_hash": "61aa4b1a9fa97998"
+      "state_hash": "dd055d6223ee2adb"
     },
     {
-      "revision": 661,
+      "revision": 662,
       "command": {
         "origin": "player",
         "command": {
@@ -19680,10 +19708,10 @@
           "turn": 635
         }
       ],
-      "state_hash": "775a0b1e12d7a01f"
+      "state_hash": "77c843af65501592"
     },
     {
-      "revision": 662,
+      "revision": 663,
       "command": {
         "origin": "player",
         "command": {
@@ -19710,10 +19738,10 @@
           "line": "Dani Ferreira? Peeling stickers, stolen clipboard? Darling, I cut her segments because the sponsors cut her budget. Give me one reason to put her back on."
         }
       ],
-      "state_hash": "aeb75267640b683c"
+      "state_hash": "212986dfbee9aa2f"
     },
     {
-      "revision": 663,
+      "revision": 664,
       "command": {
         "origin": "player",
         "command": {
@@ -19749,7 +19777,7 @@
         {
           "type": "credits_gained",
           "amount": 10,
-          "total": 65
+          "total": 60
         },
         {
           "type": "memory_recorded",
@@ -19771,10 +19799,10 @@
           "with": 10
         }
       ],
-      "state_hash": "cec99e9e8c590b0d"
+      "state_hash": "8c7f9503d86d4978"
     },
     {
-      "revision": 664,
+      "revision": 665,
       "command": {
         "origin": "player",
         "command": {
@@ -19799,10 +19827,10 @@
           "turn": 636
         }
       ],
-      "state_hash": "30c9aff2a3e0c218"
+      "state_hash": "e74d3fe5e479d25d"
     },
     {
-      "revision": 665,
+      "revision": 666,
       "command": {
         "origin": "player",
         "command": {
@@ -19827,10 +19855,10 @@
           "turn": 637
         }
       ],
-      "state_hash": "b1008a93935db7eb"
+      "state_hash": "dd1de6f7e4f6db92"
     },
     {
-      "revision": 666,
+      "revision": 667,
       "command": {
         "origin": "player",
         "command": {
@@ -19855,10 +19883,10 @@
           "turn": 638
         }
       ],
-      "state_hash": "88945d0d66e3398e"
+      "state_hash": "329d60690bff83c7"
     },
     {
-      "revision": 667,
+      "revision": 668,
       "command": {
         "origin": "player",
         "command": {
@@ -19883,10 +19911,10 @@
           "turn": 639
         }
       ],
-      "state_hash": "ef2048bf82dcc591"
+      "state_hash": "25cf15e9a32cdc64"
     },
     {
-      "revision": 668,
+      "revision": 669,
       "command": {
         "origin": "player",
         "command": {
@@ -19911,10 +19939,10 @@
           "turn": 640
         }
       ],
-      "state_hash": "005d358a45471373"
+      "state_hash": "d6d33370233160e0"
     },
     {
-      "revision": 669,
+      "revision": 670,
       "command": {
         "origin": "player",
         "command": {
@@ -19935,10 +19963,10 @@
           "turn": 641
         }
       ],
-      "state_hash": "5ceecb056b053fda"
+      "state_hash": "960af2a15eed84b6"
     },
     {
-      "revision": 670,
+      "revision": 671,
       "command": {
         "origin": "player",
         "command": {
@@ -19963,10 +19991,10 @@
           "turn": 642
         }
       ],
-      "state_hash": "050644c0ca49ef1c"
+      "state_hash": "4ce6b05a0d6f1e9f"
     },
     {
-      "revision": 671,
+      "revision": 672,
       "command": {
         "origin": "player",
         "command": {
@@ -19991,10 +20019,10 @@
           "turn": 643
         }
       ],
-      "state_hash": "664ca59881c3d57b"
+      "state_hash": "f75d0bb7e883dc8c"
     },
     {
-      "revision": 672,
+      "revision": 673,
       "command": {
         "origin": "player",
         "command": {
@@ -20019,10 +20047,10 @@
           "turn": 644
         }
       ],
-      "state_hash": "d52e3a5a835fec85"
+      "state_hash": "a1e250a6a1273a1a"
     },
     {
-      "revision": 673,
+      "revision": 674,
       "command": {
         "origin": "player",
         "command": {
@@ -20047,10 +20075,10 @@
           "turn": 645
         }
       ],
-      "state_hash": "db2cabefdc54aae0"
+      "state_hash": "cfb51589ae07e737"
     },
     {
-      "revision": 674,
+      "revision": 675,
       "command": {
         "origin": "player",
         "command": {
@@ -20075,10 +20103,10 @@
           "turn": 646
         }
       ],
-      "state_hash": "a9f13e95c3ed13d7"
+      "state_hash": "35557f22d2beb78c"
     },
     {
-      "revision": 675,
+      "revision": 676,
       "command": {
         "origin": "player",
         "command": {
@@ -20103,10 +20131,10 @@
           "turn": 647
         }
       ],
-      "state_hash": "2b359312bcc78b32"
+      "state_hash": "312e999de4eb4779"
     },
     {
-      "revision": 676,
+      "revision": 677,
       "command": {
         "origin": "player",
         "command": {
@@ -20131,10 +20159,10 @@
           "turn": 648
         }
       ],
-      "state_hash": "71b58cf671e4e6f9"
+      "state_hash": "ed983bdd88e65386"
     },
     {
-      "revision": 677,
+      "revision": 678,
       "command": {
         "origin": "player",
         "command": {
@@ -20159,10 +20187,10 @@
           "turn": 649
         }
       ],
-      "state_hash": "9bbed95b5b5214b4"
+      "state_hash": "12f9197dc1f926d3"
     },
     {
-      "revision": 678,
+      "revision": 679,
       "command": {
         "origin": "player",
         "command": {
@@ -20187,10 +20215,10 @@
           "turn": 650
         }
       ],
-      "state_hash": "bd47bc347411742c"
+      "state_hash": "1654a53038ef01b5"
     },
     {
-      "revision": 679,
+      "revision": 680,
       "command": {
         "origin": "player",
         "command": {
@@ -20215,10 +20243,10 @@
           "turn": 651
         }
       ],
-      "state_hash": "46be6d6b188e205d"
+      "state_hash": "aecad4d4b4685ea9"
     },
     {
-      "revision": 680,
+      "revision": 681,
       "command": {
         "origin": "player",
         "command": {
@@ -20243,10 +20271,10 @@
           "turn": 652
         }
       ],
-      "state_hash": "59a7b9f23f72596d"
+      "state_hash": "53006d6b9e2d69fe"
     },
     {
-      "revision": 681,
+      "revision": 682,
       "command": {
         "origin": "player",
         "command": {
@@ -20271,10 +20299,10 @@
           "turn": 653
         }
       ],
-      "state_hash": "e0a20d64cd782f34"
+      "state_hash": "4a4c157f5632d353"
     },
     {
-      "revision": 682,
+      "revision": 683,
       "command": {
         "origin": "player",
         "command": {
@@ -20299,10 +20327,10 @@
           "turn": 654
         }
       ],
-      "state_hash": "c0a41b2cdb5f16e2"
+      "state_hash": "1bac389e0eadbbcf"
     },
     {
-      "revision": 683,
+      "revision": 684,
       "command": {
         "origin": "player",
         "command": {
@@ -20327,10 +20355,10 @@
           "turn": 655
         }
       ],
-      "state_hash": "2e43819bbbd632bf"
+      "state_hash": "21d42a1799a17322"
     },
     {
-      "revision": 684,
+      "revision": 685,
       "command": {
         "origin": "player",
         "command": {
@@ -20355,10 +20383,10 @@
           "turn": 656
         }
       ],
-      "state_hash": "4ba6ec320ba5fdec"
+      "state_hash": "b4e9ac8683dcb4d1"
     },
     {
-      "revision": 685,
+      "revision": 686,
       "command": {
         "origin": "player",
         "command": {
@@ -20383,10 +20411,10 @@
           "turn": 657
         }
       ],
-      "state_hash": "69361e5f778325e1"
+      "state_hash": "6f6731307c7cd5c8"
     },
     {
-      "revision": 686,
+      "revision": 687,
       "command": {
         "origin": "player",
         "command": {
@@ -20411,10 +20439,10 @@
           "turn": 658
         }
       ],
-      "state_hash": "3ea4feff0ce40dd6"
+      "state_hash": "71dfc9d2ce67f9ef"
     },
     {
-      "revision": 687,
+      "revision": 688,
       "command": {
         "origin": "player",
         "command": {
@@ -20439,10 +20467,10 @@
           "turn": 659
         }
       ],
-      "state_hash": "606005645edb7a50"
+      "state_hash": "f88abbf185788475"
     },
     {
-      "revision": 688,
+      "revision": 689,
       "command": {
         "origin": "player",
         "command": {
@@ -20467,10 +20495,10 @@
           "turn": 660
         }
       ],
-      "state_hash": "dfd9db75b14cab58"
+      "state_hash": "35c557fc72c091ff"
     },
     {
-      "revision": 689,
+      "revision": 690,
       "command": {
         "origin": "player",
         "command": {
@@ -20495,10 +20523,10 @@
           "turn": 661
         }
       ],
-      "state_hash": "496e0840f4322d89"
+      "state_hash": "078c90d1549d19df"
     },
     {
-      "revision": 690,
+      "revision": 691,
       "command": {
         "origin": "player",
         "command": {
@@ -20523,10 +20551,10 @@
           "turn": 662
         }
       ],
-      "state_hash": "9f10a7106a13c9c3"
+      "state_hash": "419330c380ef0e32"
     },
     {
-      "revision": 691,
+      "revision": 692,
       "command": {
         "origin": "player",
         "command": {
@@ -20551,10 +20579,10 @@
           "turn": 663
         }
       ],
-      "state_hash": "d3238b18adff6f28"
+      "state_hash": "0119b947fe8fc1dd"
     },
     {
-      "revision": 692,
+      "revision": 693,
       "command": {
         "origin": "player",
         "command": {
@@ -20579,10 +20607,10 @@
           "turn": 664
         }
       ],
-      "state_hash": "fde538b808d1a4f1"
+      "state_hash": "75c25e646dbb9130"
     },
     {
-      "revision": 693,
+      "revision": 694,
       "command": {
         "origin": "player",
         "command": {
@@ -20607,10 +20635,10 @@
           "turn": 665
         }
       ],
-      "state_hash": "c37580e8898c999e"
+      "state_hash": "4be3ba22f71d78e3"
     },
     {
-      "revision": 694,
+      "revision": 695,
       "command": {
         "origin": "player",
         "command": {
@@ -20635,10 +20663,10 @@
           "turn": 666
         }
       ],
-      "state_hash": "f62806fdb2bbade7"
+      "state_hash": "6bc9ae85861a11a6"
     },
     {
-      "revision": 695,
+      "revision": 696,
       "command": {
         "origin": "player",
         "command": {
@@ -20663,10 +20691,10 @@
           "turn": 667
         }
       ],
-      "state_hash": "b87e87b44a66a994"
+      "state_hash": "b30199c3a6851951"
     },
     {
-      "revision": 696,
+      "revision": 697,
       "command": {
         "origin": "player",
         "command": {
@@ -20691,10 +20719,10 @@
           "turn": 668
         }
       ],
-      "state_hash": "73717f9eb86a0195"
+      "state_hash": "2405496d32fb3ad4"
     },
     {
-      "revision": 697,
+      "revision": 698,
       "command": {
         "origin": "player",
         "command": {
@@ -20719,10 +20747,10 @@
           "turn": 669
         }
       ],
-      "state_hash": "33764cdcfe0aa97a"
+      "state_hash": "bc10672caf7fda07"
     },
     {
-      "revision": 698,
+      "revision": 699,
       "command": {
         "origin": "player",
         "command": {
@@ -20747,10 +20775,10 @@
           "turn": 670
         }
       ],
-      "state_hash": "94ce6a6f40075a70"
+      "state_hash": "067b982f7d2be5bb"
     },
     {
-      "revision": 699,
+      "revision": 700,
       "command": {
         "origin": "player",
         "command": {
@@ -20775,10 +20803,10 @@
           "turn": 671
         }
       ],
-      "state_hash": "e1cbed7a6b371a30"
+      "state_hash": "3fd728b9ae9e10ad"
     },
     {
-      "revision": 700,
+      "revision": 701,
       "command": {
         "origin": "player",
         "command": {
@@ -20803,10 +20831,10 @@
           "turn": 672
         }
       ],
-      "state_hash": "feba34ee8562f04f"
+      "state_hash": "1137e514d0d9adb2"
     },
     {
-      "revision": 701,
+      "revision": 702,
       "command": {
         "origin": "player",
         "command": {
@@ -20831,10 +20859,10 @@
           "turn": 673
         }
       ],
-      "state_hash": "fffe54f671c8d00a"
+      "state_hash": "3769dfab17399f73"
     },
     {
-      "revision": 702,
+      "revision": 703,
       "command": {
         "origin": "player",
         "command": {
@@ -20859,10 +20887,10 @@
           "turn": 674
         }
       ],
-      "state_hash": "e9f2135317079c6d"
+      "state_hash": "0cdd519a3d8376b8"
     },
     {
-      "revision": 703,
+      "revision": 704,
       "command": {
         "origin": "player",
         "command": {
@@ -20883,10 +20911,10 @@
           "turn": 675
         }
       ],
-      "state_hash": "fcabb1fc9c9d66af"
+      "state_hash": "f02c8b9c3c08e99c"
     },
     {
-      "revision": 704,
+      "revision": 705,
       "command": {
         "origin": "player",
         "command": {
@@ -20911,10 +20939,10 @@
           "turn": 676
         }
       ],
-      "state_hash": "a5416a03efa3ae52"
+      "state_hash": "65589553a0715e7d"
     },
     {
-      "revision": 705,
+      "revision": 706,
       "command": {
         "origin": "player",
         "command": {
@@ -20939,10 +20967,10 @@
           "turn": 677
         }
       ],
-      "state_hash": "846d7b10a602ea7d"
+      "state_hash": "666124dd03f34672"
     },
     {
-      "revision": 706,
+      "revision": 707,
       "command": {
         "origin": "player",
         "command": {
@@ -20967,10 +20995,10 @@
           "turn": 678
         }
       ],
-      "state_hash": "f9b92057a32f0e30"
+      "state_hash": "3571884e734f9a53"
     },
     {
-      "revision": 707,
+      "revision": 708,
       "command": {
         "origin": "player",
         "command": {
@@ -20995,10 +21023,10 @@
           "turn": 679
         }
       ],
-      "state_hash": "55d84260b13952b3"
+      "state_hash": "ca7c4e739861c118"
     },
     {
-      "revision": 708,
+      "revision": 709,
       "command": {
         "origin": "player",
         "command": {
@@ -21023,10 +21051,10 @@
           "turn": 680
         }
       ],
-      "state_hash": "0a2f5c85abf12ead"
+      "state_hash": "565ef00c8a0b2880"
     },
     {
-      "revision": 709,
+      "revision": 710,
       "command": {
         "origin": "player",
         "command": {
@@ -21051,10 +21079,10 @@
           "turn": 681
         }
       ],
-      "state_hash": "a4d645d9a1e9ff36"
+      "state_hash": "7830ef39f95efcba"
     },
     {
-      "revision": 710,
+      "revision": 711,
       "command": {
         "origin": "player",
         "command": {
@@ -21075,10 +21103,10 @@
           "turn": 682
         }
       ],
-      "state_hash": "d44aa5da02f52397"
+      "state_hash": "532b9abcdb4f6666"
     },
     {
-      "revision": 711,
+      "revision": 712,
       "command": {
         "origin": "player",
         "command": {
@@ -21103,10 +21131,10 @@
           "turn": 683
         }
       ],
-      "state_hash": "6960ec0e9c4e2bda"
+      "state_hash": "6c69523a11ecf1ff"
     },
     {
-      "revision": 712,
+      "revision": 713,
       "command": {
         "origin": "player",
         "command": {
@@ -21131,10 +21159,10 @@
           "turn": 684
         }
       ],
-      "state_hash": "6ba4740407a1d7d5"
+      "state_hash": "05dcbb81a81d4b7c"
     },
     {
-      "revision": 713,
+      "revision": 714,
       "command": {
         "origin": "player",
         "command": {
@@ -21159,10 +21187,10 @@
           "turn": 685
         }
       ],
-      "state_hash": "116837e39a992988"
+      "state_hash": "4bd5944335a46bc5"
     },
     {
-      "revision": 714,
+      "revision": 715,
       "command": {
         "origin": "player",
         "command": {
@@ -21187,10 +21215,10 @@
           "turn": 686
         }
       ],
-      "state_hash": "e70f7125c767e9a3"
+      "state_hash": "d2821bbd0b76292a"
     },
     {
-      "revision": 715,
+      "revision": 716,
       "command": {
         "origin": "player",
         "command": {
@@ -21215,10 +21243,10 @@
           "turn": 687
         }
       ],
-      "state_hash": "8f5a979b2f90ecb0"
+      "state_hash": "85a4682bdd395df5"
     },
     {
-      "revision": 716,
+      "revision": 717,
       "command": {
         "origin": "player",
         "command": {
@@ -21243,10 +21271,10 @@
           "turn": 688
         }
       ],
-      "state_hash": "54a33585fbf349a9"
+      "state_hash": "8034ebd65e7e0e78"
     },
     {
-      "revision": 717,
+      "revision": 718,
       "command": {
         "origin": "player",
         "command": {
@@ -21271,10 +21299,10 @@
           "turn": 689
         }
       ],
-      "state_hash": "f88753ee3184ed26"
+      "state_hash": "a286046ab426ae83"
     },
     {
-      "revision": 718,
+      "revision": 719,
       "command": {
         "origin": "player",
         "command": {
@@ -21299,10 +21327,10 @@
           "turn": 690
         }
       ],
-      "state_hash": "c81fdfa60c4ef7b6"
+      "state_hash": "92fab314be8c6cbd"
     },
     {
-      "revision": 719,
+      "revision": 720,
       "command": {
         "origin": "player",
         "command": {
@@ -21327,10 +21355,10 @@
           "turn": 691
         }
       ],
-      "state_hash": "162f7929542708ad"
+      "state_hash": "8cb0a32eddf7ca11"
     },
     {
-      "revision": 720,
+      "revision": 721,
       "command": {
         "origin": "player",
         "command": {
@@ -21355,10 +21383,10 @@
           "turn": 692
         }
       ],
-      "state_hash": "ccb5bc245024dd61"
+      "state_hash": "ad2b47c40794fa14"
     },
     {
-      "revision": 721,
+      "revision": 722,
       "command": {
         "origin": "player",
         "command": {
@@ -21383,10 +21411,10 @@
           "turn": 693
         }
       ],
-      "state_hash": "b753a12185105e32"
+      "state_hash": "57b18490830196b7"
     },
     {
-      "revision": 722,
+      "revision": 723,
       "command": {
         "origin": "player",
         "command": {
@@ -21411,10 +21439,10 @@
           "turn": 694
         }
       ],
-      "state_hash": "ebb94be1fc8b8088"
+      "state_hash": "d5d23461b5b0eac5"
     },
     {
-      "revision": 723,
+      "revision": 724,
       "command": {
         "origin": "player",
         "command": {
@@ -21447,10 +21475,10 @@
           "turn": 695
         }
       ],
-      "state_hash": "39297ba2aa382e87"
+      "state_hash": "e19448ac207e7996"
     },
     {
-      "revision": 724,
+      "revision": 725,
       "command": {
         "origin": "player",
         "command": {
@@ -21487,10 +21515,10 @@
           "turn": 696
         }
       ],
-      "state_hash": "48ac4924860c8457"
+      "state_hash": "e12854529dc84014"
     },
     {
-      "revision": 725,
+      "revision": 726,
       "command": {
         "origin": "player",
         "command": {
@@ -21563,10 +21591,10 @@
           "turn": 697
         }
       ],
-      "state_hash": "dc9fd727f089b2b0"
+      "state_hash": "85e2f8c5652bd9da"
     },
     {
-      "revision": 726,
+      "revision": 727,
       "command": {
         "origin": "player",
         "command": {
@@ -21606,10 +21634,10 @@
           "turn": 698
         }
       ],
-      "state_hash": "e852db9220e0b2d3"
+      "state_hash": "f97be731eaeacacf"
     },
     {
-      "revision": 727,
+      "revision": 728,
       "command": {
         "origin": "player",
         "command": {
@@ -21649,10 +21677,10 @@
           "turn": 699
         }
       ],
-      "state_hash": "ac34fcadccc14d1d"
+      "state_hash": "a6c42807d05aaa7b"
     },
     {
-      "revision": 728,
+      "revision": 729,
       "command": {
         "origin": "player",
         "command": {
@@ -21692,10 +21720,10 @@
           "turn": 700
         }
       ],
-      "state_hash": "5ea5b84a8ed48f2b"
+      "state_hash": "834c247332d5570f"
     },
     {
-      "revision": 729,
+      "revision": 730,
       "command": {
         "origin": "player",
         "command": {
@@ -21735,10 +21763,10 @@
           "turn": 701
         }
       ],
-      "state_hash": "f952b517e2bd8135"
+      "state_hash": "0fd6e5262235a304"
     },
     {
-      "revision": 730,
+      "revision": 731,
       "command": {
         "origin": "player",
         "command": {
@@ -21772,17 +21800,17 @@
         {
           "type": "credits_gained",
           "amount": 20,
-          "total": 85
+          "total": 80
         },
         {
           "type": "turn_advanced",
           "turn": 702
         }
       ],
-      "state_hash": "9704846771ab96b7"
+      "state_hash": "6ba91e93e3057dc1"
     },
     {
-      "revision": 731,
+      "revision": 732,
       "command": {
         "origin": "player",
         "command": {
@@ -21807,10 +21835,10 @@
           "turn": 703
         }
       ],
-      "state_hash": "335fc0226fac13b6"
+      "state_hash": "f0cc914b4218fc5c"
     },
     {
-      "revision": 732,
+      "revision": 733,
       "command": {
         "origin": "player",
         "command": {
@@ -21835,10 +21863,10 @@
           "turn": 704
         }
       ],
-      "state_hash": "c82bfe0c8b24c4a9"
+      "state_hash": "15b1e42ae5e716ab"
     },
     {
-      "revision": 733,
+      "revision": 734,
       "command": {
         "origin": "player",
         "command": {
@@ -21856,7 +21884,7 @@
         {
           "type": "credits_gained",
           "amount": 15,
-          "total": 100
+          "total": 95
         },
         {
           "type": "campaign_completed"
@@ -21866,8 +21894,8 @@
           "turn": 705
         }
       ],
-      "state_hash": "fb636911474c0df4"
+      "state_hash": "36ecae39d0c55778"
     }
   ],
-  "final_hash": "fb636911474c0df4"
+  "final_hash": "36ecae39d0c55778"
 }

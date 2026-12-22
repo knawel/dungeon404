@@ -30,6 +30,11 @@ impl StatusKind {
         Self::Exposed,
     ];
 
+    /// Something suffered rather than enjoyed.
+    pub fn is_harmful(self) -> bool {
+        matches!(self, Self::Stunned | Self::Bleeding | Self::Exposed)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Stunned => "stunned",

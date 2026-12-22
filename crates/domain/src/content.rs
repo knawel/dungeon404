@@ -19,7 +19,9 @@ pub use catalog::{
 pub use dialogue::{
     CheckDef, ChoiceDef, Condition, DialogueTree, Effect, ModifierDef, NodeDef, OutcomeDef,
 };
-pub use economy::{AchievementDef, CreditRules, LootBoxDef, LootEntry, OfferDef, ShopDef};
+pub use economy::{
+    AchievementDef, CreditRules, LootBias, LootBoxDef, LootEntry, OfferDef, ShopDef,
+};
 pub use knobs::{Disposition, KnobDef, KnobSet, Presence};
 pub use rules::{FallbackAdjustment, ReportCondition, RuleDef};
 
@@ -30,7 +32,7 @@ use crate::map::{Affordance, Location, Map};
 
 /// Version of authored content. Recorded per campaign; pinned together with
 /// the content file hashes in `content/MANIFEST`.
-pub const CONTENT_VERSION: &str = "campaign-m4.5";
+pub const CONTENT_VERSION: &str = "campaign-m4.6";
 
 pub fn archetype(key: &str) -> Option<&'static Archetype> {
     catalog().archetype(key)

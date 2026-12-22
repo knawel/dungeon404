@@ -46,12 +46,23 @@ fn adjustment_context(world: &World, floor: &str) -> Value {
         .iter()
         .map(|k| describe_knob(next, k, next.knob_value(&baseline.knobs, k.key())))
         .collect();
+    let class = world.player().class.as_deref().and_then(content::class);
+    let skill = class.and_then(|c| content::skill(&c.skill));
     json!({
+        "player_class": class.map(|c| json!({
+            "name": c.name,
+            "pitch": c.pitch,
+            "skill": skill.map(|s| format!("{}: {}", s.name, s.description)),
+        })),
         "finished_floor_report": report,
         "next_floor": {
             "key": next.key,
             "name": next.def.name,
             "knobs": knobs,
+            "reward_budget": {
+                "cap": next.def.reward_budget,
+                "fixed": next.fixed_rewards(),
+            },
         },
         "baseline_rules_fired": baseline.fired,
         "recap_max_chars": limits::MAX_RECAP,
@@ -80,6 +91,9 @@ fn describe_knob(floor: &FloorContent, k: &KnobDef, baseline: Option<&str>) -> V
     }
     if let Some(d) = k.default_value() {
         v["default"] = json!(d);
+    }
+    if let Some(points) = floor.reward_points(k.key()) {
+        v["reward_points"] = json!(points);
     }
     match k {
         KnobDef::Disposition { character: c, .. } | KnobDef::Presence { character: c, .. } => {
@@ -110,17 +124,26 @@ fn describe_knob(floor: &FloorContent, k: &KnobDef, baseline: Option<&str>) -> V
                 v["authored_line"] = json!(n.line);
             }
         }
-        KnobDef::Item { options, .. } => {
+        KnobDef::Item { options, .. } | KnobDef::SponsorOffer { options, .. } => {
             let names: Vec<Value> = options
                 .iter()
                 .map(|o| {
                     json!({
                         "key": o,
                         "name": content::item_template(o).map(|t| t.name.as_str()),
+                        "effect": content::item_template(o).map(|t| t.kind),
                     })
                 })
                 .collect();
             v["items"] = json!(names);
+        }
+        KnobDef::LootBias { .. } => {
+            let biases = floor.def.loot_box.iter().flat_map(|b| &b.biases);
+            v["tables"] = json!(
+                biases
+                    .map(|b| json!({ "key": b.key, "description": b.description }))
+                    .collect::<Vec<_>>()
+            );
         }
         KnobDef::BossModifier { .. } => {
             let b = &floor.def.boss;

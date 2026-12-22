@@ -21,14 +21,15 @@ use crate::content;
 use crate::event::DomainEvent;
 use crate::hash::StateHash;
 use crate::ids::Turn;
-use crate::item::{ItemKind, ItemLocation};
+use crate::item::{ItemKind, ItemLocation, Slot};
 use crate::knowledge::Party;
 use crate::quest::QuestStatus;
+use crate::status::StatusKind;
 use crate::world::World;
 
 /// Bump when the report's shape or the habit rules change: prompts and
 /// fallback rules are written against one version.
-pub const REPORT_VERSION: u32 = 1;
+pub const REPORT_VERSION: u32 = 2;
 
 /// Report fields left out of [`FloorReport::decision_view`].
 pub const VOLATILE: [&str; 3] = ["turns", "completed", "player.hp"];
@@ -62,6 +63,12 @@ pub struct FloorLog {
     pub items_used: u32,
     pub conversations: u32,
     pub choices_made: u32,
+    /// Class skill uses.
+    #[serde(default)]
+    pub skills_used: u32,
+    /// Times each harmful status was put on the player.
+    #[serde(default)]
+    pub statuses_suffered: BTreeMap<StatusKind, u32>,
 }
 
 impl FloorLog {
@@ -97,6 +104,26 @@ impl FloorLog {
             }
             DomainEvent::HazardTriggered { damage, .. } => {
                 bump(&mut self.damage_taken, u32::from(*damage));
+            }
+            DomainEvent::SkillDamage {
+                target: Party::Player,
+                damage,
+                ..
+            }
+            | DomainEvent::StatusTicked {
+                party: Party::Player,
+                damage,
+                ..
+            } => bump(&mut self.damage_taken, u32::from(*damage)),
+            DomainEvent::SkillUsed {
+                by: Party::Player, ..
+            } => bump(&mut self.skills_used, 1),
+            DomainEvent::StatusApplied {
+                party: Party::Player,
+                status,
+                ..
+            } if status.is_harmful() => {
+                bump(self.statuses_suffered.entry(*status).or_default(), 1);
             }
             // Only the player fights, so every death is a kill.
             DomainEvent::CharacterDied { .. } => bump(&mut self.kills, 1),
@@ -145,13 +172,21 @@ pub struct FloorReport {
     pub boss: BossReport,
     pub habits: Habits,
     pub tags: Vec<HabitTag>,
+    /// Achievements earned so far, campaign-wide, in content order,
+    /// including those this floor pays on leaving.
+    pub achievements: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayerReport {
+    /// Content key of the class, if one was chosen.
+    pub class: Option<String>,
     pub hp: u16,
     pub max_hp: u16,
     pub xp: u32,
+    /// Credits, including those this floor's achievements pay on leaving
+    /// (so stepping through the exit does not change the report).
+    pub credits: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -204,14 +239,19 @@ pub struct SecretReport {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ItemReport {
     pub template: String,
-    /// `consumable`, `key`, `document`, `note` or `curio`.
+    /// `consumable`, `key`, `document`, `note`, `curio`, `weapon`, `armor`
+    /// or `trinket`.
     pub kind: String,
+    /// The slot it is worn in, if worn.
+    pub worn: Option<Slot>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BossReport {
     pub key: String,
     pub defeated: bool,
+    /// Alive, but talked out of fighting.
+    pub stood_down: bool,
     /// The modifier it was built with, or `none`.
     pub modifier: String,
 }
@@ -227,6 +267,9 @@ pub struct Habits {
     pub items_used: u32,
     pub conversations: u32,
     pub choices_made: u32,
+    pub skills_used: u32,
+    /// Times each harmful status hit the player.
+    pub statuses_suffered: BTreeMap<StatusKind, u32>,
 }
 
 /// Habits named by fixed rules ([`habit_rules`]), in this order.
@@ -346,6 +389,9 @@ impl FloorReport {
                 kind: content::item_template(&i.template)
                     .map_or("curio", |t| kind_label(&t.kind))
                     .to_owned(),
+                worn: content::item_template(&i.template)
+                    .and_then(|t| t.kind.slot())
+                    .filter(|_| i.equipped),
             })
             .collect();
         inventory.sort();
@@ -356,6 +402,9 @@ impl FloorReport {
             defeated: world
                 .character_by_key(&boss_def.key)
                 .is_some_and(|b| !b.is_alive()),
+            stood_down: world
+                .character_by_key(&boss_def.key)
+                .is_some_and(|b| b.is_alive() && !b.is_hostile()),
             modifier: fc
                 .boss_modifier(world.knobs())
                 .map_or_else(|| "none".to_owned(), |m| m.key.clone()),
@@ -374,19 +423,23 @@ impl FloorReport {
             items_used: log.items_used,
             conversations: log.conversations,
             choices_made: log.choices_made,
+            skills_used: log.skills_used,
+            statuses_suffered: log.statuses_suffered.clone(),
         };
         let p = world.player();
         let tags = tags(&habits, &characters, &secrets, &quests, fc, p.max_hp);
-        Self {
+        let mut report = Self {
             version: REPORT_VERSION,
             floor: fc.key.clone(),
             index: world.floor_number(),
             completed: world.is_floor_completed(),
             turns: world.turn().get().saturating_sub(log.entered_turn.get()),
             player: PlayerReport {
+                class: p.class.clone(),
                 hp: p.hp,
                 max_hp: p.max_hp,
                 xp: p.xp,
+                credits: p.credits,
             },
             quests,
             characters,
@@ -397,7 +450,28 @@ impl FloorReport {
             boss,
             habits,
             tags,
+            achievements: Vec::new(),
+        };
+        // Achievements never read achievements or credits, so the order of
+        // evaluation does not matter. Those already paid are not added to
+        // the credits again.
+        for f in content::catalog()
+            .floors
+            .iter()
+            .take(world.floor_index() + 1)
+        {
+            for a in &f.def.achievements {
+                let paid = world.has_achievement(&a.key);
+                let due = f.key == fc.key && a.when.iter().all(|c| c.holds(&report));
+                if due && !paid {
+                    report.player.credits = report.player.credits.saturating_add(a.credits);
+                }
+                if paid || due {
+                    report.achievements.push(a.key.clone());
+                }
+            }
         }
+        report
     }
 
     /// Canonical hash: FNV-1a over the canonical JSON (all collections are

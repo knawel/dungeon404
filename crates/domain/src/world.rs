@@ -435,6 +435,16 @@ impl World {
         self.intermission.as_ref()
     }
 
+    /// What the sponsor stand sells: the featured offer comes last.
+    pub fn shop_offers(&self) -> Vec<&'static content::OfferDef> {
+        self.floor_content().shop_offers(&self.knobs)
+    }
+
+    /// The table the floor's loot box rolls on.
+    pub fn loot_table(&self) -> &'static [content::LootEntry] {
+        self.floor_content().loot_table(&self.knobs)
+    }
+
     pub fn has_achievement(&self, key: &str) -> bool {
         self.achievements.contains(key)
     }
@@ -1360,12 +1370,9 @@ impl Tx<'_> {
             .intermission
             .as_ref()
             .ok_or(DomainError::IntermissionOver)?;
-        let def = w
-            .floor_content()
-            .def
-            .shop
-            .as_ref()
-            .and_then(|s| s.offers.get(usize::from(offer)))
+        let def = *w
+            .shop_offers()
+            .get(usize::from(offer))
             .ok_or(DomainError::NoSuchOffer(offer))?;
         if stand.sold.contains(&offer) {
             return Err(DomainError::SoldOut);
@@ -1399,17 +1406,12 @@ impl Tx<'_> {
             .intermission
             .as_ref()
             .ok_or(DomainError::IntermissionOver)?;
-        let def = self
-            .world
-            .floor_content()
-            .def
-            .loot_box
-            .as_ref()
-            .filter(|_| !stand.box_opened)
-            .ok_or(DomainError::NoLootBox)?;
+        if stand.box_opened || self.world.floor_content().def.loot_box.is_none() {
+            return Err(DomainError::NoLootBox);
+        }
         let roll = self.world.rng_loot.die(100);
-        let prize = def
-            .prize(roll)
+        let prize = content::LootEntry::pick(self.world.loot_table(), roll)
+            .cloned()
             .ok_or_else(|| DomainError::Corrupt(format!("no loot prize for {roll}")))?;
         let full = self.world.inventory().count() >= content::rules().limits.inventory_capacity;
         let item = match &prize.item {
@@ -1437,7 +1439,7 @@ impl Tx<'_> {
     fn award_achievements(&mut self) -> Result<(), DomainError> {
         let report = self.world.floor_report();
         for a in &self.world.floor_content().def.achievements {
-            if !self.world.has_achievement(&a.key) && a.when.iter().all(|c| c.holds(&report)) {
+            if !self.world.has_achievement(&a.key) && report.achievements.contains(&a.key) {
                 self.emit(DomainEvent::AchievementEarned {
                     achievement: a.key.clone(),
                 })?;

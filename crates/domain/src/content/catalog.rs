@@ -1158,7 +1158,7 @@ mod tests {
     #[test]
     fn embedded_content_is_valid() {
         let c = Catalog::from_sources(&EMBEDDED).expect("valid content");
-        assert_eq!(c.items.len(), 26);
+        assert_eq!(c.items.len(), 29);
         assert_eq!(c.factions.len(), 2);
         assert_eq!(c.floors.len(), FLOOR_COUNT);
         assert_eq!(c.floors[0].def.cast.len(), 5);
@@ -1609,6 +1609,7 @@ mod tests {
             // Odds add up to 100.
             ("chance = 35", "chance = 36"),
             // Never sold below value; bounded.
+            ("price = 30", "price = 14"),
             ("price = 45", "price = 29"),
             ("price = 45", "price = 5000"),
             // Keys and quest items are not rewards.
@@ -1633,7 +1634,7 @@ mod tests {
             ),
             ("when = [{ tag = \"battered\" }]", "when = []"),
             // Everything counts against the budget.
-            ("reward_budget = 260", "reward_budget = 250"),
+            ("reward_budget = 260", "reward_budget = 240"),
         ] {
             let r = showroom_with(from, to);
             assert!(is_invalid(&r), "{from} -> {to}: {r:?}");
@@ -1659,6 +1660,22 @@ mod tests {
     #[test]
     fn a_knob_set_over_the_reward_budget_is_refused() {
         // An option no rule picks may be dearer than the budget allows...
+        let r = with(|s| {
+            s.floors[1].knobs = leak(EMBEDDED.floors[1].knobs.replacen(
+                "\"encore_pin\", \"field_surgery_kit\"]",
+                "\"encore_pin\", \"field_surgery_kit\", \"branded_vest\"]",
+                1,
+            ));
+        });
+        assert!(unknown(&r, "featured offer"), "{r:?}");
+        let r = with(|s| {
+            s.floors[1].knobs = leak(EMBEDDED.floors[1].knobs.replacen(
+                "\"souvenirs\", \"backstage\"]",
+                "\"souvenirs\", \"jackpot\"]",
+                1,
+            ));
+        });
+        assert!(unknown(&r, "loot bias"), "{r:?}");
         let knobs = EMBEDDED.floors[1].knobs.replacen(
             "options = [\"first_aid_kit\", \"ration_bar\"]",
             "options = [\"first_aid_kit\", \"ration_bar\", \"branded_vest\"]",

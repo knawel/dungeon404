@@ -1,6 +1,6 @@
 # PLAN.md — Dungeon404
 
-Status: v3.0 design specification, 2026-12-21. Replaces the v2.0 runtime-generation design; see docs/adr/0005-authored-spine-adaptive-floors.md. M0–M2 are implemented (docs/M0_REPORT.md, docs/M1_REPORT.md, docs/M2_REPORT.md).
+Status: v3.0 design specification, 2026-12-21. Replaces the v2.0 runtime-generation design; see docs/adr/0005-authored-spine-adaptive-floors.md. M0–M4 are implemented (docs/M0_REPORT.md to docs/M4_REPORT.md).
 
 ## Vision
 A native terminal RPG with tactical turn-based combat, exploration, loot and absurd humour. Humanity has been enrolled in a corporate, televised dungeon. Its administration is unreliable, but the game rules are not. Each floor is a hand-made adventure with a cast, a main quest and a boss. Between floors the show adapts to you: NPCs remember what you did, sponsors pitch to your build, the recap mocks your choices, and the next floor shifts within authored limits. Play is instant during a floor. The LLM works only at floor transitions.
@@ -26,7 +26,7 @@ A native terminal RPG with tactical turn-based combat, exploration, loot and abs
 | M1 ✔ | Small playable dungeon and real OpenAI integration | Move, fight, talk, save; typed validation of model output; outage does not corrupt the save (manual TUI run outstanding) |
 | M2 ✔ | Authored content pipeline and first offline floor | Versioned `content/` format validated on load. Authored cast, dialogue trees with conditions, quests, items and boss. Knob declarations. One floor playable from start to finish with no provider. Per-dialogue model calls removed. (manual TUI run outstanding) |
 | M3 ✔ | Floor transition adaptation | Floor report, floor-adjustment schema and validator, prefetch with staleness revalidation, fallback adjuster, intermission screen. Two floors in which the choices on floor 1 visibly change floor 2. Replay works without model calls. (manual TUI run outstanding) |
-| M4 | RPG depth | Equipment, four provisional classes, skills, status effects, negotiation, sponsor and loot-box economy with reward budgets, inventory-driven synergy knobs |
+| M4 ✔ | RPG depth | Equipment, four provisional classes, skills, status effects, negotiation, sponsor and loot-box economy with reward budgets, inventory-driven synergy knobs. (paid live test of prompt set v3 and manual TUI run outstanding) |
 | M5 | Short campaign | Three to four complete floors with recurring NPCs and delayed consequences, a closing finale, a human playtest of 1–3 hours, and save migrations |
 | M6 | Distribution | Linux/macOS/Windows CI builds, user configuration, documentation, cost controls and terminal compatibility |
 

@@ -23,9 +23,9 @@ pub use request::NarrativeRequest;
 pub use validate::{ValidatedProposal, ValidationError, validate};
 
 /// Version of the narrative proposal JSON schema accepted by [`parse_proposal`].
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// Version of the prompt set: the directory under `prompts/` that the
 /// provider adapter embeds. Recorded with every request and accepted
 /// proposal.
-pub const PROMPT_VERSION: &str = "v2";
+pub const PROMPT_VERSION: &str = "v3";

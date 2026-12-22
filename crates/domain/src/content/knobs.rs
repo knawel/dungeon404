@@ -119,6 +119,18 @@ pub enum KnobDef {
         options: Vec<String>,
         default: String,
     },
+    /// The sponsor stand's featured offer, from `[[shop.featured]]`.
+    SponsorOffer {
+        key: String,
+        options: Vec<String>,
+        default: String,
+    },
+    /// The loot box's table: `none` or one of `[[loot_box.bias]]`.
+    LootBias {
+        key: String,
+        options: Vec<String>,
+        default: String,
+    },
 }
 
 impl KnobDef {
@@ -130,7 +142,9 @@ impl KnobDef {
             | Self::LineVariant { key, .. }
             | Self::TextSlot { key, .. }
             | Self::Item { key, .. }
-            | Self::BossModifier { key, .. } => key,
+            | Self::BossModifier { key, .. }
+            | Self::SponsorOffer { key, .. }
+            | Self::LootBias { key, .. } => key,
         }
     }
 
@@ -142,7 +156,9 @@ impl KnobDef {
             | Self::SideQuest { options, .. }
             | Self::LineVariant { options, .. }
             | Self::Item { options, .. }
-            | Self::BossModifier { options, .. } => Some(options),
+            | Self::BossModifier { options, .. }
+            | Self::SponsorOffer { options, .. }
+            | Self::LootBias { options, .. } => Some(options),
             Self::TextSlot { .. } => None,
         }
     }
@@ -156,7 +172,9 @@ impl KnobDef {
             | Self::SideQuest { default, .. }
             | Self::LineVariant { default, .. }
             | Self::Item { default, .. }
-            | Self::BossModifier { default, .. } => Some(default),
+            | Self::BossModifier { default, .. }
+            | Self::SponsorOffer { default, .. }
+            | Self::LootBias { default, .. } => Some(default),
             Self::TextSlot { .. } => None,
         }
     }
@@ -170,6 +188,8 @@ impl KnobDef {
             Self::TextSlot { .. } => "text_slot",
             Self::Item { .. } => "item",
             Self::BossModifier { .. } => "boss_modifier",
+            Self::SponsorOffer { .. } => "sponsor_offer",
+            Self::LootBias { .. } => "loot_bias",
         }
     }
 
@@ -183,6 +203,8 @@ impl KnobDef {
             Self::LineVariant { node, .. } | Self::TextSlot { node, .. } => Some(node),
             Self::Item { .. } => None,
             Self::BossModifier { .. } => Some("boss"),
+            Self::SponsorOffer { .. } => Some("shop"),
+            Self::LootBias { .. } => Some("loot box"),
         }
     }
 }
@@ -512,6 +534,21 @@ impl Catalog {
                         if self.require_item(&format!("knob {key}"), o)?.quest_target {
                             return bad(format!("{key}: quest item {o} cannot be an option"));
                         }
+                    }
+                }
+                KnobDef::SponsorOffer { .. } => {
+                    let featured = f.shop.iter().flat_map(|s| &s.featured);
+                    let pool: BTreeSet<&str> = featured.map(|o| o.item.as_str()).collect();
+                    if let Some(o) = options.iter().find(|o| !pool.contains(o.as_str())) {
+                        return Err(unknown(key, "featured offer", o));
+                    }
+                }
+                KnobDef::LootBias { .. } => {
+                    let biases = f.loot_box.iter().flat_map(|b| &b.biases);
+                    let pool: BTreeSet<&str> = biases.map(|b| b.key.as_str()).collect();
+                    let known = |o: &str| f.loot_box.is_some() && (o == "none" || pool.contains(o));
+                    if let Some(o) = options.iter().find(|o| !known(o)) {
+                        return Err(unknown(key, "loot bias", o));
                     }
                 }
                 KnobDef::BossModifier { .. } => {

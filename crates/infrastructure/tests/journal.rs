@@ -189,10 +189,22 @@ fn invalid_adjustments_never_change_canon() {
             "x",
             r#"[{"type":"set_knob","knob":"moon_phase","value":"full"}]"#,
         )),
+        // A featured offer that is not in the sponsors' list.
+        Ok(adjustment(
+            "x",
+            r#"[{"type":"set_knob","knob":"featured_offer","value":"branded_vest"}]"#,
+        )),
+        // Every option is allowed, but together they break the budget.
+        Ok(adjustment(
+            "x",
+            r#"[{"type":"set_knob","knob":"loot_table","value":"backstage"},
+                {"type":"set_knob","knob":"sponsor_care","value":"first_aid_kit"},
+                {"type":"set_knob","knob":"featured_offer","value":"autographed_bat"}]"#,
+        )),
         Err(ProviderError::Refusal("no".into())),
         Err(ProviderError::Authentication),
     ]);
-    for _ in 0..9 {
+    for _ in 0..11 {
         let out = s
             .run_beat_with(&scripted, purpose.clone(), BeatPolicy::SINGLE)
             .expect("beat");
@@ -270,6 +282,51 @@ fn a_model_adjustment_commits_and_replays_without_the_model() {
         host,
         Some("Darling! The discreet one. Discretion photographs beautifully.")
     );
+}
+
+#[test]
+fn an_adjustment_over_the_budget_is_told_why_and_repaired() {
+    let mut s = between_floors(Persona::Loyal);
+    let intents = |offer: &str| {
+        format!(
+            r#"[{{"type":"set_knob","knob":"loot_table","value":"backstage"}},
+                {{"type":"set_knob","knob":"sponsor_care","value":"first_aid_kit"}},
+                {{"type":"set_knob","knob":"featured_offer","value":"{offer}"}}]"#
+        )
+    };
+    let scripted = ScriptedProvider::new([
+        Ok(adjustment("Recap.", &intents("prop_breastplate"))),
+        Ok(adjustment("Recap.", &intents("field_surgery_kit"))),
+    ]);
+    let t = s.adjust_next_floor(&scripted).expect("transition");
+    assert!(
+        matches!(t.adjuster, Adjuster::Model { .. }),
+        "{:?}",
+        t.adjuster
+    );
+    let sent = scripted.requests();
+    assert!(
+        sent[1].repair.iter().any(|n| n.contains("budget")),
+        "{:?}",
+        sent[1].repair
+    );
+    // The model was told what counts, so it can add the points up itself.
+    let next = &sent[0].context.0["next_floor"];
+    let cap = next["reward_budget"]["cap"].as_u64().expect("cap");
+    let points: u64 = next["knobs"]
+        .as_array()
+        .expect("knobs")
+        .iter()
+        .filter_map(|k| k["reward_points"][k["baseline"].as_str()?].as_u64())
+        .sum();
+    assert!(points > 0);
+    assert!(next["reward_budget"]["fixed"].as_u64().expect("fixed") + points <= cap);
+    let w = s.world();
+    assert_eq!(
+        w.shop_offers().last().map(|o| o.item.as_str()),
+        Some("field_surgery_kit")
+    );
+    s.verify_journal().expect("replays without a provider");
 }
 
 #[test]

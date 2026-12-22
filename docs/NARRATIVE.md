@@ -38,7 +38,7 @@ A knob is a named, typed parameter that an authored floor exposes to adaptation.
 
 Main-quest givers, the exit and the boss's presence are not knobs.
 
-Implemented in M2 (declared in `content/floors/<floor>/knobs.toml`, whose header documents the format): `disposition`, `presence`, `side_quest`, `line_variant`, `text_slot`, `item` (covers sponsor offers; used by the `give_knob_item` dialogue effect) and `boss_modifier` (bonuses from the boss's authored `[[boss.modifier]]` list, bounded). `rumour_pool` and `loot_bias` wait until the floor has rumours and loot tables. A `KnobSet` maps knob keys to values; keys it leaves out take their default. `KnobSet::check` refuses unknown keys, values outside the domain and bad text, listing every issue. Content validation refuses knobs that could block the main quest: no presence knob or hostile option for the main-quest giver, no presence knob for a character a secret refers to, no side-quest knob on the main quest, and presence rooms that every layout has. Dialogue conditions can read knobs (`knob = ["key", "value"]`). The floor is built with its knob set at genesis, and the world keeps the set. Until M3 journals floor adjustments, campaigns use the defaults, because replay rebuilds genesis from the seed alone.
+Implemented in M2 (declared in `content/floors/<floor>/knobs.toml`, whose header documents the format): `disposition`, `presence`, `side_quest`, `line_variant`, `text_slot`, `item` (used by the `give_knob_item` dialogue effect) and `boss_modifier` (bonuses from the boss's authored `[[boss.modifier]]` list, bounded). M4 slice 6 added `sponsor_offer` (the stand's featured offer, from `[[shop.featured]]`) and `loot_bias` (the loot box's table, from `[[loot_box.bias]]`). `rumour_pool` waits until a floor has rumours. A `KnobSet` maps knob keys to values; keys it leaves out take their default. `KnobSet::check` refuses unknown keys, values outside the domain and bad text, listing every issue. Content validation refuses knobs that could block the main quest: no presence knob or hostile option for the main-quest giver, no presence knob for a character a secret refers to, no side-quest knob on the main quest, and presence rooms that every layout has. Dialogue conditions can read knobs (`knob = ["key", "value"]`). The floor is built with its knob set at genesis, and the world keeps the set. Until M3 journals floor adjustments, campaigns use the defaults, because replay rebuilds genesis from the seed alone.
 
 ## Floor report
 When the player exits, Rust builds a factual report from the journal. It is the only input to adaptation, besides the next floor's knob declaration and the authored bible:
@@ -50,9 +50,9 @@ When the player exits, Rust builds a factual report from the journal. It is the 
 
 The report contains facts only, no prose interpretation.
 
-Implemented in M3 slice 3 as `dungeon404_domain::report::FloorReport` (`World::floor_report()`, `REPORT_VERSION = 1`). It is a pure function of the world, so it can be built at any moment (a provisional report for the prefetch, the final one at the exit). `FloorReport::hash()` identifies it exactly. `FloorReport::decision_hash()` leaves out the readings that change while the player walks to an open exit (turns, current HP, whether they have left), and is the staleness key for adjustments (ADR 0007). It contains:
+Implemented in M3 slice 3 as `dungeon404_domain::report::FloorReport` (`World::floor_report()`, `REPORT_VERSION = 2` since M4 slice 6). It is a pure function of the world, so it can be built at any moment (a provisional report for the prefetch, the final one at the exit). `FloorReport::hash()` identifies it exactly. `FloorReport::decision_hash()` leaves out the readings that change while the player walks to an open exit (turns, current HP, whether they have left), and is the staleness key for adjustments (ADR 0007). It contains:
 - the floor key and index, whether the player has left, and the turns spent on it;
-- the player's HP and XP;
+- the player's class, HP, XP and credits;
 - this floor's authored quests with their status (`None` when never placed);
 - every authored character met in the campaign, in content order:
   - whether they are on this floor;
@@ -63,12 +63,13 @@ Implemented in M3 slice 3 as `dungeon404_domain::report::FloorReport` (`World::f
   - whether the player completed (`helped`) or failed (`let_down`) a quest of theirs;
 - all flags, and the flags new on this floor;
 - authored secrets by key, with their subject and whether the player knows them (never the statement);
-- carried item templates with their kind;
-- the boss: defeated, and the modifier it was built with;
-- habit counters for the floor (attacks, kills, hostiles left standing, damage taken, items picked up and used, conversations, dialogue choices);
+- carried item templates with their kind, and the slot of those worn;
+- achievements earned in the campaign, including those this floor pays on leaving (their credits are counted too, so leaving does not make a prefetch stale; ADR 0008);
+- the boss: defeated or stood down, and the modifier it was built with;
+- habit counters for the floor (attacks, kills, hostiles left standing, damage taken, items picked up and used, conversations, dialogue choices, skill uses, harmful statuses suffered);
 - tags derived by fixed rules (`brawler`, `avoider`, `sociable`, `loner`, `collector`, `battered`, `snoop`, `completionist`).
 
-The counters live in the world's `FloorLog`. They are updated as events are applied, so replay rebuilds them, and they are reset when a floor is built. The log also keeps each character's regard and the flags as they were at the start of the floor. Not yet in the report: achievements and faction standing, which do not exist yet.
+The counters live in the world's `FloorLog`. They are updated as events are applied, so replay rebuilds them, and they are reset when a floor is built. The log also keeps each character's regard and the flags as they were at the start of the floor. Not yet in the report: faction standing, which does not exist yet.
 
 ## Floor adjustment
 The provider returns a typed adjustment: a value for some or all knobs of the next floor, text for text slots and a short recap. Rust validates domains, references, lengths, reward budgets, main-path reachability and consistency with committed events (a dead NPC cannot be present). Invalid adjustments get one repair attempt; otherwise the fallback adjuster runs. Accepted adjustments are committed atomically before the next floor is revealed, with their source (model or fallback), model, prompt and schema version.
@@ -91,7 +92,7 @@ Prefetch and the intermission (M3 slice 6, ADR 0007):
 ## Fallback adjuster
 A deterministic rule set maps report facts to knob values (for example: betrayed this NPC's ally → `wary`; carries fire items → fire-synergy sponsor offer). Text slots keep their authored defaults. It must always produce a valid adjustment.
 
-Implemented in M3 slice 4. The rules live as `[[rule]]` entries in the next floor's `knobs.toml`; the file header documents the format. Each rule has a `key`, a list of `when` conditions on the report of the floor just finished, and a `set` table of knob values. The conditions cover flags, a character's memories, helped or let down, talked to, alive, hostile or dead, regard bands, the finished floor's quest outcomes, secrets known, habit tags and carried items.
+Implemented in M3 slice 4. The rules live as `[[rule]]` entries in the next floor's `knobs.toml`; the file header documents the format. Each rule has a `key`, a list of `when` conditions on the report of the floor just finished, and a `set` table of knob values. The conditions cover flags, a character's memories, helped or let down, talked to, alive, hostile or dead, regard bands, the finished floor's quest outcomes, secrets known, habit tags and carried items, and since M4 the class, worn slots and achievements.
 
 How a rule set is applied (`FloorContent::fallback(&FloorReport)`):
 - start from the defaults;
@@ -104,13 +105,15 @@ Content validation keeps the result valid:
 - every flag, memory, character, secret or quest referenced must exist by the end of the previous floor;
 - the first floor has no rules.
 
-`GameSession::enter_floor_with_fallback()` commits the transition with `source = fallback`. The TUI and the autopilot use it between floors, and the TUI says the floor was set up offline. The Sponsor Showroom has 12 rules:
+`GameSession::enter_floor_with_fallback()` commits the transition with `source = fallback`. The TUI and the autopilot use it between floors, and the TUI says the floor was set up offline. The Sponsor Showroom has 17 rules:
 - whether Prisk was reported, kept quiet or bribed sets her presence and disposition, Pike's presence and the host's warmth;
 - Pike also returns for whoever was kind to him;
 - Dani is wary after a rivalry and friendly after a shared scoop;
 - Felix is friendly to a client and wary to someone who declined him;
 - an ignored keycard quest withholds Ruben's;
-- the `battered` tag earns a first-aid kit, the `brawler` tag earns an armored mascot, and a reported-and-exposed audit hypes it.
+- the `battered` tag earns a first-aid kit, the `brawler` tag earns an armored mascot, and a reported-and-exposed audit hypes it;
+- the featured offer follows the build: accuracy for a grifter, medicine for a medic, armor for anyone wearing none;
+- the loot box holds souvenirs for whoever earned `small_talk`, and medicine for the `battered`.
 
 ## Memory
 Characters remember through journal events: what the player did to them and in front of them. Dialogue conditions query these facts. Store facts, beliefs (possibly false) and player discoveries separately. No embeddings or retrieval system is needed.
