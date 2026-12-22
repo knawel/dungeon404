@@ -52,9 +52,10 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
     }
     // Balance guard (deterministic for these seeds): each boss is a real
     // fight but a prepared player usually gets through both floors. Over
-    // seeds 1-200 at campaign-m4.1 (loyal, fallback rules between floors,
-    // wearing the best gear found): 168 finish, 17 fall on floor 1 and 15
-    // on floor 2. As a whistleblower: 149, 17 and 34.
+    // seeds 1-200 at campaign-m4.3 (classless, loyal, fallback rules between
+    // floors, wearing the best gear found, bosses using their skills): 161
+    // finish, 12 fall on floor 1 and 27 on floor 2. As a whistleblower:
+    // 143, 12 and 45.
     let wins = ends.get("CampaignCompleted").copied().unwrap_or(0);
     assert!(wins * 10 >= SEEDS as u32 * 7, "{ends:?}");
     assert!(wins < SEEDS as u32, "the boss never wins: {ends:?}");
@@ -62,8 +63,8 @@ fn the_floor_is_finished_through_dialogue_quests_and_the_boss() {
 
 /// Every class can finish the campaign, and its choice replays.
 /// Over seeds 1-200 (loyal / whistleblower, fallback rules) at
-/// campaign-m4.2 the finishers are: brawler 177 / 167, fixer 176 / 168,
-/// grifter 152 / 140, medic 180 / 167; classless 168 / 149.
+/// campaign-m4.3, using their skills, the finishers are: brawler 183 / 172,
+/// fixer 154 / 143, grifter 178 / 157, medic 178 / 170; classless 161 / 143.
 #[test]
 fn every_class_gets_through() {
     for class in &dungeon404_domain::content::catalog().classes {

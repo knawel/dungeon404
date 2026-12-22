@@ -51,6 +51,18 @@ pub enum DomainError {
     NotEquippable,
     #[error("you are not wearing that")]
     NotEquipped,
+    #[error("you have no skill (pick a class first)")]
+    NoSkill,
+    #[error("your skill is ready in {0} turn(s)")]
+    SkillCoolingDown(u64),
+    #[error("that skill needs an adjacent target")]
+    NeedsTarget,
+    #[error("that skill is used on yourself")]
+    NoTargetNeeded,
+    #[error("{0} is not hostile")]
+    NotHostile(CharacterId),
+    #[error("you are stunned: wait it out")]
+    Stunned,
     #[error("the class is chosen once, before the first move")]
     ClassLocked,
     #[error("there is no class called {0}")]

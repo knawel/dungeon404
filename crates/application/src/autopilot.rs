@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use dungeon404_domain::content::{self, Effect, KnobSet};
 use dungeon404_domain::{
     AdjustmentSource, CharacterId, Direction, ItemId, ItemKind, ItemLocation, PlayerCommand, Pos,
-    QuestId, QuestPrimitive, QuestStatus, Slot, World, map::Tile,
+    QuestId, QuestPrimitive, QuestStatus, Slot, StatusKind, World, map::Tile,
 };
 use dungeon404_narrative::NarrativePurpose;
 
@@ -151,6 +151,20 @@ impl<S: JournalStore> Pilot<'_, S> {
     }
 
     fn act(&mut self, command: PlayerCommand) -> Result<(), AppError> {
+        // A stunned contestant can only wait it out.
+        while command != PlayerCommand::Wait
+            && !self.world().player().is_defeated()
+            && self
+                .world()
+                .player()
+                .statuses
+                .contains_key(&StatusKind::Stunned)
+        {
+            self.act(PlayerCommand::Wait)?;
+        }
+        if self.world().player().is_defeated() {
+            return Ok(());
+        }
         self.steps += 1;
         let out = self.session.execute_player(command)?;
         for line in describe_all(self.session.world(), &out.committed.events) {
@@ -244,10 +258,45 @@ impl<S: JournalStore> Pilot<'_, S> {
         let Some(dir) = dir else {
             return Ok(false);
         };
-        if self.world().player().hp <= HEAL_AT
-            && let Some(item) = self.best_heal()
-        {
-            return self.act(PlayerCommand::Use { item }).map(|()| true);
+        let foe = me
+            .step(dir)
+            .and_then(|p| self.world().living_character_at(p))
+            .map(|c| c.id);
+        let skill = self
+            .world()
+            .player()
+            .class
+            .as_deref()
+            .and_then(content::class)
+            .and_then(|c| content::skill(&c.skill))
+            .filter(|_| self.world().skill_cooldown() == 0);
+        let heals = |s: &content::SkillDef| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, content::SkillEffect::Heal { .. }))
+        };
+        if self.world().player().hp <= HEAL_AT {
+            if skill.is_some_and(heals) {
+                return self
+                    .act(PlayerCommand::UseSkill { target: None })
+                    .map(|()| true);
+            }
+            if let Some(item) = self.best_heal() {
+                return self.act(PlayerCommand::Use { item }).map(|()| true);
+            }
+        }
+        match skill {
+            Some(s) if s.target == content::SkillTarget::Foe => {
+                return self
+                    .act(PlayerCommand::UseSkill { target: foe })
+                    .map(|()| true);
+            }
+            Some(s) if !heals(s) => {
+                return self
+                    .act(PlayerCommand::UseSkill { target: None })
+                    .map(|()| true);
+            }
+            _ => {}
         }
         self.act(PlayerCommand::Move { dir }).map(|()| true)
     }

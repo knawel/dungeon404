@@ -32,6 +32,11 @@ pub enum PlayerCommand {
     ChooseClass {
         class: String,
     },
+    /// Use the class skill: on an adjacent hostile `target`, or on oneself
+    /// (`None`), as the skill says.
+    UseSkill {
+        target: Option<CharacterId>,
+    },
     /// Wear a carried piece of gear, taking off whatever is in its slot.
     Equip {
         item: ItemId,

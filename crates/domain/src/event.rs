@@ -10,6 +10,7 @@ use crate::ids::{CharacterId, FactId, ItemId, QuestId, RequestId, Turn};
 use crate::item::Item;
 use crate::knowledge::{Fact, Party};
 use crate::quest::Quest;
+use crate::status::StatusKind;
 
 /// Bump when an event's serialized shape changes; old journals then need a migration.
 pub const EVENT_SCHEMA_VERSION: u32 = 1;
@@ -103,6 +104,38 @@ pub enum DomainEvent {
     QuestOffered {
         quest: Quest,
         item: Item,
+    },
+    /// A skill was used; it is ready again at `ready_at`.
+    SkillUsed {
+        by: Party,
+        skill: String,
+        target: Option<Party>,
+        ready_at: Turn,
+    },
+    /// Damage from a skill (never misses).
+    SkillDamage {
+        by: Party,
+        target: Party,
+        damage: u16,
+    },
+    Healed {
+        party: Party,
+        amount: u16,
+    },
+    StatusApplied {
+        party: Party,
+        status: StatusKind,
+        turns: u8,
+    },
+    /// End of turn: one turn off the status, and its damage (bleeding).
+    StatusTicked {
+        party: Party,
+        status: StatusKind,
+        damage: u16,
+    },
+    StatusExpired {
+        party: Party,
+        status: StatusKind,
     },
     /// The contestant's class, with its starting kit (already carried).
     ClassChosen {
@@ -217,6 +250,12 @@ impl DomainEvent {
             Self::XpGained { .. } => "xp_gained",
             Self::QuestOffered { .. } => "quest_offered",
             Self::ClassChosen { .. } => "class_chosen",
+            Self::SkillUsed { .. } => "skill_used",
+            Self::SkillDamage { .. } => "skill_damage",
+            Self::Healed { .. } => "healed",
+            Self::StatusApplied { .. } => "status_applied",
+            Self::StatusTicked { .. } => "status_ticked",
+            Self::StatusExpired { .. } => "status_expired",
             Self::QuestCompleted { .. } => "quest_completed",
             Self::FloorCompleted => "floor_completed",
             Self::CluePlaced { .. } => "clue_placed",

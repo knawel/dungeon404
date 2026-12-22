@@ -386,6 +386,13 @@ impl App {
                 }
             },
             KeyCode::Char('g') | KeyCode::Char(',') => PlayerCommand::PickUp,
+            KeyCode::Char('s') => match self.skill_target() {
+                Ok(target) => PlayerCommand::UseSkill { target },
+                Err(why) => {
+                    self.status = why;
+                    return;
+                }
+            },
             KeyCode::Char('>') => PlayerCommand::Descend,
             KeyCode::Char(c @ ('u' | 'e' | 'd' | 'v')) => {
                 let action = match c {
@@ -522,6 +529,28 @@ impl App {
         }
     }
 
+    /// The target for the class skill: an adjacent hostile for a skill
+    /// aimed at a foe, nobody for a self-targeted one.
+    fn skill_target(&self) -> Result<Option<dungeon404_domain::CharacterId>, String> {
+        let world = self.session.world();
+        let skill = world
+            .player()
+            .class
+            .as_deref()
+            .and_then(content::class)
+            .and_then(|c| content::skill(&c.skill))
+            .ok_or_else(|| "You have no skill.".to_owned())?;
+        if skill.target == content::SkillTarget::User {
+            return Ok(None);
+        }
+        let me = world.player().position;
+        world
+            .characters()
+            .find(|c| c.is_alive() && c.is_hostile() && c.position.is_adjacent(me))
+            .map(|c| Some(c.id))
+            .ok_or_else(|| format!("{} needs an adjacent foe.", skill.name))
+    }
+
     fn talk_target(&self) -> Option<dungeon404_domain::CharacterId> {
         let world = self.session.world();
         let me = world.player().position;
@@ -586,7 +615,7 @@ impl App {
         } else if self.session.world().player().is_defeated() {
             "You were defeated. Press q to quit.".to_owned()
         } else {
-            "move hjkl/arrows · t talk · g pick up · u/e/d/v use/wear/drop/give · > exit · . wait · q quit"
+            "move hjkl/arrows · t talk · s skill · g pick up · u/e/d/v use/wear/drop/give · > exit · . wait · q quit"
                 .to_owned()
         };
         frame.render_widget(
@@ -638,6 +667,7 @@ impl App {
                     s.attack_bonus, s.armor, s.damage_die
                 ))
             },
+            Line::from(skill_line(world)),
             Line::from(format!(
                 "Floor {}/{}",
                 world.floor_index() + 1,
@@ -682,7 +712,12 @@ impl App {
             let status = if !c.is_alive() {
                 " (dead)".to_owned()
             } else if c.is_hostile() {
-                format!(" {}/{}", c.mechanics.hp, c.mechanics.max_hp)
+                format!(
+                    " {}/{}{}",
+                    c.mechanics.hp,
+                    c.mechanics.max_hp,
+                    status_list(&c.mechanics.statuses)
+                )
             } else {
                 String::new()
             };
@@ -767,6 +802,37 @@ fn draw_approval(frame: &mut Frame, budget: &BudgetLedger) {
     draw_dialog(frame, "Spending cap", lines);
 }
 
+/// " (stunned 1, exposed 2)", or nothing.
+fn status_list(statuses: &dungeon404_domain::Statuses) -> String {
+    if statuses.is_empty() {
+        return String::new();
+    }
+    let parts: Vec<String> = statuses
+        .iter()
+        .map(|(s, t)| format!("{} {t}", s.label()))
+        .collect();
+    format!(" ({})", parts.join(", "))
+}
+
+/// The class skill and its cooldown, plus the player's statuses.
+fn skill_line(world: &World) -> String {
+    let skill = world
+        .player()
+        .class
+        .as_deref()
+        .and_then(content::class)
+        .and_then(|c| content::skill(&c.skill));
+    let mut line = match skill {
+        Some(s) => match world.skill_cooldown() {
+            0 => format!("Skill: {} (ready)", s.name),
+            n => format!("Skill: {} ({n} turns)", s.name),
+        },
+        None => "Skill: none".to_owned(),
+    };
+    line.push_str(&status_list(&world.player().statuses));
+    line
+}
+
 /// A fresh campaign waits for its class before the first move.
 fn needs_class(world: &World) -> bool {
     world.player().class.is_none() && world.revision() == dungeon404_domain::WorldRevision::GENESIS
@@ -801,6 +867,12 @@ fn draw_class_picker(frame: &mut Frame) {
             format!("[{n}] {}: {}", c.name, c.pitch),
             Style::new().add_modifier(Modifier::BOLD),
         ));
+        if let Some(skill) = content::skill(&c.skill) {
+            lines.push(Line::from(format!(
+                "Skill: {} ({} turns): {}",
+                skill.name, skill.cooldown, skill.description
+            )));
+        }
         lines.push(Line::from(format!(
             "HP {}, attack +{}, armor {}, d{}. Kit: {}.",
             s.max_hp,

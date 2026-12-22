@@ -78,6 +78,49 @@ pub fn describe(world: &World, event: &DomainEvent) -> Option<String> {
                 format!("{a} {misses} {t} (roll {roll}).")
             }
         }
+        DomainEvent::SkillUsed {
+            by, skill, target, ..
+        } => {
+            let name = content::skill(skill).map_or(skill.as_str(), |s| s.name.as_str());
+            let who = capitalize(&party_name(world, *by));
+            let verb = if *by == Party::Player { "use" } else { "uses" };
+            match target {
+                Some(t) => format!("{who} {verb} {name} on {}.", party_name(world, *t)),
+                None => format!("{who} {verb} {name}."),
+            }
+        }
+        DomainEvent::SkillDamage { target, damage, .. } => match target {
+            Party::Player => format!("You take {damage} damage."),
+            t => format!("{} takes {damage} damage.", party_name(world, *t)),
+        },
+        DomainEvent::Healed { party, amount } => match party {
+            Party::Player => format!("You recover {amount} HP."),
+            p => format!("{} recovers {amount} HP.", party_name(world, *p)),
+        },
+        DomainEvent::StatusApplied {
+            party,
+            status,
+            turns,
+        } => {
+            let s = if *turns == 1 { "" } else { "s" };
+            match party {
+                Party::Player => format!("You are {} ({turns} turn{s}).", status.label()),
+                p => format!(
+                    "{} is {} ({turns} turn{s}).",
+                    party_name(world, *p),
+                    status.label()
+                ),
+            }
+        }
+        DomainEvent::StatusTicked { party, damage, .. } if *damage > 0 => match party {
+            Party::Player => format!("You bleed for {damage}."),
+            p => format!("{} bleeds for {damage}.", party_name(world, *p)),
+        },
+        DomainEvent::StatusTicked { .. } => return None,
+        DomainEvent::StatusExpired { party, status } => match party {
+            Party::Player => format!("You are no longer {}.", status.label()),
+            p => format!("{} is no longer {}.", party_name(world, *p), status.label()),
+        },
         DomainEvent::CharacterDied { id } => {
             format!("{} is destroyed.", party_name(world, Party::Character(*id)))
         }

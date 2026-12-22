@@ -1,0 +1,90 @@
+# Skills: one signature skill per class (classes.toml `skill`) and some
+# enemy skills (archetypes.toml `skill`). Using a skill takes the turn and
+# starts its cooldown (in turns).
+#
+# target = "self" | "foe". A foe is an adjacent hostile for the player, or
+# the player for an enemy. Skill damage never misses.
+#
+# Effects, applied in order (a closed list):
+#   { kind = "damage", die = 4|6|8|10 }           to the foe
+#   { kind = "heal", amount = 1..12 }             to the user
+#   { kind = "status", status = S, turns = 1..5, on = "self" | "foe" }
+#   { kind = "push" }                             the foe one step away
+# S = stunned | bleeding | shielded | hyped | exposed (see rules.toml).
+# A self-targeted skill may only heal and set statuses on the user.
+
+# ------------------------------------------------------------- classes ---
+
+[[skill]]
+key = "haymaker"
+name = "Haymaker"
+description = "A wild swing that always lands."
+cooldown = 12
+target = "foe"
+effects = [{ kind = "damage", die = 8 }]
+
+[[skill]]
+key = "overclock"
+name = "Overclock"
+description = "Bypass every safety limit on your gear for a few turns."
+cooldown = 6
+target = "self"
+effects = [
+    { kind = "status", status = "hyped", turns = 4, on = "self" },
+    { kind = "status", status = "shielded", turns = 4, on = "self" },
+]
+
+[[skill]]
+key = "cheap_shot"
+name = "Cheap shot"
+description = "Where it hurts: they bleed, and their guard drops."
+cooldown = 7
+target = "foe"
+effects = [
+    { kind = "damage", die = 4 },
+    { kind = "status", status = "bleeding", turns = 2, on = "foe" },
+    { kind = "status", status = "exposed", turns = 3, on = "foe" },
+]
+
+[[skill]]
+key = "patch_up"
+name = "Patch up"
+description = "Gauze, tape and a confident smile."
+cooldown = 12
+target = "self"
+effects = [{ kind = "heal", amount = 4 }]
+
+# ------------------------------------------------------------- enemies ---
+
+[[skill]]
+key = "write_up"
+name = "Formal write-up"
+description = "A disciplinary notice, delivered at speed."
+cooldown = 6
+target = "foe"
+effects = [
+    { kind = "damage", die = 4 },
+    { kind = "status", status = "exposed", turns = 2, on = "foe" },
+]
+
+[[skill]]
+key = "confetti_cannon"
+name = "Confetti cannon"
+description = "Point-blank celebration."
+cooldown = 8
+target = "foe"
+effects = [
+    { kind = "damage", die = 4 },
+    { kind = "status", status = "stunned", turns = 1, on = "foe" },
+]
+
+[[skill]]
+key = "flashbulb"
+name = "Flashbulb"
+description = "Say cheese."
+cooldown = 6
+target = "foe"
+effects = [
+    { kind = "damage", die = 4 },
+    { kind = "status", status = "exposed", turns = 2, on = "foe" },
+]

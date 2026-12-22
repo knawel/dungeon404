@@ -71,6 +71,65 @@ Gate (PLAN.md): equipment, four provisional classes, skills, status effects, neg
     - the catalog test `classes_are_checked`;
     - `every_class_gets_through` (ten seeds per class, replayed);
     - `demo` refuses an unknown class.
+- Slice 3: done (all four checks green, 161 tests plus 2 ignored paid tests). Skills and statuses:
+  - **Content:**
+    - `content/mechanics/skills.toml` gives each skill a cooldown in turns, a target (`self`, or `foe`: an adjacent hostile for the player, the player for an enemy) and effects from a closed list: damage (never misses), heal, a status on self or foe, push.
+    - Validation bounds them. A self-targeted skill may only heal and set the user's statuses. Class and archetype references must exist, and only hostile archetypes may have skills.
+    - "Reveal" from the plan was dropped: the map has no fog of war, so there is nothing to reveal.
+  - **Signature skills:**
+    - Brawler, Haymaker: d8, cooldown 12.
+    - Fixer, Overclock: hyped and shielded for 4 turns, cooldown 6.
+    - Grifter, Cheap shot: d4, bleeding 2 and exposed 3, cooldown 7.
+    - Medic, Patch up: heal 4, cooldown 12.
+  - **Enemy skills:**
+    - Supervisor Unit 7, Formal write-up: d4 and exposed 2, cooldown 6.
+    - Fizzwick, Confetti cannon: d4 and stunned 1, cooldown 8.
+    - Promo drone, Flashbulb: d4 and exposed 2, cooldown 6.
+  - **Statuses** (`StatusKind`): stunned, bleeding, shielded, hyped and exposed, with magnitudes in `rules.toml [statuses]` (bleeding 1 per turn, ±2). They live on the player and on characters (`Mechanics::statuses`, `skill_ready`).
+    - Every status ticks once at the end of each turn the player takes (`StatusTicked`, with bleeding damage) and expires at 0 (`StatusExpired`). Re-applying keeps the longer duration.
+    - A stunned enemy skips its action. A stunned player can only `Wait`, and anything else is refused with `Stunned`.
+    - Hyped, shielded and exposed enter `player_stats()` and the characters' combat stats.
+    - A new floor clears the player's statuses. A hostile that bleeds out counts as the player's kill.
+  - **Domain:**
+    - `PlayerCommand::UseSkill { target }` takes the turn and checks the class, cooldown, target kind, hostility and adjacency.
+    - Events: `SkillUsed { by, skill, target, ready_at }`, `SkillDamage`, `Healed`, `StatusApplied`, `StatusTicked`, `StatusExpired`. A push reuses `PlayerMoved` and `CharacterMoved`.
+    - Hostiles use their skill instead of attacking when adjacent and ready.
+    - The attack aftermath (defeat, death, XP) is shared as `check_down`.
+  - **TUI:**
+    - `s` uses the skill, on the first adjacent hostile for a foe skill.
+    - The side panel shows the skill and its cooldown, the player's statuses, and each hostile's statuses next to its HP.
+    - The sign-on screen shows each class's skill.
+  - **Autopilot:**
+    - waits out a stun;
+    - heals with its skill when low before using items;
+    - uses a foe skill, or a self skill that doesn't heal, whenever it is next to a hostile and the skill is ready.
+  - **Balance** over seeds 1–200 (loyal / whistleblower), finishers:
+
+    | Class | Finish |
+    |---|---|
+    | Classless | 161 / 143 |
+    | Brawler | 183 / 172 |
+    | Fixer | 154 / 143 |
+    | Grifter | 178 / 157 |
+    | Medic | 178 / 170 |
+
+    The loyal Brawler, at 91.5%, sits just above the 70–90% band.
+    - The first cut was far off: stuns and heals made Brawler, Medic and Grifter near-certain (193–200).
+    - Making the boss skills hit hard swung the other way: classless fell to 121 / 100.
+    - **Enemy skills that only moved or debuffed the player made bosses weaker.** A push costs the boss its next turn walking back. So every enemy skill now deals damage.
+    - Class changes: Fixer to 22 HP, Brawler to 20 HP, Medic back to 20 HP.
+  - **Versions:** `RULESET_VERSION = 6`, `CONTENT_VERSION = campaign-m4.3`, and the fixture was regenerated.
+  - **Tests:**
+    - `domain/tests/skills.rs`:
+      - a self skill's statuses tick and expire, and the cooldown counts down;
+      - a heal never overfills;
+      - target checks (no class, missing target, friendly, not adjacent, unwanted target);
+      - a foe skill's damage, bleed and exposure on the boss;
+      - a stunned player can only wait;
+      - bleeding and exposed;
+      - the boss uses its skill;
+      - a property test (24 cases): random moves, waits and skills keep HP and status durations in range and replay to the same state hash.
+    - The catalog test `skills_are_checked`.
 ## Slice 1: equipment
 - Item kinds `weapon` (damage die, attack bonus), `armor` (armor value) and `trinket` (a small modifier), each with a slot.
 - Commands `Equip` and `Unequip`. A player's stats are derived: base stats plus class plus gear. Bump `RULESET_VERSION` and regenerate the replay fixture.

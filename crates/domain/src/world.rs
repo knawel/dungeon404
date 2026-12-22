@@ -7,7 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::character::{Character, Identity, LifecycleStatus, Mechanics, Tier};
 use crate::command::{AdjustmentSource, Command, FloorEntry, NarrativeBatch, PlayerCommand};
-use crate::content::{self, Archetype, Disposition, Effect, FloorContent, KnobSet, Presence};
+use crate::content::{
+    self, Archetype, Disposition, Effect, FloorContent, KnobSet, Presence, SkillDef, SkillEffect,
+    SkillTarget,
+};
 use crate::dialogue::{Conversation, choice_key};
 use crate::error::DomainError;
 use crate::event::DomainEvent;
@@ -23,6 +26,7 @@ use crate::map::{Affordance, Map, Tile};
 use crate::quest::{Quest, QuestPrimitive, QuestStatus};
 use crate::report::{FloorLog, FloorReport};
 use crate::rng::{RngStream, StreamKind};
+use crate::status::{StatusKind, Statuses};
 
 /// Narrative limits enforced by the engine regardless of what the
 /// narrative layer already checked.
@@ -54,6 +58,11 @@ pub struct Player {
     /// statistics of `rules.toml`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub statuses: Statuses,
+    /// First turn the class skill can be used again.
+    #[serde(default)]
+    pub skill_ready: Turn,
 }
 
 impl Player {
@@ -247,6 +256,8 @@ impl World {
                 damage_die: content::rules().player.damage_die,
                 xp: 0,
                 class: None,
+                statuses: Statuses::new(),
+                skill_ready: Turn::default(),
             },
             characters: BTreeMap::new(),
             factions,
@@ -467,6 +478,9 @@ impl World {
                 _ => {}
             }
         }
+        let (attack, armor) = status_mods(&self.player.statuses);
+        s.attack_bonus = shift(s.attack_bonus, attack);
+        s.armor = shift(s.armor, armor);
         s
     }
 
@@ -681,6 +695,40 @@ impl World {
                 self.item_mut(*item)?.location = ItemLocation::Floor { at: *at };
             }
             DomainEvent::ItemEquipped { item } => self.item_mut(*item)?.equipped = true,
+            DomainEvent::SkillUsed { by, ready_at, .. } => match by {
+                Party::Player => self.player.skill_ready = *ready_at,
+                Party::Character(id) => self.character_mut(*id)?.mechanics.skill_ready = *ready_at,
+            },
+            DomainEvent::SkillDamage { target, damage, .. } => {
+                let (hp, _) = self.vitals_mut(*target)?;
+                *hp = hp.saturating_sub(*damage);
+            }
+            DomainEvent::Healed { party, amount } => {
+                let (hp, max) = self.vitals_mut(*party)?;
+                *hp = hp.saturating_add(*amount).min(max);
+            }
+            DomainEvent::StatusApplied {
+                party,
+                status,
+                turns,
+            } => {
+                let t = self.statuses_mut(*party)?.entry(*status).or_insert(0);
+                *t = (*t).max(*turns);
+            }
+            DomainEvent::StatusTicked {
+                party,
+                status,
+                damage,
+            } => {
+                let (hp, _) = self.vitals_mut(*party)?;
+                *hp = hp.saturating_sub(*damage);
+                if let Some(t) = self.statuses_mut(*party)?.get_mut(status) {
+                    *t = t.saturating_sub(1);
+                }
+            }
+            DomainEvent::StatusExpired { party, status } => {
+                self.statuses_mut(*party)?.remove(status);
+            }
             DomainEvent::ClassChosen { class, kit } => {
                 let def = content::class(class)
                     .ok_or_else(|| DomainError::Corrupt(format!("unknown class {class}")))?;
@@ -791,6 +839,8 @@ impl World {
                 }
                 self.floor = *index;
                 self.knobs = knobs.clone();
+                // A new floor starts clean.
+                self.player.statuses.clear();
                 self.exit_pass = fc.def.exit_pass.clone();
                 self.floor_completed = false;
             }
@@ -838,6 +888,42 @@ impl World {
             .ok_or(DomainError::Overflow("character id"))
     }
 
+    /// Current and maximum hit points of a party.
+    fn vitals_mut(&mut self, party: Party) -> Result<(&mut u16, u16), DomainError> {
+        Ok(match party {
+            Party::Player => (&mut self.player.hp, self.player.max_hp),
+            Party::Character(id) => {
+                let m = &mut self.character_mut(id)?.mechanics;
+                let max = m.max_hp;
+                (&mut m.hp, max)
+            }
+        })
+    }
+
+    fn statuses_mut(&mut self, party: Party) -> Result<&mut Statuses, DomainError> {
+        Ok(match party {
+            Party::Player => &mut self.player.statuses,
+            Party::Character(id) => &mut self.character_mut(id)?.mechanics.statuses,
+        })
+    }
+
+    /// A party's active statuses (empty for an unknown character).
+    pub fn statuses(&self, party: Party) -> &Statuses {
+        static NONE: Statuses = Statuses::new();
+        match party {
+            Party::Player => &self.player.statuses,
+            Party::Character(id) => self.character(id).map_or(&NONE, |c| &c.mechanics.statuses),
+        }
+    }
+
+    /// Turns until the player's class skill is ready (0 = ready).
+    pub fn skill_cooldown(&self) -> u64 {
+        self.player
+            .skill_ready
+            .get()
+            .saturating_sub(self.turn.get())
+    }
+
     /// The next item ID; IDs of items left on earlier floors stay taken.
     fn next_item_id(&self) -> Result<ItemId, DomainError> {
         let here = self.items.last_key_value().map_or(0, |(k, _)| k.get());
@@ -866,6 +952,8 @@ fn mechanics_from(a: &Archetype) -> Mechanics {
         armor: a.armor,
         damage_die: a.damage_die,
         policy: a.policy,
+        statuses: Statuses::new(),
+        skill_ready: Turn::default(),
     }
 }
 
@@ -878,6 +966,25 @@ fn next_key<K: Copy + Ord>(map: &BTreeMap<K, impl Sized>, get: impl Fn(K) -> u32
 struct Tx<'w> {
     world: &'w mut World,
     events: Vec<DomainEvent>,
+}
+
+/// Attack and armor changes from statuses.
+fn status_mods(statuses: &Statuses) -> (i16, i16) {
+    let r = content::rules().statuses;
+    let (mut attack, mut armor) = (0i16, 0i16);
+    for s in statuses.keys() {
+        match s {
+            StatusKind::Hyped => attack += i16::from(r.hyped_attack),
+            StatusKind::Shielded => armor += i16::from(r.shielded_armor),
+            StatusKind::Exposed => armor -= i16::from(r.exposed_armor),
+            StatusKind::Stunned | StatusKind::Bleeding => {}
+        }
+    }
+    (attack, armor)
+}
+
+fn shift(base: u8, by: i16) -> u8 {
+    u8::try_from((i16::from(base) + by).clamp(0, i16::from(u8::MAX))).unwrap_or(0)
 }
 
 /// The player's effective combat statistics (see [`World::player_stats`]).
@@ -919,6 +1026,15 @@ impl Tx<'_> {
             PlayerCommand::Leave => return self.leave(),
             PlayerCommand::ChooseClass { class } => return self.choose_class(class),
             _ if self.world.conversation.is_some() => return Err(DomainError::InConversation),
+            PlayerCommand::Wait => {}
+            _ if self
+                .world
+                .player
+                .statuses
+                .contains_key(&StatusKind::Stunned) =>
+            {
+                return Err(DomainError::Stunned);
+            }
             _ => {}
         }
         match command {
@@ -938,6 +1054,7 @@ impl Tx<'_> {
             PlayerCommand::Use { item } => self.use_item(*item)?,
             PlayerCommand::Give { item, to } => self.give(*item, *to)?,
             PlayerCommand::Equip { item } => self.equip(*item)?,
+            PlayerCommand::UseSkill { target } => self.player_skill(*target)?,
             PlayerCommand::Unequip { item } => {
                 if !self.carried(*item)?.equipped {
                     return Err(DomainError::NotEquipped);
@@ -952,6 +1069,7 @@ impl Tx<'_> {
             }
         }
         self.enemy_phase()?;
+        self.tick_statuses()?;
         let turn = self.world.turn.next()?;
         self.emit(DomainEvent::TurnAdvanced { turn })
     }
@@ -1379,9 +1497,10 @@ impl Tx<'_> {
                     .character(id)
                     .ok_or(DomainError::UnknownCharacter(id))?
                     .mechanics;
+                let (attack, armor) = status_mods(&m.statuses);
                 CombatStats {
-                    attack_bonus: m.attack_bonus,
-                    armor: m.armor,
+                    attack_bonus: shift(m.attack_bonus, attack),
+                    armor: shift(m.armor, armor),
                     damage_die: m.damage_die,
                 }
             }
@@ -1407,6 +1526,12 @@ impl Tx<'_> {
             hit,
             damage,
         })?;
+        self.check_down(attacker, target)
+    }
+
+    /// After damage to `target`: defeat or death, and XP for a kill by the
+    /// player.
+    fn check_down(&mut self, attacker: Party, target: Party) -> Result<(), DomainError> {
         match target {
             Party::Player if self.world.player.hp == 0 => self.emit(DomainEvent::PlayerDefeated),
             Party::Character(id)
@@ -1430,6 +1555,201 @@ impl Tx<'_> {
         }
     }
 
+    // ----- skills and statuses ---------------------------------------------
+
+    fn player_skill(&mut self, target: Option<CharacterId>) -> Result<(), DomainError> {
+        let skill = self
+            .world
+            .player
+            .class
+            .as_deref()
+            .and_then(content::class)
+            .and_then(|c| content::skill(&c.skill))
+            .ok_or(DomainError::NoSkill)?;
+        let wait = self.world.skill_cooldown();
+        if wait > 0 {
+            return Err(DomainError::SkillCoolingDown(wait));
+        }
+        let foe = match (skill.target, target) {
+            (SkillTarget::User, None) => None,
+            (SkillTarget::User, Some(_)) => return Err(DomainError::NoTargetNeeded),
+            (SkillTarget::Foe, None) => return Err(DomainError::NeedsTarget),
+            (SkillTarget::Foe, Some(id)) => {
+                let c = self
+                    .world
+                    .character(id)
+                    .ok_or(DomainError::UnknownCharacter(id))?;
+                if !c.is_alive() {
+                    return Err(DomainError::NotAlive(id));
+                }
+                if !c.is_hostile() {
+                    return Err(DomainError::NotHostile(id));
+                }
+                if !c.position.is_adjacent(self.world.player.position) {
+                    return Err(DomainError::NotAdjacent(id));
+                }
+                Some(Party::Character(id))
+            }
+        };
+        self.use_skill(Party::Player, skill, foe)
+    }
+
+    fn position_of(&self, party: Party) -> Option<Pos> {
+        match party {
+            Party::Player => Some(self.world.player.position),
+            Party::Character(id) => self.world.character(id).map(|c| c.position),
+        }
+    }
+
+    fn is_down(&self, party: Party) -> bool {
+        match party {
+            Party::Player => self.world.player.is_defeated(),
+            Party::Character(id) => self.world.character(id).is_none_or(|c| !c.is_alive()),
+        }
+    }
+
+    /// Use `skill` as `by` against `foe` (validated by the caller): start
+    /// the cooldown, then apply the effects in order. Effects on a foe that
+    /// went down stop.
+    fn use_skill(
+        &mut self,
+        by: Party,
+        skill: &SkillDef,
+        foe: Option<Party>,
+    ) -> Result<(), DomainError> {
+        let ready_at = Turn::new(
+            self.world
+                .turn
+                .get()
+                .checked_add(u64::from(skill.cooldown))
+                .ok_or(DomainError::Overflow("turn"))?,
+        );
+        self.emit(DomainEvent::SkillUsed {
+            by,
+            skill: skill.key.clone(),
+            target: foe,
+            ready_at,
+        })?;
+        for effect in &skill.effects {
+            if self.is_down(by) {
+                break;
+            }
+            match *effect {
+                SkillEffect::Damage { die } => {
+                    let Some(target) = foe.filter(|f| !self.is_down(*f)) else {
+                        continue;
+                    };
+                    let damage = u16::from(self.world.rng_combat.die(die));
+                    self.emit(DomainEvent::SkillDamage { by, target, damage })?;
+                    self.check_down(by, target)?;
+                }
+                SkillEffect::Heal { amount } => {
+                    let (hp, max) = match by {
+                        Party::Player => (self.world.player.hp, self.world.player.max_hp),
+                        Party::Character(id) => self
+                            .world
+                            .character(id)
+                            .map_or((0, 0), |c| (c.mechanics.hp, c.mechanics.max_hp)),
+                    };
+                    let amount = amount.min(max.saturating_sub(hp));
+                    self.emit(DomainEvent::Healed { party: by, amount })?;
+                }
+                SkillEffect::Status { status, turns, on } => {
+                    let party = match on {
+                        SkillTarget::User => Some(by),
+                        SkillTarget::Foe => foe,
+                    };
+                    if let Some(party) = party.filter(|p| !self.is_down(*p)) {
+                        self.emit(DomainEvent::StatusApplied {
+                            party,
+                            status,
+                            turns,
+                        })?;
+                    }
+                }
+                SkillEffect::Push => {
+                    let Some(target) = foe.filter(|f| !self.is_down(*f)) else {
+                        continue;
+                    };
+                    self.push(by, target)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Move `target` one step straight away from `by`, onto a free,
+    /// walkable, non-hazard cell; otherwise nothing happens.
+    fn push(&mut self, by: Party, target: Party) -> Result<(), DomainError> {
+        let (Some(from), Some(at)) = (self.position_of(by), self.position_of(target)) else {
+            return Ok(());
+        };
+        let Some(dir) = Direction::ALL
+            .into_iter()
+            .find(|d| from.step(*d) == Some(at))
+        else {
+            return Ok(());
+        };
+        let Some(to) = at.step(dir) else {
+            return Ok(());
+        };
+        let tile = self.world.map.tile(to);
+        let free = tile.is_walkable()
+            && tile != Tile::Hazard
+            && self.world.living_character_at(to).is_none()
+            && self.world.player.position != to;
+        if !free {
+            return Ok(());
+        }
+        match target {
+            Party::Player => self.emit(DomainEvent::PlayerMoved { from: at, to }),
+            Party::Character(id) => self.emit(DomainEvent::CharacterMoved { id, from: at, to }),
+        }
+    }
+
+    /// End of turn: every status ticks once (bleeding hurts), and those that
+    /// ran out expire. The player first, then characters in ID order.
+    fn tick_statuses(&mut self) -> Result<(), DomainError> {
+        if self.world.player.is_defeated() {
+            return Ok(());
+        }
+        let mut parties = vec![Party::Player];
+        parties.extend(
+            self.world
+                .characters
+                .values()
+                .filter(|c| c.is_alive() && !c.mechanics.statuses.is_empty())
+                .map(|c| Party::Character(c.id)),
+        );
+        let bleed = content::rules().statuses.bleeding_damage;
+        for party in parties {
+            let active: Vec<StatusKind> = self.world.statuses(party).keys().copied().collect();
+            for status in active {
+                if self.is_down(party) {
+                    break;
+                }
+                let damage = if status == StatusKind::Bleeding {
+                    bleed
+                } else {
+                    0
+                };
+                self.emit(DomainEvent::StatusTicked {
+                    party,
+                    status,
+                    damage,
+                })?;
+                if self.world.statuses(party).get(&status) == Some(&0) {
+                    self.emit(DomainEvent::StatusExpired { party, status })?;
+                }
+                if damage > 0 {
+                    // Bleeding a hostile out counts as the player's kill.
+                    self.check_down(Party::Player, party)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Deterministic policies for hostile generic characters, in ID order.
     fn enemy_phase(&mut self) -> Result<(), DomainError> {
         let actors: Vec<CharacterId> = self
@@ -1449,10 +1769,21 @@ impl Tx<'_> {
             if !me.is_alive() {
                 continue;
             }
+            if me.mechanics.statuses.contains_key(&StatusKind::Stunned) {
+                continue;
+            }
+            let ready = me.mechanics.skill_ready <= self.world.turn;
+            let skill = content::archetype(me.archetype.as_str())
+                .and_then(|a| a.skill.as_deref())
+                .and_then(content::skill)
+                .filter(|_| ready);
             let here = me.position;
             let target = self.world.player.position;
             if here.is_adjacent(target) {
-                self.attack(Party::Character(id), Party::Player)?;
+                match skill {
+                    Some(s) => self.use_skill(Party::Character(id), s, Some(Party::Player))?,
+                    None => self.attack(Party::Character(id), Party::Player)?,
+                }
             } else if here.manhattan(target) <= limits::ENEMY_SIGHT
                 && let Some(to) = self.step_towards(here, target)
             {

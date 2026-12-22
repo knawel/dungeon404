@@ -9,3 +9,10 @@ damage_die = 6
 [limits]
 inventory_capacity = 8
 max_active_quests = 3
+
+# Status magnitudes (skills.toml sets durations).
+[statuses]
+bleeding_damage = 1
+shielded_armor = 2
+hyped_attack = 2
+exposed_armor = 2

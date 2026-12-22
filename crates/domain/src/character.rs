@@ -68,6 +68,11 @@ pub struct Mechanics {
     pub armor: u8,
     pub damage_die: u8,
     pub policy: ActionPolicy,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub statuses: crate::status::Statuses,
+    /// First turn its archetype's skill can be used again.
+    #[serde(default)]
+    pub skill_ready: crate::ids::Turn,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

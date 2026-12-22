@@ -19,6 +19,7 @@ use crate::character::{ActionPolicy, Identity, Psychology, Tier};
 use crate::item::{ItemKind, ItemTemplate};
 use crate::map::Affordance;
 use crate::quest::RewardTier;
+use crate::status::StatusKind;
 
 /// Number of floors compiled into this binary.
 pub const FLOOR_COUNT: usize = 2;
@@ -41,6 +42,7 @@ pub struct Sources<'a> {
     pub archetypes: &'a str,
     pub items: &'a str,
     pub classes: &'a str,
+    pub skills: &'a str,
     /// In campaign order; `campaign.toml` must list the same keys.
     pub floors: [FloorSources<'a>; FLOOR_COUNT],
 }
@@ -68,6 +70,7 @@ pub const EMBEDDED: Sources<'static> = Sources {
     archetypes: include_str!("../../../../content/mechanics/archetypes.toml"),
     items: include_str!("../../../../content/mechanics/items.toml"),
     classes: include_str!("../../../../content/mechanics/classes.toml"),
+    skills: include_str!("../../../../content/mechanics/skills.toml"),
     floors: [embedded_floor!("intake"), embedded_floor!("showroom")],
 };
 
@@ -81,6 +84,7 @@ impl<'a> Sources<'a> {
             ("mechanics/archetypes.toml".to_owned(), self.archetypes),
             ("mechanics/items.toml".to_owned(), self.items),
             ("mechanics/classes.toml".to_owned(), self.classes),
+            ("mechanics/skills.toml".to_owned(), self.skills),
         ];
         for f in &self.floors {
             for (name, text) in [
@@ -137,6 +141,9 @@ pub struct Archetype {
     pub glyph: char,
     /// Experience for defeating one.
     pub xp: u32,
+    /// Used on the player when adjacent and ready (hostile archetypes).
+    #[serde(default)]
+    pub skill: Option<String>,
     /// Flavour for generic enemies (named characters have identities).
     #[serde(default)]
     pub species: String,
@@ -157,6 +164,65 @@ pub struct ClassDef {
     /// Item templates the contestant starts with.
     #[serde(default)]
     pub kit: Vec<String>,
+    /// Signature skill (`skills.toml`).
+    pub skill: String,
+}
+
+/// Who a skill is aimed at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillTarget {
+    /// The user.
+    #[serde(rename = "self")]
+    User,
+    /// An adjacent opponent.
+    Foe,
+}
+
+/// One effect of a skill, from a closed list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SkillEffect {
+    /// Rolled damage to the foe; never misses.
+    Damage { die: u8 },
+    /// Hit points back to the user.
+    Heal { amount: u16 },
+    Status {
+        status: StatusKind,
+        turns: u8,
+        on: SkillTarget,
+    },
+    /// The foe one step straight away from the user, if that cell is free.
+    Push,
+}
+
+/// An authored skill (`mechanics/skills.toml`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillDef {
+    pub key: String,
+    pub name: String,
+    pub description: String,
+    /// Turns before it can be used again.
+    pub cooldown: u8,
+    pub target: SkillTarget,
+    pub effects: Vec<SkillEffect>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SkillFile {
+    skill: Vec<SkillDef>,
+}
+
+/// Status magnitudes (`rules.toml`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusRules {
+    pub bleeding_damage: u16,
+    pub shielded_armor: u8,
+    pub hyped_attack: u8,
+    pub exposed_armor: u8,
 }
 
 #[derive(Deserialize)]
@@ -187,6 +253,7 @@ pub struct Limits {
 pub struct Rules {
     pub player: PlayerStats,
     pub limits: Limits,
+    pub statuses: StatusRules,
 }
 
 /// Seeded layout bounds for a floor.
@@ -435,6 +502,7 @@ pub struct Catalog {
     pub items: Vec<ItemTemplate>,
     /// In picker order.
     pub classes: Vec<ClassDef>,
+    pub skills: Vec<SkillDef>,
     pub rules: Rules,
     /// In campaign order.
     pub floors: Vec<FloorContent>,
@@ -492,6 +560,7 @@ impl Catalog {
             })
             .collect();
         let classes = parse::<ClassFile>("mechanics/classes.toml", src.classes)?.class;
+        let skills = parse::<SkillFile>("mechanics/skills.toml", src.skills)?.skill;
         let mut floors = Vec::with_capacity(src.floors.len());
         for f in &src.floors {
             let path = |name: &str| format!("floors/{}/{name}.toml", f.key);
@@ -514,11 +583,16 @@ impl Catalog {
             archetypes,
             items,
             classes,
+            skills,
             rules,
             floors,
         };
         catalog.validate()?;
         Ok(catalog)
+    }
+
+    pub fn skill(&self, key: &str) -> Option<&SkillDef> {
+        self.skills.iter().find(|s| s.key == key)
     }
 
     pub fn class(&self, key: &str) -> Option<&ClassDef> {
@@ -567,6 +641,74 @@ impl Catalog {
     pub(super) fn secret_upto(&self, index: usize, key: &str) -> bool {
         self.upto(index)
             .any(|f| f.def.secrets.iter().any(|s| s.key == key))
+    }
+
+    fn validate_skills(&self) -> Result<(), ContentError> {
+        unique("skill", self.skills.iter().map(|s| s.key.as_str()))?;
+        let printable = |t: &str| !t.is_empty() && !t.chars().any(char::is_control);
+        for s in &self.skills {
+            let bad = |why: &str| Err(ContentError::Invalid(format!("skill {}: {why}", s.key)));
+            if !printable(&s.name)
+                || !printable(&s.description)
+                || s.description.chars().count() > 80
+            {
+                return bad("name and description must be printable (at most 80 characters)");
+            }
+            if !(1..=20).contains(&s.cooldown) {
+                return bad("cooldown is 1..20 turns");
+            }
+            if s.effects.is_empty() {
+                return bad("no effects");
+            }
+            for e in &s.effects {
+                match *e {
+                    SkillEffect::Damage { die } if ![4, 6, 8, 10].contains(&die) => {
+                        return bad("damage die is 4|6|8|10");
+                    }
+                    SkillEffect::Heal { amount } if !(1..=12).contains(&amount) => {
+                        return bad("heal is 1..12");
+                    }
+                    SkillEffect::Status { turns, .. } if !(1..=5).contains(&turns) => {
+                        return bad("a status lasts 1..5 turns");
+                    }
+                    _ => {}
+                }
+                let on_foe = match e {
+                    SkillEffect::Damage { .. } | SkillEffect::Push => true,
+                    SkillEffect::Status { on, .. } => *on == SkillTarget::Foe,
+                    SkillEffect::Heal { .. } => false,
+                };
+                if on_foe && s.target == SkillTarget::User {
+                    return bad("a self-targeted skill only heals and sets the user's statuses");
+                }
+            }
+        }
+        for c in &self.classes {
+            if self.skill(&c.skill).is_none() {
+                return Err(ContentError::UnknownRef {
+                    owner: format!("class {}", c.key),
+                    kind: "skill",
+                    key: c.skill.clone(),
+                });
+            }
+        }
+        for a in &self.archetypes {
+            let Some(k) = &a.skill else { continue };
+            let Some(s) = self.skill(k) else {
+                return Err(ContentError::UnknownRef {
+                    owner: format!("archetype {}", a.key),
+                    kind: "skill",
+                    key: k.clone(),
+                });
+            };
+            if a.policy == ActionPolicy::Passive || s.target != SkillTarget::Foe {
+                return Err(ContentError::Invalid(format!(
+                    "archetype {}: only hostile archetypes have skills, aimed at the player",
+                    a.key
+                )));
+            }
+        }
+        Ok(())
     }
 
     fn validate_classes(&self) -> Result<(), ContentError> {
@@ -641,6 +783,7 @@ impl Catalog {
             }
         }
         self.validate_classes()?;
+        self.validate_skills()?;
         let p = &self.rules.player;
         if p.max_hp == 0 || p.damage_die == 0 {
             return Err(ContentError::Invalid(
@@ -1105,7 +1248,7 @@ mod tests {
         let r = classes("kit = [\"taped_fists\"]", "kit = [\"checkpoint_pass\"]");
         assert!(is_invalid(&r), "{r:?}");
         let r = classes(
-            "max_hp = 22, attack_bonus = 2",
+            "max_hp = 20, attack_bonus = 2",
             "max_hp = 99, attack_bonus = 2",
         );
         assert!(is_invalid(&r), "{r:?}");
@@ -1114,6 +1257,46 @@ mod tests {
             matches!(r, Err(ContentError::Duplicate { kind: "class", .. })),
             "{r:?}"
         );
+    }
+
+    #[test]
+    fn skills_are_checked() {
+        let skills = |from: &str, to: &str| {
+            assert!(EMBEDDED.skills.contains(from), "{from}");
+            with(|s| s.skills = leak(EMBEDDED.skills.replacen(from, to, 1)))
+        };
+        // A self-targeted skill that hurts someone.
+        let r = skills(
+            "effects = [{ kind = \"heal\", amount = 4 }]",
+            "effects = [{ kind = \"damage\", die = 6 }]",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = skills("cooldown = 12", "cooldown = 0");
+        assert!(is_invalid(&r), "{r:?}");
+        let r = skills(
+            "{ kind = \"damage\", die = 8 }",
+            "{ kind = \"damage\", die = 20 }",
+        );
+        assert!(is_invalid(&r), "{r:?}");
+        let r = skills("{ kind = \"damage\", die = 8 }", "{ kind = \"teleport\" }");
+        assert!(matches!(r, Err(ContentError::Parse { .. })), "{r:?}");
+        // References from classes and archetypes.
+        let r = with(|s| {
+            s.classes = leak(EMBEDDED.classes.replacen(
+                "skill = \"haymaker\"",
+                "skill = \"fireball\"",
+                1,
+            ));
+        });
+        assert!(unknown(&r, "skill"), "{r:?}");
+        let r = with(|s| {
+            s.archetypes = leak(EMBEDDED.archetypes.replacen(
+                "key = \"clerk\"\n",
+                "key = \"clerk\"\nskill = \"flashbulb\"\n",
+                1,
+            ));
+        });
+        assert!(is_invalid(&r), "a passive archetype with a skill: {r:?}");
     }
 
     #[test]
