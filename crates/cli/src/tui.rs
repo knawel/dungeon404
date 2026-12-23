@@ -7,7 +7,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dungeon404_application::{Adjuster, Beat, BeatPolicy, GameSession, NarrativeOutcome};
+use dungeon404_application::{
+    Adjuster, AppError, Beat, BeatPolicy, FloorTransition, GameSession, NarrativeOutcome,
+};
 use dungeon404_domain::content;
 use dungeon404_domain::{
     AdjustmentSource, Character, Direction, DomainEvent, PlayerCommand, Pos, Tier, World,
@@ -73,6 +75,9 @@ struct App {
     session: GameSession<SqliteJournal>,
     worker: NarrativeWorker,
     policy: BeatPolicy,
+    /// No model: the fallback rules set up every floor and the worker is
+    /// never asked.
+    offline: bool,
     log: Vec<String>,
     status: String,
     item_prompt: Option<ItemAction>,
@@ -101,12 +106,14 @@ pub fn run(
     worker: NarrativeWorker,
     policy: BeatPolicy,
     budget: Option<Arc<BudgetLedger>>,
+    offline: bool,
     notice: Option<String>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut app = App {
         session,
         worker,
         policy,
+        offline,
         log: Vec::new(),
         status: String::new(),
         item_prompt: None,
@@ -228,7 +235,7 @@ impl App {
     /// for it.
     fn maybe_prefetch(&mut self) {
         let floor = self.session.world().floor_index();
-        if self.prefetched_floor == Some(floor) {
+        if self.offline || self.prefetched_floor == Some(floor) {
             return;
         }
         let Some(purpose) = self.session.prefetch_purpose() else {
@@ -548,6 +555,20 @@ impl App {
     /// final report), awaited if it is still in flight, and replaced by a
     /// fresh request if the budget guard refused it, so the player is asked.
     fn enter_next_floor(&mut self) {
+        if self.offline {
+            let entered = self
+                .session
+                .enter_floor_with_fallback()
+                .map(|(committed, fired)| FloorTransition {
+                    committed,
+                    adjuster: Adjuster::Fallback {
+                        fired,
+                        reason: None,
+                    },
+                });
+            self.show_transition(entered);
+            return;
+        }
         if let Some(p) = self.prefetch.take() {
             let Prefetch { mut beat, response } = p;
             match response {
@@ -583,7 +604,12 @@ impl App {
     /// adjustment if it was accepted, otherwise the offline rules. Which
     /// one set the floor up is always said.
     fn finish_transition(&mut self, outcome: NarrativeOutcome) {
-        match self.session.after_adjustment(outcome) {
+        let entered = self.session.after_adjustment(outcome);
+        self.show_transition(entered);
+    }
+
+    fn show_transition(&mut self, entered: Result<FloorTransition, AppError>) {
+        match entered {
             Ok(t) => {
                 let note = match &t.adjuster {
                     Adjuster::Model { .. } => format!(
@@ -850,7 +876,14 @@ impl App {
         }
         lines.push(Line::from(""));
         lines.push(Line::styled(
-            format!("Narrative: {}", self.worker.provider_name()),
+            format!(
+                "Narrative: {}",
+                if self.offline {
+                    "offline rules"
+                } else {
+                    self.worker.provider_name()
+                }
+            ),
             Style::new().fg(Color::DarkGray),
         ));
         if let Some(spend) = self.budget.as_ref().and_then(|b| b.spend().ok()) {

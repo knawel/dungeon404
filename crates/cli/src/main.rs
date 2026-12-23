@@ -52,8 +52,8 @@ ENVIRONMENT:
                     set by openai.api_key_env). Never stored or logged.
 
 PROVIDERS:
-    The default provider is a local mock: no network, no credentials, no
-    cost. Set provider = \"openai\" under [openai] in config.toml for live
+    The default is \"offline\": no network, no credentials, no cost. Fixed
+    rules adapt each floor to what you did. Set provider = \"openai\" under [openai] in config.toml for live
     story generation through the OpenAI Responses API. Spending is guarded
     locally by [budget] caps (default $2 per session, $10 per campaign);
     the game asks before going over them. `demo` always uses the mock.";
@@ -184,7 +184,7 @@ fn init_logging(file: Option<&Path>) {
 /// campaign is created, so a missing key changes nothing on disk.
 fn api_key(config: &Config) -> Result<Option<ApiKey>, BoxError> {
     match config.openai.provider {
-        ProviderKind::Mock => Ok(None),
+        ProviderKind::Offline | ProviderKind::Mock => Ok(None),
         ProviderKind::Openai => {
             let var = &config.openai.api_key_env;
             let key = std::env::var(var)
@@ -257,8 +257,9 @@ fn play(args: &Args) -> Result<(), BoxError> {
     });
     let (provider, budget) = provider(&config, key, &args.db, session.campaign().id)?;
     let worker = NarrativeWorker::new(provider, config.worker())?;
-    tracing::info!(campaign = %session.campaign().id, seed = session.campaign().seed, provider = worker.provider_name(), "session started");
-    tui::run(session, worker, policy, budget, notice)
+    tracing::info!(campaign = %session.campaign().id, seed = session.campaign().seed, provider = ?config.openai.provider, "session started");
+    let offline = config.openai.provider == ProviderKind::Offline;
+    tui::run(session, worker, policy, budget, offline, notice)
 }
 
 fn replay(args: &Args) -> Result<(), BoxError> {

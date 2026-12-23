@@ -2,7 +2,8 @@
 # Every section and key is optional; unknown keys are errors.
 # No secrets here: api_key_env names the environment variable holding the key.
 [openai]
-provider = "mock"          # or "openai" (needs the key variable below set)
+provider = "offline"       # or "openai" (needs the key variable below set),
+                            # or "mock" (development: placeholder text)
 api_key_env = "OPENAI_API_KEY"
 director_model = "gpt-6.2-sol"
 actor_model = "gpt-6.2-sol"

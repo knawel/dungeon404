@@ -46,6 +46,10 @@ Same workflow as M4: one slice at a time, all four checks green, straight to `ma
   - **Upgrade:** ruleset 12 / `campaign-m5.4` to 13 / `campaign-m5.5`; greetings written the old way are dropped from the floor in progress.
   - **Second paid run** (once, 2026-12-23, prompt set v4, same campaign, $0.0573): two of three adjustments accepted on the first request (6.4 and 7.7 s). The one for floor 3 failed after 18.6 s with `incomplete response: max_output_tokens`, and the fallback set the floor up; the campaign finished and its journal replayed. All five remarks react to the player's record, are 72 to 115 characters and repeat no introduction. Weakest: Philippa's, which speaks to the player before her authored "Oh! A member of the public."
   - **Output limit raised.** `max_output_tokens` was 1500 and also has to hold the model's hidden reasoning; the failed answer used all of it. It is now 3000, and `timeout_seconds` went from 30 to 60, because 3000 tokens take about 40 s at the speed seen. One call can now cost up to about $0.045 instead of $0.03. No paid run has been made since, and prompt set v4 has not been seen on floor 3.
+- Slice 6: ready for testers. The [tester guide](playtest/TESTER_GUIDE.md) and the [feedback form](playtest/FEEDBACK_FORM.md) are written; nobody has played yet.
+  - **Offline is now the default provider.** Without a `config.toml` the game used the development mock, which shows testers `[mock]` placeholder lines. `provider = "offline"` makes no request and uses the fallback rules. Checked in the real terminal from a save between floors 1 and 2.
+  - **Who plays how:** the user with the model, the others offline.
+  - **Reading the form:** a change counts for the target if the tester names it and the earlier choice behind it, and the save shows that choice. A change noticed only on the "What changed" screen is counted separately.
 
 ## Slices
 1. **Save migrations.** Today a save from another ruleset or content version is refused.

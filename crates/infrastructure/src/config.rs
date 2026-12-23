@@ -29,6 +29,8 @@ pub enum ConfigError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderKind {
+    /// No model at all: the fallback rules set up every floor.
+    Offline,
     /// Local deterministic stand-in; no network.
     Mock,
     /// OpenAI Responses API (M1 slice 5).
@@ -120,7 +122,7 @@ pub struct OpenAiConfig {
 impl Default for OpenAiConfig {
     fn default() -> Self {
         Self {
-            provider: ProviderKind::Mock,
+            provider: ProviderKind::Offline,
             api_key_env: "OPENAI_API_KEY".into(),
             director_model: "gpt-6.2-sol".into(),
             actor_model: "gpt-6.2-sol".into(),
@@ -361,6 +363,8 @@ mod tests {
         let parsed = Config::parse(example).expect("example parses");
         assert_eq!(parsed, Config::default());
         assert_eq!(Config::parse("").expect("empty"), Config::default());
+        // Without settings nobody is shown the mock's placeholder lines.
+        assert_eq!(parsed.openai.provider, ProviderKind::Offline);
     }
 
     #[test]
